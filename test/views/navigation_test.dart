@@ -27,11 +27,13 @@ void main() {
   List<PageLabel> labelsFor(
     NavigationItemMode mode, {
     bool capturing = false,
+    bool isMacOS = false,
   }) => [
     for (final item in navigation.getItems(
       openLogs: true,
       hasProxies: true,
       capturing: capturing,
+      isMacOS: isMacOS,
     ))
       if (item.modes.contains(mode)) item.label,
   ];
@@ -45,6 +47,21 @@ void main() {
         PageLabel.profiles,
         PageLabel.tools,
       ]);
+      expect(
+        labelsFor(
+          NavigationItemMode.desktop,
+          capturing: capturing,
+          isMacOS: true,
+        ),
+        [
+          PageLabel.dashboard,
+          PageLabel.proxies,
+          PageLabel.requests,
+          PageLabel.profiles,
+          PageLabel.aiGuard,
+          PageLabel.tools,
+        ],
+      );
     }
   });
 

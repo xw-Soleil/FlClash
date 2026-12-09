@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/features/mac_environment/ai_guard_status_pill.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -76,6 +77,8 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
           ? appLocalizations.editDashboard
           : appLocalizations.dashboard,
       actions: [
+        if (!editing && platform == SupportPlatform.MacOS)
+          const AiGuardStatusPill(),
         if (!editing) const LiveStatusButton(),
         if (editable && !editing)
           AppBarActionButton(

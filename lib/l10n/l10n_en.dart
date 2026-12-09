@@ -4288,4 +4288,338 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get httpConditionTip =>
       'Conditions on one field match any of them, on different fields all.';
+
+  @override
+  String get macEnvTitle => 'AI Protection';
+
+  @override
+  String get macEnvOnly => 'Available on macOS';
+
+  @override
+  String get macEnvVerify => 'Environment verification';
+
+  @override
+  String get macEnvRecheck => 'Re-verify';
+
+  @override
+  String get macEnvBrowser => 'Open browser check';
+
+  @override
+  String get macEnvTimezone => 'Time zone';
+
+  @override
+  String get macEnvAutoZone => 'Automatic time zone';
+
+  @override
+  String get macEnvLocale => 'System locale';
+
+  @override
+  String get macEnvMatch => 'Matches target region';
+
+  @override
+  String get macEnvMismatch => 'Differs from target region';
+
+  @override
+  String get macEnvPreset => 'Region and language preset';
+
+  @override
+  String get macEnvProfile => 'Chrome profile';
+
+  @override
+  String macEnvApply(Object region) {
+    return 'Use the time zone, language and regional format for $region and turn off automatic time zone detection?';
+  }
+
+  @override
+  String get macEnvEnableTime => 'Enable network time';
+
+  @override
+  String get macEnvRestore => 'Restore applied settings';
+
+  @override
+  String get macEnvSystemDns => 'macOS system DNS';
+
+  @override
+  String get macEnvService => 'Network service';
+
+  @override
+  String get macEnvCurrentDns => 'Current DNS servers';
+
+  @override
+  String get macEnvConfigureDns => 'Configure DNS';
+
+  @override
+  String get macEnvDnsHint =>
+      'Enter up to 12 IPv4 or IPv6 addresses, separated by spaces or commas. Leave empty for automatic DNS.';
+
+  @override
+  String get macEnvTestDns => 'Test DNS resolution';
+
+  @override
+  String get macEnvRestoreService => 'Restore this service';
+
+  @override
+  String get macEnvEmergency => 'Emergency recovery';
+
+  @override
+  String get macEnvDisconnect => 'Restore settings and disconnect';
+
+  @override
+  String get macEnvConfirmDisconnect =>
+      'Stop the Core, turn off system proxy and TUN, and restore saved macOS settings?';
+
+  @override
+  String macEnvRunningApps(Object apps) {
+    return 'These apps are still open: $apps.';
+  }
+
+  @override
+  String get macEnvQuitChrome =>
+      'Quit Chrome with ⌘Q before changing or restoring its language.';
+
+  @override
+  String macEnvInvalid(Object key) {
+    return 'Invalid or unavailable setting: $key';
+  }
+
+  @override
+  String macEnvVerifyFailed(Object key) {
+    return 'Could not verify $key after writing it.';
+  }
+
+  @override
+  String macEnvPending(Object keys) {
+    return 'Still to restore: $keys';
+  }
+
+  @override
+  String get macEnvRolledBack =>
+      'The changes from this attempt were rolled back.';
+
+  @override
+  String get macEnvUnitedStates => 'United States';
+
+  @override
+  String get macEnvJapan => 'Japan';
+
+  @override
+  String get macEnvHongKong => 'Hong Kong';
+
+  @override
+  String get macEnvTaiwan => 'Taiwan';
+
+  @override
+  String get macEnvSingapore => 'Singapore';
+
+  @override
+  String get macEnvUnitedKingdom => 'United Kingdom';
+
+  @override
+  String get macEnvGermany => 'Germany';
+
+  @override
+  String get macEnvTabOverview => 'Environment';
+
+  @override
+  String get macEnvTabDiagnostics => 'Diagnostics';
+
+  @override
+  String get macEnvTabGuard => 'Guard & Recovery';
+
+  @override
+  String get macEnvStatusProtected => 'Protected & consistent';
+
+  @override
+  String get macEnvStatusAttention => 'Attention needed';
+
+  @override
+  String get macEnvStatusLeak => 'Direct AI leak detected';
+
+  @override
+  String get macEnvStatusIdle => 'Not configured';
+
+  @override
+  String get macEnvCleanIp => 'CleanIP score';
+
+  @override
+  String get macEnvAiExits => 'AI exit probes';
+
+  @override
+  String get macEnvAiRoutes => 'Live AI traffic';
+
+  @override
+  String get macEnvRouteProxy => 'Proxy';
+
+  @override
+  String get macEnvRouteDirect => 'Direct';
+
+  @override
+  String get macEnvRouteRejected => 'Rejected';
+
+  @override
+  String get macEnvRouteUnknown => 'Unknown';
+
+  @override
+  String get macEnvNoAiTraffic => 'No active AI connections';
+
+  @override
+  String macEnvDirectLeakWarning(Object count) {
+    return '$count AI connection(s) bypassed the proxy (DIRECT). Check your routing rules.';
+  }
+
+  @override
+  String get macEnvIpDrift => 'IP changed';
+
+  @override
+  String get macEnvIpStable => 'IP stable';
+
+  @override
+  String get macEnvProxyInactive => 'Proxy off';
+
+  @override
+  String get macEnvChromeMode => 'Chrome language mode';
+
+  @override
+  String get macEnvChromePolicy => 'Policy (no quit needed)';
+
+  @override
+  String get macEnvChromeProfileMode => 'Profile file';
+
+  @override
+  String get macEnvAutoRestore => 'Auto-restore when proxy stops';
+
+  @override
+  String get macEnvAutoRestoreDesc =>
+      'Restore timezone, language, and Chrome settings automatically when core stops';
+
+  @override
+  String get macEnvStopGuard => 'Warn before changing or stopping';
+
+  @override
+  String get macEnvStopGuardDesc =>
+      'Warn if Claude, ChatGPT, or browsers are still running before changes';
+
+  @override
+  String macEnvStopGuardConfirm(Object apps) {
+    return 'Running AI or browser apps detected: $apps. Close them first to avoid exposing your local network. Continue anyway?';
+  }
+
+  @override
+  String get macEnvRunDiagnostics => 'Run diagnostics';
+
+  @override
+  String get macEnvCopyReport => 'Copy report';
+
+  @override
+  String get macEnvReportCopied => 'Diagnostic report copied';
+
+  @override
+  String get macEnvDiagnosticsHint =>
+      'Concurrently checks core ports, staged AI proxy paths, DNS resolution, competing proxies, and system environment.';
+
+  @override
+  String get macEnvDiagCorePorts => 'Core & local ports';
+
+  @override
+  String get macEnvDiagAiPaths => 'AI proxy paths';
+
+  @override
+  String get macEnvDiagDns => 'DNS resolution';
+
+  @override
+  String get macEnvDiagConflicts => 'Competing proxies';
+
+  @override
+  String get macEnvDiagSystemEnv => 'System environment';
+
+  @override
+  String get macEnvFindings => 'Findings';
+
+  @override
+  String get macEnvRunningAiTitle => 'Running AI & browser apps';
+
+  @override
+  String get macEnvNoRunningAi => 'No running AI clients or browsers detected';
+
+  @override
+  String get macEnvScanNow => 'Scan now';
+
+  @override
+  String get macEnvConflictsTitle => 'Competing proxy alert';
+
+  @override
+  String macEnvConflictsDesc(Object apps) {
+    return 'Other proxy software may conflict with FlClash ports or TUN: $apps';
+  }
+
+  @override
+  String get macEnvTerminateAiOption =>
+      'Also force-quit running Claude / ChatGPT desktop apps';
+
+  @override
+  String get macEnvEmergencyDesc =>
+      'Stops core and TUN, clears macOS system proxies, restores modified DNS, and reverts timezone, network time, language, and Chrome settings.';
+
+  @override
+  String get macEnvRecoveryResult => 'Recovery steps';
+
+  @override
+  String macEnvCheckedAt(Object time) {
+    return 'Checked: $time';
+  }
+
+  @override
+  String get macEnvNetworkTime => 'Network time';
+
+  @override
+  String get macEnvExitMatchTitle => 'Match exit IP environment';
+
+  @override
+  String get macEnvExitMatchDesc =>
+      'Match macOS time zone and language to your active exit IP. Applying or restoring prompts once.';
+
+  @override
+  String get macEnvSyncToExit => 'Sync to exit IP';
+
+  @override
+  String macEnvSyncToExitConfirm(
+    String timezone,
+    String language,
+    String location,
+  ) {
+    return 'Set macOS time zone to $timezone and language to $language (matching exit $location), and pause automatic time zone?';
+  }
+
+  @override
+  String get macEnvDetectedExit => 'Detected exit environment';
+
+  @override
+  String get macEnvCurrentSystem => 'Current macOS environment';
+
+  @override
+  String get macEnvResolvingExit => 'Resolving exit IP time zone…';
+
+  @override
+  String get macEnvNoExitHint =>
+      'Start the proxy and pick a node to detect its exit IP time zone and language.';
+
+  @override
+  String get macEnvTzMatched => 'Time zone matched';
+
+  @override
+  String get macEnvTzMismatch => 'Time zone differs';
+
+  @override
+  String get macEnvAutoMatchExit => 'Auto-sync when exit IP changes';
+
+  @override
+  String get macEnvAutoMatchExitDesc =>
+      'Automatically match macOS time zone when your exit IP moves to another time zone (prompts for admin password once)';
+
+  @override
+  String get macEnvManualPreset => 'Manual region override';
+
+  @override
+  String get macEnvManualPresetDesc =>
+      'Prefer syncing to your exit IP above; use these presets only for manual overrides';
 }

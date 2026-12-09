@@ -7,6 +7,7 @@ class AppDelegate: FlutterAppDelegate {
     private var linksTaken = false
 
     override func applicationWillFinishLaunching(_ notification: Notification) {
+        guardFlutterAccessibilityStartEditing()
         NSAppleEventManager.shared().setEventHandler(
             self,
             andSelector: #selector(handleGetURL(_:withReplyEvent:)),
@@ -14,6 +15,16 @@ class AppDelegate: FlutterAppDelegate {
             andEventID: AEEventID(kAEGetURL)
         )
         super.applicationWillFinishLaunching(notification)
+    }
+
+    private func guardFlutterAccessibilityStartEditing() {
+        let selector = Selector(("startEditing"))
+        guard let nodeClass: AnyClass = NSClassFromString("AXPlatformNodeCocoa"),
+              !nodeClass.instancesRespond(to: selector) else {
+            return
+        }
+        let noop: @convention(block) (AnyObject) -> Void = { _ in }
+        class_addMethod(nodeClass, selector, imp_implementationWithBlock(noop), "v@:")
     }
 
     @objc private func handleGetURL(

@@ -1,5 +1,6 @@
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/features/mac_environment/mac_environment_view.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -67,6 +68,7 @@ class _ToolViewState extends ConsumerState<ToolsView> {
         const _LocaleItem(),
         const _ThemeItem(),
         if (system.isDesktop) const _HotkeyItem(),
+        if (system.isMacOS) const _MacEnvironmentItem(),
         if (system.isAndroid) const _AccessItem(),
         const _BackupItem(),
         const _AdvancedConfigItem(),
@@ -111,6 +113,17 @@ class _ToolViewState extends ConsumerState<ToolsView> {
       ),
     );
   }
+}
+
+class _MacEnvironmentItem extends StatelessWidget {
+  const _MacEnvironmentItem();
+
+  @override
+  Widget build(BuildContext context) => ListItem.open(
+    leading: const GlyphIcon(AppGlyphs.verified),
+    title: Text(context.appLocalizations.macEnvTitle),
+    widget: const MacEnvironmentView(),
+  );
 }
 
 class _LocaleItem extends ConsumerWidget {

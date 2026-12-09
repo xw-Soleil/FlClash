@@ -7529,6 +7529,604 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Conditions on one field match any of them, on different fields all.'**
   String get httpConditionTip;
+
+  /// No description provided for @macEnvTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Protection'**
+  String get macEnvTitle;
+
+  /// No description provided for @macEnvOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Available on macOS'**
+  String get macEnvOnly;
+
+  /// No description provided for @macEnvVerify.
+  ///
+  /// In en, this message translates to:
+  /// **'Environment verification'**
+  String get macEnvVerify;
+
+  /// No description provided for @macEnvRecheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-verify'**
+  String get macEnvRecheck;
+
+  /// No description provided for @macEnvBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'Open browser check'**
+  String get macEnvBrowser;
+
+  /// No description provided for @macEnvTimezone.
+  ///
+  /// In en, this message translates to:
+  /// **'Time zone'**
+  String get macEnvTimezone;
+
+  /// No description provided for @macEnvAutoZone.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic time zone'**
+  String get macEnvAutoZone;
+
+  /// No description provided for @macEnvLocale.
+  ///
+  /// In en, this message translates to:
+  /// **'System locale'**
+  String get macEnvLocale;
+
+  /// No description provided for @macEnvMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Matches target region'**
+  String get macEnvMatch;
+
+  /// No description provided for @macEnvMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Differs from target region'**
+  String get macEnvMismatch;
+
+  /// No description provided for @macEnvPreset.
+  ///
+  /// In en, this message translates to:
+  /// **'Region and language preset'**
+  String get macEnvPreset;
+
+  /// No description provided for @macEnvProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome profile'**
+  String get macEnvProfile;
+
+  /// No description provided for @macEnvApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the time zone, language and regional format for {region} and turn off automatic time zone detection?'**
+  String macEnvApply(Object region);
+
+  /// No description provided for @macEnvEnableTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable network time'**
+  String get macEnvEnableTime;
+
+  /// No description provided for @macEnvRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore applied settings'**
+  String get macEnvRestore;
+
+  /// No description provided for @macEnvSystemDns.
+  ///
+  /// In en, this message translates to:
+  /// **'macOS system DNS'**
+  String get macEnvSystemDns;
+
+  /// No description provided for @macEnvService.
+  ///
+  /// In en, this message translates to:
+  /// **'Network service'**
+  String get macEnvService;
+
+  /// No description provided for @macEnvCurrentDns.
+  ///
+  /// In en, this message translates to:
+  /// **'Current DNS servers'**
+  String get macEnvCurrentDns;
+
+  /// No description provided for @macEnvConfigureDns.
+  ///
+  /// In en, this message translates to:
+  /// **'Configure DNS'**
+  String get macEnvConfigureDns;
+
+  /// No description provided for @macEnvDnsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter up to 12 IPv4 or IPv6 addresses, separated by spaces or commas. Leave empty for automatic DNS.'**
+  String get macEnvDnsHint;
+
+  /// No description provided for @macEnvTestDns.
+  ///
+  /// In en, this message translates to:
+  /// **'Test DNS resolution'**
+  String get macEnvTestDns;
+
+  /// No description provided for @macEnvRestoreService.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore this service'**
+  String get macEnvRestoreService;
+
+  /// No description provided for @macEnvEmergency.
+  ///
+  /// In en, this message translates to:
+  /// **'Emergency recovery'**
+  String get macEnvEmergency;
+
+  /// No description provided for @macEnvDisconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore settings and disconnect'**
+  String get macEnvDisconnect;
+
+  /// No description provided for @macEnvConfirmDisconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop the Core, turn off system proxy and TUN, and restore saved macOS settings?'**
+  String get macEnvConfirmDisconnect;
+
+  /// No description provided for @macEnvRunningApps.
+  ///
+  /// In en, this message translates to:
+  /// **'These apps are still open: {apps}.'**
+  String macEnvRunningApps(Object apps);
+
+  /// No description provided for @macEnvQuitChrome.
+  ///
+  /// In en, this message translates to:
+  /// **'Quit Chrome with ⌘Q before changing or restoring its language.'**
+  String get macEnvQuitChrome;
+
+  /// No description provided for @macEnvInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid or unavailable setting: {key}'**
+  String macEnvInvalid(Object key);
+
+  /// No description provided for @macEnvVerifyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not verify {key} after writing it.'**
+  String macEnvVerifyFailed(Object key);
+
+  /// No description provided for @macEnvPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Still to restore: {keys}'**
+  String macEnvPending(Object keys);
+
+  /// No description provided for @macEnvRolledBack.
+  ///
+  /// In en, this message translates to:
+  /// **'The changes from this attempt were rolled back.'**
+  String get macEnvRolledBack;
+
+  /// No description provided for @macEnvUnitedStates.
+  ///
+  /// In en, this message translates to:
+  /// **'United States'**
+  String get macEnvUnitedStates;
+
+  /// No description provided for @macEnvJapan.
+  ///
+  /// In en, this message translates to:
+  /// **'Japan'**
+  String get macEnvJapan;
+
+  /// No description provided for @macEnvHongKong.
+  ///
+  /// In en, this message translates to:
+  /// **'Hong Kong'**
+  String get macEnvHongKong;
+
+  /// No description provided for @macEnvTaiwan.
+  ///
+  /// In en, this message translates to:
+  /// **'Taiwan'**
+  String get macEnvTaiwan;
+
+  /// No description provided for @macEnvSingapore.
+  ///
+  /// In en, this message translates to:
+  /// **'Singapore'**
+  String get macEnvSingapore;
+
+  /// No description provided for @macEnvUnitedKingdom.
+  ///
+  /// In en, this message translates to:
+  /// **'United Kingdom'**
+  String get macEnvUnitedKingdom;
+
+  /// No description provided for @macEnvGermany.
+  ///
+  /// In en, this message translates to:
+  /// **'Germany'**
+  String get macEnvGermany;
+
+  /// No description provided for @macEnvTabOverview.
+  ///
+  /// In en, this message translates to:
+  /// **'Environment'**
+  String get macEnvTabOverview;
+
+  /// No description provided for @macEnvTabDiagnostics.
+  ///
+  /// In en, this message translates to:
+  /// **'Diagnostics'**
+  String get macEnvTabDiagnostics;
+
+  /// No description provided for @macEnvTabGuard.
+  ///
+  /// In en, this message translates to:
+  /// **'Guard & Recovery'**
+  String get macEnvTabGuard;
+
+  /// No description provided for @macEnvStatusProtected.
+  ///
+  /// In en, this message translates to:
+  /// **'Protected & consistent'**
+  String get macEnvStatusProtected;
+
+  /// No description provided for @macEnvStatusAttention.
+  ///
+  /// In en, this message translates to:
+  /// **'Attention needed'**
+  String get macEnvStatusAttention;
+
+  /// No description provided for @macEnvStatusLeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct AI leak detected'**
+  String get macEnvStatusLeak;
+
+  /// No description provided for @macEnvStatusIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'Not configured'**
+  String get macEnvStatusIdle;
+
+  /// No description provided for @macEnvCleanIp.
+  ///
+  /// In en, this message translates to:
+  /// **'CleanIP score'**
+  String get macEnvCleanIp;
+
+  /// No description provided for @macEnvAiExits.
+  ///
+  /// In en, this message translates to:
+  /// **'AI exit probes'**
+  String get macEnvAiExits;
+
+  /// No description provided for @macEnvAiRoutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Live AI traffic'**
+  String get macEnvAiRoutes;
+
+  /// No description provided for @macEnvRouteProxy.
+  ///
+  /// In en, this message translates to:
+  /// **'Proxy'**
+  String get macEnvRouteProxy;
+
+  /// No description provided for @macEnvRouteDirect.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct'**
+  String get macEnvRouteDirect;
+
+  /// No description provided for @macEnvRouteRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected'**
+  String get macEnvRouteRejected;
+
+  /// No description provided for @macEnvRouteUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get macEnvRouteUnknown;
+
+  /// No description provided for @macEnvNoAiTraffic.
+  ///
+  /// In en, this message translates to:
+  /// **'No active AI connections'**
+  String get macEnvNoAiTraffic;
+
+  /// No description provided for @macEnvDirectLeakWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} AI connection(s) bypassed the proxy (DIRECT). Check your routing rules.'**
+  String macEnvDirectLeakWarning(Object count);
+
+  /// No description provided for @macEnvIpDrift.
+  ///
+  /// In en, this message translates to:
+  /// **'IP changed'**
+  String get macEnvIpDrift;
+
+  /// No description provided for @macEnvIpStable.
+  ///
+  /// In en, this message translates to:
+  /// **'IP stable'**
+  String get macEnvIpStable;
+
+  /// No description provided for @macEnvProxyInactive.
+  ///
+  /// In en, this message translates to:
+  /// **'Proxy off'**
+  String get macEnvProxyInactive;
+
+  /// No description provided for @macEnvChromeMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome language mode'**
+  String get macEnvChromeMode;
+
+  /// No description provided for @macEnvChromePolicy.
+  ///
+  /// In en, this message translates to:
+  /// **'Policy (no quit needed)'**
+  String get macEnvChromePolicy;
+
+  /// No description provided for @macEnvChromeProfileMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile file'**
+  String get macEnvChromeProfileMode;
+
+  /// No description provided for @macEnvAutoRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-restore when proxy stops'**
+  String get macEnvAutoRestore;
+
+  /// No description provided for @macEnvAutoRestoreDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore timezone, language, and Chrome settings automatically when core stops'**
+  String get macEnvAutoRestoreDesc;
+
+  /// No description provided for @macEnvStopGuard.
+  ///
+  /// In en, this message translates to:
+  /// **'Warn before changing or stopping'**
+  String get macEnvStopGuard;
+
+  /// No description provided for @macEnvStopGuardDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Warn if Claude, ChatGPT, or browsers are still running before changes'**
+  String get macEnvStopGuardDesc;
+
+  /// No description provided for @macEnvStopGuardConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Running AI or browser apps detected: {apps}. Close them first to avoid exposing your local network. Continue anyway?'**
+  String macEnvStopGuardConfirm(Object apps);
+
+  /// No description provided for @macEnvRunDiagnostics.
+  ///
+  /// In en, this message translates to:
+  /// **'Run diagnostics'**
+  String get macEnvRunDiagnostics;
+
+  /// No description provided for @macEnvCopyReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy report'**
+  String get macEnvCopyReport;
+
+  /// No description provided for @macEnvReportCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Diagnostic report copied'**
+  String get macEnvReportCopied;
+
+  /// No description provided for @macEnvDiagnosticsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Concurrently checks core ports, staged AI proxy paths, DNS resolution, competing proxies, and system environment.'**
+  String get macEnvDiagnosticsHint;
+
+  /// No description provided for @macEnvDiagCorePorts.
+  ///
+  /// In en, this message translates to:
+  /// **'Core & local ports'**
+  String get macEnvDiagCorePorts;
+
+  /// No description provided for @macEnvDiagAiPaths.
+  ///
+  /// In en, this message translates to:
+  /// **'AI proxy paths'**
+  String get macEnvDiagAiPaths;
+
+  /// No description provided for @macEnvDiagDns.
+  ///
+  /// In en, this message translates to:
+  /// **'DNS resolution'**
+  String get macEnvDiagDns;
+
+  /// No description provided for @macEnvDiagConflicts.
+  ///
+  /// In en, this message translates to:
+  /// **'Competing proxies'**
+  String get macEnvDiagConflicts;
+
+  /// No description provided for @macEnvDiagSystemEnv.
+  ///
+  /// In en, this message translates to:
+  /// **'System environment'**
+  String get macEnvDiagSystemEnv;
+
+  /// No description provided for @macEnvFindings.
+  ///
+  /// In en, this message translates to:
+  /// **'Findings'**
+  String get macEnvFindings;
+
+  /// No description provided for @macEnvRunningAiTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Running AI & browser apps'**
+  String get macEnvRunningAiTitle;
+
+  /// No description provided for @macEnvNoRunningAi.
+  ///
+  /// In en, this message translates to:
+  /// **'No running AI clients or browsers detected'**
+  String get macEnvNoRunningAi;
+
+  /// No description provided for @macEnvScanNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan now'**
+  String get macEnvScanNow;
+
+  /// No description provided for @macEnvConflictsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Competing proxy alert'**
+  String get macEnvConflictsTitle;
+
+  /// No description provided for @macEnvConflictsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Other proxy software may conflict with FlClash ports or TUN: {apps}'**
+  String macEnvConflictsDesc(Object apps);
+
+  /// No description provided for @macEnvTerminateAiOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Also force-quit running Claude / ChatGPT desktop apps'**
+  String get macEnvTerminateAiOption;
+
+  /// No description provided for @macEnvEmergencyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Stops core and TUN, clears macOS system proxies, restores modified DNS, and reverts timezone, network time, language, and Chrome settings.'**
+  String get macEnvEmergencyDesc;
+
+  /// No description provided for @macEnvRecoveryResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovery steps'**
+  String get macEnvRecoveryResult;
+
+  /// No description provided for @macEnvCheckedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked: {time}'**
+  String macEnvCheckedAt(Object time);
+
+  /// No description provided for @macEnvNetworkTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Network time'**
+  String get macEnvNetworkTime;
+
+  /// No description provided for @macEnvExitMatchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Match exit IP environment'**
+  String get macEnvExitMatchTitle;
+
+  /// No description provided for @macEnvExitMatchDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Match macOS time zone and language to your active exit IP. Applying or restoring prompts once.'**
+  String get macEnvExitMatchDesc;
+
+  /// No description provided for @macEnvSyncToExit.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync to exit IP'**
+  String get macEnvSyncToExit;
+
+  /// No description provided for @macEnvSyncToExitConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Set macOS time zone to {timezone} and language to {language} (matching exit {location}), and pause automatic time zone?'**
+  String macEnvSyncToExitConfirm(
+    String timezone,
+    String language,
+    String location,
+  );
+
+  /// No description provided for @macEnvDetectedExit.
+  ///
+  /// In en, this message translates to:
+  /// **'Detected exit environment'**
+  String get macEnvDetectedExit;
+
+  /// No description provided for @macEnvCurrentSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'Current macOS environment'**
+  String get macEnvCurrentSystem;
+
+  /// No description provided for @macEnvResolvingExit.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolving exit IP time zone…'**
+  String get macEnvResolvingExit;
+
+  /// No description provided for @macEnvNoExitHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Start the proxy and pick a node to detect its exit IP time zone and language.'**
+  String get macEnvNoExitHint;
+
+  /// No description provided for @macEnvTzMatched.
+  ///
+  /// In en, this message translates to:
+  /// **'Time zone matched'**
+  String get macEnvTzMatched;
+
+  /// No description provided for @macEnvTzMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Time zone differs'**
+  String get macEnvTzMismatch;
+
+  /// No description provided for @macEnvAutoMatchExit.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-sync when exit IP changes'**
+  String get macEnvAutoMatchExit;
+
+  /// No description provided for @macEnvAutoMatchExitDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically match macOS time zone when your exit IP moves to another time zone (prompts for admin password once)'**
+  String get macEnvAutoMatchExitDesc;
+
+  /// No description provided for @macEnvManualPreset.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual region override'**
+  String get macEnvManualPreset;
+
+  /// No description provided for @macEnvManualPresetDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Prefer syncing to your exit IP above; use these presets only for manual overrides'**
+  String get macEnvManualPresetDesc;
 }
 
 class _AppLocalizationsDelegate

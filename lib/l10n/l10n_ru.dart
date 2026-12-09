@@ -4285,4 +4285,338 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get httpConditionTip =>
       'Условия по одному полю объединяются через «или», по разным полям — через «и».';
+
+  @override
+  String get macEnvTitle => 'Защита ИИ';
+
+  @override
+  String get macEnvOnly => 'Доступно в macOS';
+
+  @override
+  String get macEnvVerify => 'Проверка среды';
+
+  @override
+  String get macEnvRecheck => 'Проверить снова';
+
+  @override
+  String get macEnvBrowser => 'Проверить в браузере';
+
+  @override
+  String get macEnvTimezone => 'Часовой пояс';
+
+  @override
+  String get macEnvAutoZone => 'Часовой пояс автоматически';
+
+  @override
+  String get macEnvLocale => 'Локаль системы';
+
+  @override
+  String get macEnvMatch => 'Совпадает с выбранным регионом';
+
+  @override
+  String get macEnvMismatch => 'Отличается от выбранного региона';
+
+  @override
+  String get macEnvPreset => 'Регион и язык';
+
+  @override
+  String get macEnvProfile => 'Профиль Chrome';
+
+  @override
+  String macEnvApply(Object region) {
+    return 'Применить часовой пояс, язык и форматы для региона «$region» и отключить автоматическое определение часового пояса?';
+  }
+
+  @override
+  String get macEnvEnableTime => 'Включить синхронизацию времени';
+
+  @override
+  String get macEnvRestore => 'Восстановить изменённые настройки';
+
+  @override
+  String get macEnvSystemDns => 'Системный DNS macOS';
+
+  @override
+  String get macEnvService => 'Сетевая служба';
+
+  @override
+  String get macEnvCurrentDns => 'Текущие DNS-серверы';
+
+  @override
+  String get macEnvConfigureDns => 'Настроить DNS';
+
+  @override
+  String get macEnvDnsHint =>
+      'Введите до 12 адресов IPv4 или IPv6 через пробел или запятую. Оставьте поле пустым для автоматической настройки DNS.';
+
+  @override
+  String get macEnvTestDns => 'Проверить разрешение DNS';
+
+  @override
+  String get macEnvRestoreService => 'Восстановить эту службу';
+
+  @override
+  String get macEnvEmergency => 'Аварийное восстановление';
+
+  @override
+  String get macEnvDisconnect => 'Восстановить настройки и отключиться';
+
+  @override
+  String get macEnvConfirmDisconnect =>
+      'Остановить ядро, отключить системный прокси и TUN и восстановить сохранённые настройки macOS?';
+
+  @override
+  String macEnvRunningApps(Object apps) {
+    return 'Открытые приложения: $apps.';
+  }
+
+  @override
+  String get macEnvQuitChrome =>
+      'Перед изменением или восстановлением языка закройте Chrome с помощью ⌘Q.';
+
+  @override
+  String macEnvInvalid(Object key) {
+    return 'Недопустимая или недоступная настройка: $key';
+  }
+
+  @override
+  String macEnvVerifyFailed(Object key) {
+    return 'Не удалось проверить $key после записи.';
+  }
+
+  @override
+  String macEnvPending(Object keys) {
+    return 'Осталось восстановить: $keys';
+  }
+
+  @override
+  String get macEnvRolledBack => 'Изменения этой попытки отменены.';
+
+  @override
+  String get macEnvUnitedStates => 'США';
+
+  @override
+  String get macEnvJapan => 'Япония';
+
+  @override
+  String get macEnvHongKong => 'Гонконг';
+
+  @override
+  String get macEnvTaiwan => 'Тайвань';
+
+  @override
+  String get macEnvSingapore => 'Сингапур';
+
+  @override
+  String get macEnvUnitedKingdom => 'Великобритания';
+
+  @override
+  String get macEnvGermany => 'Германия';
+
+  @override
+  String get macEnvTabOverview => 'Среда и выход';
+
+  @override
+  String get macEnvTabDiagnostics => 'Диагностика';
+
+  @override
+  String get macEnvTabGuard => 'Защита и сброс';
+
+  @override
+  String get macEnvStatusProtected => 'Защищено и согласовано';
+
+  @override
+  String get macEnvStatusAttention => 'Требуется проверка';
+
+  @override
+  String get macEnvStatusLeak => 'Обнаружена прямая утечка ИИ';
+
+  @override
+  String get macEnvStatusIdle => 'Не настроено';
+
+  @override
+  String get macEnvCleanIp => 'Проверка CleanIP';
+
+  @override
+  String get macEnvAiExits => 'Выход ИИ-сервисов';
+
+  @override
+  String get macEnvAiRoutes => 'Трафик ИИ в реальном времени';
+
+  @override
+  String get macEnvRouteProxy => 'Прокси';
+
+  @override
+  String get macEnvRouteDirect => 'Напрямую';
+
+  @override
+  String get macEnvRouteRejected => 'Блокировано';
+
+  @override
+  String get macEnvRouteUnknown => 'Неизвестно';
+
+  @override
+  String get macEnvNoAiTraffic => 'Нет активных соединений ИИ';
+
+  @override
+  String macEnvDirectLeakWarning(Object count) {
+    return 'Соединений ИИ в обход прокси (DIRECT): $count. Проверьте правила маршрутизации.';
+  }
+
+  @override
+  String get macEnvIpDrift => 'IP изменился';
+
+  @override
+  String get macEnvIpStable => 'IP стабилен';
+
+  @override
+  String get macEnvProxyInactive => 'Прокси остановлен';
+
+  @override
+  String get macEnvChromeMode => 'Язык Chrome';
+
+  @override
+  String get macEnvChromePolicy => 'Политика (без закрытия)';
+
+  @override
+  String get macEnvChromeProfileMode => 'Файл профиля';
+
+  @override
+  String get macEnvAutoRestore => 'Автосброс при остановке прокси';
+
+  @override
+  String get macEnvAutoRestoreDesc =>
+      'Восстанавливает часовой пояс, язык и Chrome при остановке ядра';
+
+  @override
+  String get macEnvStopGuard => 'Предупреждать перед сменой или остановкой';
+
+  @override
+  String get macEnvStopGuardDesc =>
+      'Напоминает, если Claude, ChatGPT или браузеры еще запущены';
+
+  @override
+  String macEnvStopGuardConfirm(Object apps) {
+    return 'Запущены ИИ-приложения или браузеры: $apps. Лучше закрыть их заранее, чтобы не раскрыть локальную сеть. Продолжить?';
+  }
+
+  @override
+  String get macEnvRunDiagnostics => 'Запустить диагностику';
+
+  @override
+  String get macEnvCopyReport => 'Копировать отчет';
+
+  @override
+  String get macEnvReportCopied => 'Отчет диагностики скопирован';
+
+  @override
+  String get macEnvDiagnosticsHint =>
+      'Проверяет порты ядра, этапы прокси ИИ, DNS, конфликтующие прокси и системную среду.';
+
+  @override
+  String get macEnvDiagCorePorts => 'Ядро и локальные порты';
+
+  @override
+  String get macEnvDiagAiPaths => 'Маршруты прокси ИИ';
+
+  @override
+  String get macEnvDiagDns => 'Разрешение DNS';
+
+  @override
+  String get macEnvDiagConflicts => 'Конфликтующие прокси';
+
+  @override
+  String get macEnvDiagSystemEnv => 'Системная среда';
+
+  @override
+  String get macEnvFindings => 'Выводы';
+
+  @override
+  String get macEnvRunningAiTitle => 'Запущенные ИИ-приложения и браузеры';
+
+  @override
+  String get macEnvNoRunningAi =>
+      'Активные клиенты ИИ и браузеры не обнаружены';
+
+  @override
+  String get macEnvScanNow => 'Сканировать';
+
+  @override
+  String get macEnvConflictsTitle => 'Конфликт прокси';
+
+  @override
+  String macEnvConflictsDesc(Object apps) {
+    return 'Другие прокси могут конфликтовать с FlClash: $apps';
+  }
+
+  @override
+  String get macEnvTerminateAiOption =>
+      'Также принудительно закрыть Claude / ChatGPT';
+
+  @override
+  String get macEnvEmergencyDesc =>
+      'Останавливает ядро и TUN, очищает системный прокси macOS и восстанавливает DNS, время, язык и Chrome.';
+
+  @override
+  String get macEnvRecoveryResult => 'Результаты восстановления';
+
+  @override
+  String macEnvCheckedAt(Object time) {
+    return 'Проверено: $time';
+  }
+
+  @override
+  String get macEnvNetworkTime => 'Сетевое время';
+
+  @override
+  String get macEnvExitMatchTitle => 'Среда по выходному IP';
+
+  @override
+  String get macEnvExitMatchDesc =>
+      'Подбирает часовой пояс и язык macOS под активный выходной IP. Применение и сброс запрашивают пароль один раз.';
+
+  @override
+  String get macEnvSyncToExit => 'Синхронизировать с выходным IP';
+
+  @override
+  String macEnvSyncToExitConfirm(
+    String timezone,
+    String language,
+    String location,
+  ) {
+    return 'Установить часовой пояс macOS $timezone и язык $language (выход $location), временно отключив авточасовой пояс?';
+  }
+
+  @override
+  String get macEnvDetectedExit => 'Среда выходного IP';
+
+  @override
+  String get macEnvCurrentSystem => 'Текущая среда macOS';
+
+  @override
+  String get macEnvResolvingExit => 'Определение часового пояса IP…';
+
+  @override
+  String get macEnvNoExitHint =>
+      'Запустите прокси и выберите узел, чтобы автоматически определить часовой пояс и язык выходного IP.';
+
+  @override
+  String get macEnvTzMatched => 'Часовой пояс совпадает';
+
+  @override
+  String get macEnvTzMismatch => 'Часовой пояс отличается';
+
+  @override
+  String get macEnvAutoMatchExit => 'Автосинхронизация при смене IP';
+
+  @override
+  String get macEnvAutoMatchExitDesc =>
+      'Автоматически подстраивает часовой пояс macOS при смене часового пояса выходного IP (1 запрос пароля)';
+
+  @override
+  String get macEnvManualPreset => 'Ручной выбор региона';
+
+  @override
+  String get macEnvManualPresetDesc =>
+      'Предпочтительнее синхронизация по выходному IP выше; используйте пресеты только для ручного выбора.';
 }

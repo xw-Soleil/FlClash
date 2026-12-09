@@ -1,0 +1,659 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:fl_clash/common/exception.dart';
+import 'package:fl_clash/common/service_probe.dart';
+import 'package:fl_clash/core/controller.dart';
+import 'package:fl_clash/core/interface.dart';
+import 'package:fl_clash/features/mac_environment/ai_exit_observer.dart';
+import 'package:fl_clash/features/mac_environment/browser_language_verifier.dart';
+import 'package:fl_clash/features/mac_environment/exit_ip_geo.dart';
+import 'package:fl_clash/features/mac_environment/mac_environment_models.dart';
+import 'package:fl_clash/features/mac_environment/mac_environment_provider.dart';
+import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/providers/outbound_ip.dart';
+import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/providers/routed_probe.dart';
+import 'package:fl_clash/providers/service_status.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'fixture.dart';
+
+class _Core extends Fake implements CoreHandlerInterface {
+  @override
+  Future<R> getConnectionsWith<R>(
+    R Function(List<TrackerInfo>) present,
+  ) async => present([]);
+}
+
+class _Setup extends SetupAction {
+  bool stopped = false;
+  bool succeed = true;
+  @override
+  void build() {}
+  @override
+  Future<bool> setRunning(bool running, {bool initialize = false}) async {
+    expect(running, false);
+    stopped = true;
+    return succeed;
+  }
+}
+
+class _Ips extends OutboundIpProbe {
+  _Ips([this.initial = const IpInfo(ip: '192.0.2.20', countryCode: 'GB')]);
+  final IpInfo? initial;
+  final tracked = <String>{};
+  final refreshed = <String>[];
+  @override
+  RoutedProbeState<String, IpInfo> build() => _value(initial);
+  RoutedProbeState<String, IpInfo> _value(IpInfo? ip) => RoutedProbeState({
+    routedOutbound: ProbeEntry(phase: ProbePhase.fresh, value: ip),
+  });
+  void publish(IpInfo? ip) => state = _value(ip);
+  @override
+  void watch(String target) => tracked.add(target);
+  @override
+  void unwatch(String target) => tracked.remove(target);
+  @override
+  void refresh(Iterable<String> targets) => refreshed.addAll(targets);
+}
+
+class _Verifier extends BrowserLanguageVerifier {
+  EnvironmentProfile? opened;
+  @override
+  Future<void> open(
+    EnvironmentRegion? region, {
+    EnvironmentProfile? profile,
+    String? chromeProfile,
+  }) async {
+    opened = profile;
+  }
+}
+
+class _Services extends ServiceStatus {
+  final tracked = <ServiceTarget>{};
+  final refreshed = <ServiceTarget>[];
+  @override
+  RoutedProbeState<ServiceTarget, ServiceCheck> build() =>
+      const RoutedProbeState({
+        ServiceTarget.gemini: ProbeEntry(
+          phase: ProbePhase.fresh,
+          value: ServiceCheck(ServiceProbeStatus.restricted),
+        ),
+      });
+  @override
+  void watch(ServiceTarget target) => tracked.add(target);
+  @override
+  void unwatch(ServiceTarget target) => tracked.remove(target);
+  @override
+  void refresh(Iterable<ServiceTarget> targets) => refreshed.addAll(targets);
+}
+
+void main() {
+  late Fixture f;
+  late ProviderContainer container;
+  late _Setup setup;
+  late MacEnvironmentNotifier actions;
+  late AiExitObserver observer;
+  late _Ips ips;
+  late _Verifier verifier;
+  late Map<AiTraceTarget, String> traces;
+  late GeoRequest requestGeo;
+  var safeMode = false;
+  late List<Uri> opened;
+  MacEnvironmentState state() => container.read(macEnvironmentProvider);
+  Future<void> until(bool Function(MacEnvironmentState) predicate) async {
+    if (predicate(state())) return;
+    final ready = Completer<void>();
+    final sub = container.listen(macEnvironmentProvider, (_, next) {
+      if (!ready.isCompleted && predicate(next)) ready.complete();
+    });
+    try {
+      await ready.future.timeout(const Duration(seconds: 5));
+    } finally {
+      sub.close();
+    }
+  }
+
+  setUp(() {
+    f = Fixture();
+    setup = _Setup();
+    opened = [];
+    safeMode = false;
+    ips = _Ips(null);
+    verifier = _Verifier();
+    traces = {for (final t in AiTraceTarget.values) t: 'ip=192.0.2.4\nloc=US'};
+    requestGeo = (url, _, _) async {
+      final seoul = url.pathSegments.last == '192.0.2.10';
+      return (
+        status: 200,
+        body: jsonEncode({
+          'location': {
+            'country_code': seoul ? 'KR' : 'US',
+            'timezone': seoul ? 'Asia/Seoul' : 'America/New_York',
+            'city': seoul ? 'Seoul' : 'New York',
+          },
+        }),
+      );
+    };
+    observer = AiExitObserver(
+      request: (target, _, _) async =>
+          (status: 200, body: traces[target] ?? ''),
+    );
+    container = ProviderContainer(
+      overrides: [
+        safeModeProvider.overrideWith((_) => safeMode),
+        outboundIpProbeProvider.overrideWith(() => ips),
+        browserLanguageVerifierProvider.overrideWithValue(verifier),
+        exitIpGeoResolverProvider.overrideWithValue(
+          ExitIpGeoResolver(
+            request: (url, port, timeout) => requestGeo(url, port, timeout),
+          ),
+        ),
+        macEnvironmentControllerProvider.overrideWith(
+          (_) async => f.controller,
+        ),
+        setupActionProvider.overrideWith(() => setup),
+        aiExitObserverProvider.overrideWithValue(observer),
+        coreHandlerProvider.overrideWithValue(CoreController.scoped(_Core())),
+        cleanIpUrlOpenerProvider.overrideWithValue(
+          (uri) async => opened.add(uri),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.listen(networkSettingProvider, (_, _) {});
+    container.listen(patchClashConfigProvider, (_, _) {});
+    actions = container.read(macEnvironmentProvider.notifier);
+  });
+
+  test(
+    'manual sync resolves an exit, prioritizes successful traces and verifies the applied city',
+    () async {
+      await expectLater(
+        actions.syncToExitIp(),
+        throwsA(isA<MessageException>()),
+      );
+      container.read(runTimeProvider.notifier).value = 1;
+      ips.publish(const IpInfo(ip: '192.0.2.10', countryCode: 'KR'));
+      await actions.refresh();
+      final first = state().detectedExitProfile!;
+      expect(
+        (first.source, first.exitIp, first.city),
+        ('Claude', '192.0.2.4', 'New York'),
+      );
+      await actions.openBrowser();
+      expect(verifier.opened, first);
+      await actions.syncToExitIp(confirmStopGuard: (_) async => false);
+      expect(f.mac.writes, isEmpty);
+      await actions.syncToExitIp();
+      expect(state().snapshot?.targetTimezone, 'America/New_York');
+      expect(f.mac.values['locale'], 'en_US');
+      traces.remove(AiTraceTarget.claude);
+      await actions.refreshObservation();
+      expect(state().detectedExitProfile?.source, 'ChatGPT');
+      traces.clear();
+      await actions.refreshObservation();
+      expect(state().detectedExitProfile?.timezone, 'Asia/Seoul');
+      await actions.openBrowser();
+      expect(verifier.opened, first);
+      await actions.runDiagnostics();
+      expect(
+        state().diagnostics!.checks.last.detail,
+        contains('exitTimezone: America/New_York ≠ Asia/Seoul'),
+      );
+    },
+  );
+
+  test(
+    'node changes auto-match once per exit and stopping clears the suppression key',
+    () async {
+      traces.clear();
+      await actions.refresh();
+      expect(ips.tracked, isEmpty);
+      await actions.setAutoMatchExitIp(true);
+      expect(ips.tracked, {routedOutbound});
+      final runtime = container.read(runTimeProvider.notifier)..value = 1;
+      ips.publish(const IpInfo(ip: '192.0.2.8', countryCode: 'US'));
+      await until(
+        (s) => !s.busy && s.snapshot?.currentTimezone == 'America/New_York',
+      );
+      final writes = f.mac.writes.length;
+      f.mac.values['timezone'] = 'Etc/UTC';
+      await actions.refresh();
+      expect(f.mac.writes, hasLength(writes));
+      ips.publish(const IpInfo(ip: '192.0.2.10', countryCode: 'KR'));
+      await until(
+        (s) => !s.busy && s.snapshot?.currentTimezone == 'Asia/Seoul',
+      );
+      expect(f.mac.writes.where((k) => k == 'timezone'), hasLength(2));
+      expect(state().snapshot?.targetCountryCode, 'KR');
+      runtime.value = null;
+      expect(state().detectedExitProfile, isNull);
+      f.mac.values['timezone'] = 'Etc/UTC';
+      runtime.value = 2;
+      await actions.refresh();
+      await until(
+        (s) => !s.busy && s.snapshot?.currentTimezone == 'Asia/Seoul',
+      );
+      expect(f.mac.writes.where((k) => k == 'timezone'), hasLength(3));
+    },
+  );
+
+  test(
+    'an older lookup cannot overwrite a newer exit or survive a stop',
+    () async {
+      final pending = <String, Completer<({int status, String body})>>{};
+      requestGeo = (url, _, _) =>
+          (pending[url.pathSegments.last] = Completer()).future;
+      final runtime = container.read(runTimeProvider.notifier)..value = 1;
+      ips.publish(const IpInfo(ip: '192.0.2.1', countryCode: 'US'));
+      expect(state().resolvingExitGeo, true);
+      ips.publish(const IpInfo(ip: '192.0.2.2', countryCode: 'CA'));
+      const result = (
+        status: 200,
+        body: '{"location":{"timezone":"America/Toronto"}}',
+      );
+      pending['192.0.2.2']!.complete(result);
+      await until((s) => !s.resolvingExitGeo);
+      pending['192.0.2.1']!.complete(result);
+      await container.pump();
+      expect(state().detectedExitProfile?.exitIp, '192.0.2.2');
+      ips.publish(const IpInfo(ip: '192.0.2.3', countryCode: 'CA'));
+      runtime.value = null;
+      pending['192.0.2.3']!.complete(result);
+      await container.pump();
+      expect(state().resolvingExitGeo, false);
+      expect(state().detectedExitProfile, isNull);
+    },
+  );
+
+  test('geo detection in safe mode never applies a profile', () async {
+    safeMode = true;
+    await actions.refresh();
+    await actions.setAutoMatchExitIp(true);
+    container.read(runTimeProvider.notifier).value = 1;
+    await actions.refreshObservation();
+    expect(state().detectedExitProfile?.timezone, 'America/New_York');
+    expect(f.mac.writes, isEmpty);
+  });
+
+  test(
+    'an exit arriving during confirmation does not apply automatically',
+    () async {
+      await actions.refresh();
+      await actions.setAutoMatchExitIp(true);
+      container.read(runTimeProvider.notifier).value = 1;
+      final decision = Completer<bool>();
+      final applying = actions.applyRegion(
+        EnvironmentRegion.de,
+        confirmStopGuard: (_) => decision.future,
+      );
+      ips.publish(const IpInfo(ip: '192.0.2.10', countryCode: 'KR'));
+      await until((s) => s.detectedExitProfile?.timezone == 'Asia/Seoul');
+      expect(state().busy, true);
+      decision.complete(false);
+      await applying;
+      expect(f.mac.writes, isEmpty);
+    },
+  );
+
+  test(
+    'loads service and profile choices, clears stale DNS probes and refreshes after writes',
+    () async {
+      await actions.refresh();
+      expect(state().services, ['Wi-Fi', 'USB']);
+      expect(state().selectedService, 'Wi-Fi');
+      expect(state().dns, isEmpty);
+      await actions.selectProfile('Default');
+      await actions.setChromeLanguageMode(ChromeLanguageMode.profile);
+      await actions.applyRegion(EnvironmentRegion.sg);
+      expect(state().hasPendingRestore, true);
+      expect(state().notice, isNotNull);
+      expect(f.mac.values['chrome:Default'], 'en-SG,en');
+      await actions.selectService('USB');
+      expect(state().dns, ['10.0.0.2']);
+      await actions.configureDns('USB', '::1');
+      await actions.testDns();
+      expect(state().results.single.server, '::1');
+      await actions.selectService('Wi-Fi');
+      expect(state().results, isEmpty);
+      await actions.restore(exactKey: 'dns:USB');
+      expect(f.mac.values['dns:USB'], ['10.0.0.2']);
+      await actions.enableNetworkTime();
+      expect(f.mac.values['networkTime'], true);
+      await actions.selectProfile(null);
+      expect(state().profile, isNull);
+      await actions.restore();
+      expect(state().hasPendingRestore, false);
+      expect(state().busy, false);
+    },
+  );
+
+  test(
+    'preserves useful status on partial reads and propagates errors from mutations',
+    () async {
+      f.mac.unreadable = 'dns:Wi-Fi';
+      await actions.refresh();
+      expect(state().dns, isNull);
+      expect(state().error, contains('dns:Wi-Fi'));
+      await actions.testDns();
+      expect(state().results, isEmpty);
+      f.mac.servicesFail = true;
+      f.mac.profilesFail = true;
+      await actions.refresh();
+      expect(state().selectedService, isNull);
+      expect(state().error, contains('profiles'));
+      expect(state().snapshot!.values['timezone'], 'Europe/Paris');
+      f.mac.servicesFail = false;
+      await actions.configureDns('Wi-Fi', 'bad');
+      expect(state().error, contains('IPv4'));
+      expect(state().busy, false);
+      f.journal.writeAsStringSync('{');
+      await actions.enableNetworkTime();
+      expect(state().error, contains('FormatException'));
+    },
+  );
+
+  test(
+    'emergency recovery holds busy through confirmation, records independent failures and retries',
+    () async {
+      await actions.applyRegion(EnvironmentRegion.jp);
+      setup.succeed = false;
+      container
+          .read(networkSettingProvider.notifier)
+          .update((s) => s.copyWith(systemProxy: true));
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((s) => s.copyWith.tun(enable: true));
+      final decision = Completer<RecoveryConfirmation>();
+      final entered = Completer<void>();
+      final recovery = actions.forceRecoverAndDisconnect((apps) {
+        expect(apps, ['Claude']);
+        entered.complete();
+        return decision.future;
+      });
+      await entered.future;
+      expect(state().busy, true);
+      await actions.applyRegion(EnvironmentRegion.de);
+      expect(f.mac.values['timezone'], 'Asia/Tokyo');
+      decision.complete(const RecoveryConfirmation(confirmed: false));
+      expect(await recovery, isNull);
+      expect(setup.stopped, false);
+      f.mac.advisoryFails = true;
+      f.mac.unreadable = 'locale';
+      final report = await actions.forceRecoverAndDisconnect(
+        (apps) async => RecoveryConfirmation(confirmed: apps.isEmpty),
+      );
+      expect(report!.ok, false);
+      expect(report.steps.map((s) => s.error != null), [
+        true,
+        false,
+        false,
+        false,
+        true,
+      ]);
+      expect(container.read(networkSettingProvider).systemProxy, false);
+      expect(container.read(patchClashConfigProvider).tun.enable, false);
+      expect(state().hasPendingRestore, true);
+      f.mac.unreadable = null;
+      setup.succeed = true;
+      final retried = await actions.forceRecoverAndDisconnect(
+        (_) async => const RecoveryConfirmation(confirmed: true),
+      );
+      expect(retried!.ok, true);
+      expect(state().report, retried);
+      expect(state().hasPendingRestore, false);
+    },
+  );
+
+  test(
+    'stop guard cancellation is side-effect free; disabling it persists across refresh',
+    () async {
+      await actions.refresh();
+      await actions.applyRegion(
+        EnvironmentRegion.us,
+        confirmStopGuard: (apps) async {
+          expect(apps, ['Claude']);
+          return false;
+        },
+      );
+      expect(f.mac.writes, isEmpty);
+      expect(state().notice, isNull);
+      await actions.applyRegion(
+        EnvironmentRegion.jp,
+        confirmStopGuard: (_) async => true,
+      );
+      expect(f.mac.values['chromePolicy'], ['ja-JP', 'ja']);
+      final writes = f.mac.writes.length;
+      await actions.restore(confirmStopGuard: (_) async => false);
+      expect(f.mac.writes, hasLength(writes));
+      await actions.setStopGuardEnabled(false);
+      await actions.refresh();
+      expect(state().prefs.stopGuardEnabled, false);
+      await actions.restore(confirmStopGuard: (_) => fail('guard disabled'));
+      expect(state().hasPendingRestore, false);
+      expect(f.mac.values['chromePolicy'], isNull);
+    },
+  );
+
+  test(
+    'scans, opens the configured URL and publishes diagnostics independently of busy',
+    () async {
+      f.mac.conflicts = ['ClashX'];
+      await actions.scanProcesses();
+      expect(state().runningAiApps, ['Claude']);
+      expect(state().conflictProxyApps, ['ClashX']);
+      await actions.refresh();
+      expect(state().observation!.proxyRunning, false);
+      final diagnostics = actions.runDiagnostics();
+      expect(state().diagnosing, true);
+      expect(state().busy, false);
+      await actions.runDiagnostics();
+      await diagnostics;
+      expect(state().diagnostics!.conflictProcesses, ['ClashX']);
+      expect(state().diagnosing, false);
+      await actions.openCleanIpCheck();
+      expect(opened.single.toString(), 'https://cleanip.io/claude');
+      f.journal.writeAsStringSync('{');
+      await actions.runDiagnostics();
+      expect(
+        state().diagnostics!.checks.last.detail,
+        contains('FormatException'),
+      );
+      expect(state().diagnostics!.checks, hasLength(5));
+      expect(state().diagnosing, false);
+    },
+  );
+
+  test(
+    'proxy transitions reset drift and restore only when enabled and idle',
+    () async {
+      final runtime = container.read(runTimeProvider.notifier);
+      await actions.applyRegion(EnvironmentRegion.us);
+      runtime.value = 1;
+      final observation = actions.refreshObservation();
+      expect(state().observing, true);
+      expect(state().busy, false);
+      await actions.refreshObservation();
+      await observation;
+      expect(state().observation!.routeSample.sampled, true);
+      expect(
+        state().observation!.traces.values.first.ipChange,
+        ExitIpChange.first,
+      );
+      runtime.value = null;
+      expect(state().hasPendingRestore, true);
+      expect(state().observation, isNull);
+      await actions.setAutoRestoreOnStop(true);
+      runtime.value = 2;
+      await actions.refreshObservation();
+      expect(
+        state().observation!.traces.values.first.ipChange,
+        ExitIpChange.first,
+      );
+      final entered = Completer<void>();
+      final confirm = Completer<RecoveryConfirmation>();
+      final decision = actions.forceRecoverAndDisconnect((_) {
+        entered.complete();
+        return confirm.future;
+      });
+      await entered.future;
+      runtime.value = null;
+      confirm.complete(const RecoveryConfirmation(confirmed: false));
+      await decision;
+      expect(state().hasPendingRestore, true);
+      runtime.value = 3;
+      final restored = Completer<void>();
+      container.listen(macEnvironmentProvider, (_, next) {
+        if (!next.busy && !next.hasPendingRestore && !restored.isCompleted) {
+          restored.complete();
+        }
+      });
+      runtime.value = null;
+      await restored.future;
+      expect(f.mac.values['timezone'], 'Europe/Paris');
+      expect(f.journal.existsSync(), false);
+    },
+  );
+
+  test(
+    'optional termination and host proxy cleanup are recorded alongside recovery',
+    () async {
+      final report = await actions.forceRecoverAndDisconnect(
+        (apps) async =>
+            const RecoveryConfirmation(confirmed: true, terminateAiApps: true),
+      );
+      expect(report!.ok, true);
+      expect(report.steps, hasLength(6));
+      expect(f.mac.terminated, ['Claude']);
+      expect(f.mac.cleared, ['Wi-Fi', 'USB']);
+      expect(setup.stopped, true);
+    },
+  );
+
+  test('safe mode blocks recovery before confirmation or host calls', () async {
+    final safe = ProviderContainer(
+      overrides: [
+        safeModeProvider.overrideWithValue(true),
+        setupActionProvider.overrideWith(() => setup),
+      ],
+    );
+    addTearDown(safe.dispose);
+    await safe
+        .read(macEnvironmentProvider.notifier)
+        .forceRecoverAndDisconnect((_) async => fail('unexpected'));
+    expect(safe.read(macEnvironmentProvider).error, contains('Safe mode'));
+    expect(setup.stopped, false);
+  });
+
+  test(
+    'failed app termination and network cleanup still allow journal restore',
+    () async {
+      await actions.applyRegion(EnvironmentRegion.de);
+      f.mac.denyRecovery = true;
+      final report = await actions.forceRecoverAndDisconnect(
+        (_) async =>
+            const RecoveryConfirmation(confirmed: true, terminateAiApps: true),
+      );
+      expect(report!.ok, false);
+      expect(
+        report.steps
+            .where((step) => step.error != null)
+            .map((step) => step.error),
+        [contains('quit denied'), contains('proxy cleanup denied')],
+      );
+      expect(setup.stopped, true);
+      expect(state().hasPendingRestore, false);
+      expect(f.mac.values['timezone'], 'Europe/Paris');
+    },
+  );
+
+  test(
+    'safe mode never auto-restores a pending journal when the proxy stops',
+    () async {
+      await f.controller.applyRegion(EnvironmentRegion.de);
+      await f.controller.savePrefs(
+        const EnvironmentGuardPrefs(autoRestoreOnStop: true),
+      );
+      final safe = ProviderContainer(
+        overrides: [
+          safeModeProvider.overrideWithValue(true),
+          macEnvironmentControllerProvider.overrideWith(
+            (_) async => f.controller,
+          ),
+        ],
+      );
+      addTearDown(safe.dispose);
+      await safe.read(macEnvironmentProvider.notifier).refresh();
+      final runtime = safe.read(runTimeProvider.notifier);
+      runtime.value = 1;
+      runtime.value = null;
+      await safe.pump();
+      expect(safe.read(macEnvironmentProvider).busy, false);
+      expect(safe.read(macEnvironmentProvider).hasPendingRestore, true);
+      expect(f.mac.values['timezone'], 'Europe/Berlin');
+    },
+  );
+
+  test(
+    'browser launch failure releases busy state and exposes the error',
+    () async {
+      final scoped = ProviderContainer(
+        overrides: [
+          browserLanguageVerifierProvider.overrideWithValue(
+            BrowserLanguageVerifier(
+              openBrowser: (_) async => throw StateError('launch failed'),
+            ),
+          ),
+        ],
+      );
+      addTearDown(scoped.dispose);
+      await scoped.read(macEnvironmentProvider.notifier).openBrowser();
+      expect(scoped.read(macEnvironmentProvider).busy, false);
+      expect(
+        scoped.read(macEnvironmentProvider).error,
+        contains('launch failed'),
+      );
+    },
+  );
+
+  test(
+    'subscribes to routed IP and the three AI targets and releases every watcher',
+    () async {
+      final ips = _Ips();
+      final services = _Services();
+      final scoped = ProviderContainer(
+        overrides: [
+          outboundIpProbeProvider.overrideWith(() => ips),
+          serviceStatusProvider.overrideWith(() => services),
+        ],
+      );
+      addTearDown(scoped.dispose);
+      final subscription = scoped.listen(
+        environmentVerificationProvider,
+        (_, _) {},
+      );
+      final result = subscription.read();
+      expect(result.exit?.countryCode, 'GB');
+      expect(
+        result.services[ServiceTarget.gemini]?.value?.status,
+        ServiceProbeStatus.restricted,
+      );
+      expect(services.tracked, {
+        ServiceTarget.claude,
+        ServiceTarget.chatgpt,
+        ServiceTarget.gemini,
+      });
+      expect(ips.tracked, {routedOutbound});
+      result.refresh();
+      expect(services.refreshed, unorderedEquals(services.tracked));
+      expect(ips.refreshed, [routedOutbound]);
+      subscription.close();
+      await scoped.pump();
+      expect(ips.tracked, isEmpty);
+      expect(services.tracked, isEmpty);
+    },
+  );
+}

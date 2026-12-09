@@ -4036,4 +4036,328 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get httpConditionTip => '同一字段的条件满足其一即可，不同字段的都要满足。';
+
+  @override
+  String get macEnvTitle => 'AI 防护';
+
+  @override
+  String get macEnvOnly => '仅适用于 macOS';
+
+  @override
+  String get macEnvVerify => '环境核验';
+
+  @override
+  String get macEnvRecheck => '重新核验';
+
+  @override
+  String get macEnvBrowser => '打开浏览器核验';
+
+  @override
+  String get macEnvTimezone => '时区';
+
+  @override
+  String get macEnvAutoZone => '自动时区';
+
+  @override
+  String get macEnvLocale => '系统区域格式';
+
+  @override
+  String get macEnvMatch => '与目标地区一致';
+
+  @override
+  String get macEnvMismatch => '与目标地区不一致';
+
+  @override
+  String get macEnvPreset => '地区与语言预设';
+
+  @override
+  String get macEnvProfile => 'Chrome 个人资料';
+
+  @override
+  String macEnvApply(Object region) {
+    return '要使用$region的时区、语言和区域格式，并关闭自动时区设置吗？';
+  }
+
+  @override
+  String get macEnvEnableTime => '恢复自动校准时间';
+
+  @override
+  String get macEnvRestore => '还原已应用的设置';
+
+  @override
+  String get macEnvSystemDns => 'macOS 系统 DNS';
+
+  @override
+  String get macEnvService => '网络服务';
+
+  @override
+  String get macEnvCurrentDns => '当前 DNS 服务器';
+
+  @override
+  String get macEnvConfigureDns => '配置 DNS';
+
+  @override
+  String get macEnvDnsHint => '输入最多 12 个 IPv4 或 IPv6 地址，用空格或逗号分隔。留空使用自动 DNS。';
+
+  @override
+  String get macEnvTestDns => '测试 DNS 解析';
+
+  @override
+  String get macEnvRestoreService => '还原此服务';
+
+  @override
+  String get macEnvEmergency => '紧急恢复';
+
+  @override
+  String get macEnvDisconnect => '还原设置并断开连接';
+
+  @override
+  String get macEnvConfirmDisconnect => '停止内核，关闭系统代理与 TUN，并还原已保存的 macOS 设置？';
+
+  @override
+  String macEnvRunningApps(Object apps) {
+    return '以下应用仍在运行：$apps。';
+  }
+
+  @override
+  String get macEnvQuitChrome => '更改或还原 Chrome 语言前，请按 ⌘Q 完全退出 Chrome。';
+
+  @override
+  String macEnvInvalid(Object key) {
+    return '设置无效或不可用：$key';
+  }
+
+  @override
+  String macEnvVerifyFailed(Object key) {
+    return '写入后无法验证 $key。';
+  }
+
+  @override
+  String macEnvPending(Object keys) {
+    return '仍待还原：$keys';
+  }
+
+  @override
+  String get macEnvRolledBack => '本次更改已撤销。';
+
+  @override
+  String get macEnvUnitedStates => '美国';
+
+  @override
+  String get macEnvJapan => '日本';
+
+  @override
+  String get macEnvHongKong => '香港';
+
+  @override
+  String get macEnvTaiwan => '台湾';
+
+  @override
+  String get macEnvSingapore => '新加坡';
+
+  @override
+  String get macEnvUnitedKingdom => '英国';
+
+  @override
+  String get macEnvGermany => '德国';
+
+  @override
+  String get macEnvTabOverview => '环境与出口';
+
+  @override
+  String get macEnvTabDiagnostics => '网络诊断';
+
+  @override
+  String get macEnvTabGuard => '守护与急救';
+
+  @override
+  String get macEnvStatusProtected => '环境一致 · 已防护';
+
+  @override
+  String get macEnvStatusAttention => '存在差异或提醒';
+
+  @override
+  String get macEnvStatusLeak => '检测到 AI 直连泄露';
+
+  @override
+  String get macEnvStatusIdle => '尚未配置环境预设';
+
+  @override
+  String get macEnvCleanIp => 'CleanIP 测分';
+
+  @override
+  String get macEnvAiExits => 'AI 专项出口';
+
+  @override
+  String get macEnvAiRoutes => 'AI 实时流量采样';
+
+  @override
+  String get macEnvRouteProxy => '代理';
+
+  @override
+  String get macEnvRouteDirect => '直连';
+
+  @override
+  String get macEnvRouteRejected => '拦截';
+
+  @override
+  String get macEnvRouteUnknown => '未知';
+
+  @override
+  String get macEnvNoAiTraffic => '暂无活跃 AI 连接';
+
+  @override
+  String macEnvDirectLeakWarning(Object count) {
+    return '发现 $count 条 AI 流量未走代理（DIRECT），请立即检查分流规则。';
+  }
+
+  @override
+  String get macEnvIpDrift => 'IP 已漂移';
+
+  @override
+  String get macEnvIpStable => 'IP 稳定';
+
+  @override
+  String get macEnvProxyInactive => '代理未运行';
+
+  @override
+  String get macEnvChromeMode => 'Chrome 语言方式';
+
+  @override
+  String get macEnvChromePolicy => '系统策略（免关浏览器）';
+
+  @override
+  String get macEnvChromeProfileMode => '指定 Profile 文件';
+
+  @override
+  String get macEnvAutoRestore => '停用代理时自动还原环境';
+
+  @override
+  String get macEnvAutoRestoreDesc =>
+      '关闭 FlClash 核心时，自动恢复本次修改的时区、语言与 Chrome 配置';
+
+  @override
+  String get macEnvStopGuard => '切换与停用前防泄露提醒';
+
+  @override
+  String get macEnvStopGuardDesc => '检测到 Claude、ChatGPT 等 AI 应用仍在运行时，先提醒再执行变更';
+
+  @override
+  String macEnvStopGuardConfirm(Object apps) {
+    return '检测到以下 AI 或浏览器应用仍在运行：$apps。建议先保存并退出后再继续，防止切换期间暴露本地网络。仍要继续吗？';
+  }
+
+  @override
+  String get macEnvRunDiagnostics => '开始全面诊断';
+
+  @override
+  String get macEnvCopyReport => '复制脱敏报告';
+
+  @override
+  String get macEnvReportCopied => '脱敏诊断报告已复制';
+
+  @override
+  String get macEnvDiagnosticsHint =>
+      '并发检查核心端口、AI 代理分阶段链路、DNS 解析对比、冲突代理进程与系统环境一致度。';
+
+  @override
+  String get macEnvDiagCorePorts => '核心与本地端口';
+
+  @override
+  String get macEnvDiagAiPaths => 'AI 代理链路';
+
+  @override
+  String get macEnvDiagDns => 'DNS 解析对比';
+
+  @override
+  String get macEnvDiagConflicts => '冲突代理检测';
+
+  @override
+  String get macEnvDiagSystemEnv => '系统环境一致度';
+
+  @override
+  String get macEnvFindings => '诊断结论';
+
+  @override
+  String get macEnvRunningAiTitle => '运行中的 AI 与浏览器进程';
+
+  @override
+  String get macEnvNoRunningAi => '当前未检测到活跃的 AI 客户端或浏览器';
+
+  @override
+  String get macEnvScanNow => '重新扫描';
+
+  @override
+  String get macEnvConflictsTitle => '冲突代理提醒';
+
+  @override
+  String macEnvConflictsDesc(Object apps) {
+    return '检测到其他代理软件正在运行，可能与 FlClash 抢占端口或 TUN：$apps';
+  }
+
+  @override
+  String get macEnvTerminateAiOption => '同时强退运行中的 Claude / ChatGPT 桌面端';
+
+  @override
+  String get macEnvEmergencyDesc =>
+      '一键停止核心与 TUN、清理 macOS 系统代理、还原已修改的网卡 DNS，并恢复时区、对时、语言与 Chrome 配置。';
+
+  @override
+  String get macEnvRecoveryResult => '恢复执行结果';
+
+  @override
+  String macEnvCheckedAt(Object time) {
+    return '上次检查：$time';
+  }
+
+  @override
+  String get macEnvNetworkTime => '网络对时';
+
+  @override
+  String get macEnvExitMatchTitle => '按出口 IP 匹配环境';
+
+  @override
+  String get macEnvExitMatchDesc => '自动识别当前出口 IP 的精确时区与语言，同步和还原各仅需输入一次系统密码';
+
+  @override
+  String get macEnvSyncToExit => '按当前出口 IP 同步';
+
+  @override
+  String macEnvSyncToExitConfirm(
+    String timezone,
+    String language,
+    String location,
+  ) {
+    return '将 macOS 时区设为 $timezone、语言设为 $language（匹配出口 $location），并暂时关闭自动时区与网络对时？';
+  }
+
+  @override
+  String get macEnvDetectedExit => '当前出口推荐环境';
+
+  @override
+  String get macEnvCurrentSystem => '当前 macOS 环境';
+
+  @override
+  String get macEnvResolvingExit => '正在解析出口 IP 时区…';
+
+  @override
+  String get macEnvNoExitHint => '请先启动代理并选择节点，程序将自动识别出口 IP 对应的精确时区与语言。';
+
+  @override
+  String get macEnvTzMatched => '时区已匹配';
+
+  @override
+  String get macEnvTzMismatch => '时区不一致';
+
+  @override
+  String get macEnvAutoMatchExit => '出口 IP 变化时自动同步';
+
+  @override
+  String get macEnvAutoMatchExitDesc => '切换节点导致出口时区变化时，自动触发环境匹配（会弹出一次系统密码授权）';
+
+  @override
+  String get macEnvManualPreset => '手动指定地区（备选）';
+
+  @override
+  String get macEnvManualPresetDesc => '推荐优先使用上方「按出口 IP 同步」；仅在需要手动覆盖特定地区时使用';
 }

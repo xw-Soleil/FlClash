@@ -4083,4 +4083,333 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get httpConditionTip => '同じフィールドの条件はいずれか一つ、異なるフィールドの条件はすべてに一致します。';
+
+  @override
+  String get macEnvTitle => 'AI 保護';
+
+  @override
+  String get macEnvOnly => 'macOS で利用できます';
+
+  @override
+  String get macEnvVerify => '環境の確認';
+
+  @override
+  String get macEnvRecheck => '再確認';
+
+  @override
+  String get macEnvBrowser => 'ブラウザで確認';
+
+  @override
+  String get macEnvTimezone => 'タイムゾーン';
+
+  @override
+  String get macEnvAutoZone => 'タイムゾーンの自動設定';
+
+  @override
+  String get macEnvLocale => 'システムの地域設定';
+
+  @override
+  String get macEnvMatch => '対象地域と一致';
+
+  @override
+  String get macEnvMismatch => '対象地域と異なります';
+
+  @override
+  String get macEnvPreset => '地域と言語のプリセット';
+
+  @override
+  String get macEnvProfile => 'Chrome プロフィール';
+
+  @override
+  String macEnvApply(Object region) {
+    return '$region のタイムゾーン・言語・地域形式を使用し、タイムゾーンの自動設定をオフにしますか？';
+  }
+
+  @override
+  String get macEnvEnableTime => 'ネットワーク時刻同期を有効にする';
+
+  @override
+  String get macEnvRestore => '適用した設定を復元';
+
+  @override
+  String get macEnvSystemDns => 'macOS システム DNS';
+
+  @override
+  String get macEnvService => 'ネットワークサービス';
+
+  @override
+  String get macEnvCurrentDns => '現在の DNS サーバー';
+
+  @override
+  String get macEnvConfigureDns => 'DNS を設定';
+
+  @override
+  String get macEnvDnsHint =>
+      'IPv4 または IPv6 アドレスを空白かコンマで区切って最大 12 個入力します。空欄で自動設定になります。';
+
+  @override
+  String get macEnvTestDns => 'DNS 名前解決をテスト';
+
+  @override
+  String get macEnvRestoreService => 'このサービスを復元';
+
+  @override
+  String get macEnvEmergency => '緊急復旧';
+
+  @override
+  String get macEnvDisconnect => '設定を復元して切断';
+
+  @override
+  String get macEnvConfirmDisconnect =>
+      'コアを停止し、システムプロキシと TUN を無効にして、保存した macOS 設定を復元しますか？';
+
+  @override
+  String macEnvRunningApps(Object apps) {
+    return '次のアプリが開いています：$apps。';
+  }
+
+  @override
+  String get macEnvQuitChrome => '言語を変更または復元する前に ⌘Q で Chrome を終了してください。';
+
+  @override
+  String macEnvInvalid(Object key) {
+    return '設定が無効か利用できません：$key';
+  }
+
+  @override
+  String macEnvVerifyFailed(Object key) {
+    return '書き込み後に $key を確認できませんでした。';
+  }
+
+  @override
+  String macEnvPending(Object keys) {
+    return '復元待ち：$keys';
+  }
+
+  @override
+  String get macEnvRolledBack => '今回の変更を元に戻しました。';
+
+  @override
+  String get macEnvUnitedStates => 'アメリカ合衆国';
+
+  @override
+  String get macEnvJapan => '日本';
+
+  @override
+  String get macEnvHongKong => '香港';
+
+  @override
+  String get macEnvTaiwan => '台湾';
+
+  @override
+  String get macEnvSingapore => 'シンガポール';
+
+  @override
+  String get macEnvUnitedKingdom => 'イギリス';
+
+  @override
+  String get macEnvGermany => 'ドイツ';
+
+  @override
+  String get macEnvTabOverview => '環境と出口';
+
+  @override
+  String get macEnvTabDiagnostics => 'ネットワーク診断';
+
+  @override
+  String get macEnvTabGuard => '保護と緊急復旧';
+
+  @override
+  String get macEnvStatusProtected => '環境一致・保護中';
+
+  @override
+  String get macEnvStatusAttention => '確認が必要';
+
+  @override
+  String get macEnvStatusLeak => 'AI 直接接続を検出';
+
+  @override
+  String get macEnvStatusIdle => 'プリセット未設定';
+
+  @override
+  String get macEnvCleanIp => 'CleanIP 診断';
+
+  @override
+  String get macEnvAiExits => 'AI 専用出口プローブ';
+
+  @override
+  String get macEnvAiRoutes => 'リアルタイム AI 通信';
+
+  @override
+  String get macEnvRouteProxy => 'プロキシ';
+
+  @override
+  String get macEnvRouteDirect => '直接';
+
+  @override
+  String get macEnvRouteRejected => '拒否';
+
+  @override
+  String get macEnvRouteUnknown => '不明';
+
+  @override
+  String get macEnvNoAiTraffic => 'アクティブな AI 接続はありません';
+
+  @override
+  String macEnvDirectLeakWarning(Object count) {
+    return '$count 件の AI 接続がプロキシを経由せず直接接続 (DIRECT) しています。ルールを確認してください。';
+  }
+
+  @override
+  String get macEnvIpDrift => 'IP 変動あり';
+
+  @override
+  String get macEnvIpStable => 'IP 安定';
+
+  @override
+  String get macEnvProxyInactive => 'プロキシ停止中';
+
+  @override
+  String get macEnvChromeMode => 'Chrome 言語設定方式';
+
+  @override
+  String get macEnvChromePolicy => 'ポリシー（終了不要）';
+
+  @override
+  String get macEnvChromeProfileMode => 'プロファイルファイル';
+
+  @override
+  String get macEnvAutoRestore => 'プロキシ停止時に自動復元';
+
+  @override
+  String get macEnvAutoRestoreDesc => 'コア停止時にタイムゾーン、言語、Chrome 設定を自動で元に戻します';
+
+  @override
+  String get macEnvStopGuard => '切替・停止前のリーク警告';
+
+  @override
+  String get macEnvStopGuardDesc => 'Claude や ChatGPT、ブラウザが起動中の場合に確認を表示します';
+
+  @override
+  String macEnvStopGuardConfirm(Object apps) {
+    return '次の AI またはブラウザアプリが実行中です：$apps。ローカル環境露出を防ぐため先に終了することを推奨します。続行しますか？';
+  }
+
+  @override
+  String get macEnvRunDiagnostics => '総合診断を実行';
+
+  @override
+  String get macEnvCopyReport => 'レポートをコピー';
+
+  @override
+  String get macEnvReportCopied => '診断レポートをコピーしました';
+
+  @override
+  String get macEnvDiagnosticsHint =>
+      'コアポート、AI プロキシ段階検証、DNS 比較、競合プロキシ、システム環境を一括診断します。';
+
+  @override
+  String get macEnvDiagCorePorts => 'コアとローカルポート';
+
+  @override
+  String get macEnvDiagAiPaths => 'AI プロキシ経路';
+
+  @override
+  String get macEnvDiagDns => 'DNS 解決比較';
+
+  @override
+  String get macEnvDiagConflicts => '競合プロキシ検出';
+
+  @override
+  String get macEnvDiagSystemEnv => 'システム環境整合性';
+
+  @override
+  String get macEnvFindings => '診断結果';
+
+  @override
+  String get macEnvRunningAiTitle => '実行中の AI・ブラウザアプリ';
+
+  @override
+  String get macEnvNoRunningAi => '実行中の AI クライアントやブラウザは検出されませんでした';
+
+  @override
+  String get macEnvScanNow => '再スキャン';
+
+  @override
+  String get macEnvConflictsTitle => '競合プロキシ警告';
+
+  @override
+  String macEnvConflictsDesc(Object apps) {
+    return '他のプロキシが FlClash のポートや TUN と競合する可能性があります：$apps';
+  }
+
+  @override
+  String get macEnvTerminateAiOption =>
+      '実行中の Claude / ChatGPT デスクトップアプリも強制終了する';
+
+  @override
+  String get macEnvEmergencyDesc =>
+      'コアと TUN を停止し、macOS システムプロキシと DNS、タイムゾーン・言語・Chrome 設定を一括復元します。';
+
+  @override
+  String get macEnvRecoveryResult => '復旧手順の結果';
+
+  @override
+  String macEnvCheckedAt(Object time) {
+    return '確認時刻：$time';
+  }
+
+  @override
+  String get macEnvNetworkTime => 'ネットワーク時刻';
+
+  @override
+  String get macEnvExitMatchTitle => '出口 IP に環境を合わせる';
+
+  @override
+  String get macEnvExitMatchDesc =>
+      '現在の出口 IP に合わせて macOS のタイムゾーンと言語を一致させます（適用・復元ともパスワード入力は1回）。';
+
+  @override
+  String get macEnvSyncToExit => '現在の出口 IP に同期';
+
+  @override
+  String macEnvSyncToExitConfirm(
+    String timezone,
+    String language,
+    String location,
+  ) {
+    return 'macOS のタイムゾーンを $timezone、言語を $language（出口 $location に一致）に設定し、自動タイムゾーンを一時停止しますか？';
+  }
+
+  @override
+  String get macEnvDetectedExit => '検出された出口環境';
+
+  @override
+  String get macEnvCurrentSystem => '現在の macOS 環境';
+
+  @override
+  String get macEnvResolvingExit => '出口 IP のタイムゾーンを取得中…';
+
+  @override
+  String get macEnvNoExitHint => 'プロキシを開始してノードを選択すると、出口 IP のタイムゾーンと言語を自動判定します。';
+
+  @override
+  String get macEnvTzMatched => 'タイムゾーン一致';
+
+  @override
+  String get macEnvTzMismatch => 'タイムゾーン不一致';
+
+  @override
+  String get macEnvAutoMatchExit => '出口 IP 変更時に自動同期';
+
+  @override
+  String get macEnvAutoMatchExitDesc =>
+      'ノード切替で出口タイムゾーンが変わった際、自動で環境を同期します（管理者パスワードを1回要求）';
+
+  @override
+  String get macEnvManualPreset => '手動で地域を指定（任意）';
+
+  @override
+  String get macEnvManualPresetDesc =>
+      '通常は上の「現在の出口 IP に同期」を使用してください。手動上書き時のみ利用します。';
 }
