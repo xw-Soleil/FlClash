@@ -107,25 +107,11 @@ class _Actions extends MacEnvironmentNotifier {
   @override
   Future<void> refreshObservation() async => calls.add('observe');
   @override
-  Future<void> applyRegion(
-    EnvironmentRegion region, {
-    Future<bool> Function(List<String>)? confirmStopGuard,
-  }) async {
-    if (state.prefs.stopGuardEnabled &&
-        confirmStopGuard != null &&
-        !await confirmStopGuard(state.runningAiApps)) {
-      return;
-    }
-    calls.add(region.code);
-  }
-
+  Future<void> applyRegion(EnvironmentRegion region) async =>
+      calls.add(region.code);
   @override
-  Future<void> enableNetworkTime() async => calls.add('time');
-  @override
-  Future<void> restore({
-    String? exactKey,
-    Future<bool> Function(List<String>)? confirmStopGuard,
-  }) async => calls.add(exactKey ?? 'restore');
+  Future<void> restore({String? exactKey}) async =>
+      calls.add(exactKey ?? 'restore');
   @override
   Future<void> selectService(String service) async => calls.add(service);
   @override
@@ -140,37 +126,13 @@ class _Actions extends MacEnvironmentNotifier {
   }
 
   @override
-  Future<void> syncToExitIp({
-    Future<bool> Function(List<String>)? confirmStopGuard,
-  }) async {
-    if (state.prefs.stopGuardEnabled &&
-        confirmStopGuard != null &&
-        !await confirmStopGuard(state.runningAiApps)) {
-      return;
-    }
-    calls.add('sync:${state.detectedExitProfile?.timezone}');
-  }
+  Future<void> syncToExitIp() async =>
+      calls.add('sync:${state.detectedExitProfile?.timezone}');
 
   @override
-  Future<void> setAutoMatchExitIp(bool value) async {
-    calls.add('autoMatch:$value');
-    state = state.copyWith(prefs: state.prefs.copyWith(autoMatchExitIp: value));
-  }
-
-  @override
-  Future<void> setAutoRestoreOnStop(bool value) async {
-    calls.add('auto:$value');
-    state = state.copyWith(
-      prefs: state.prefs.copyWith(autoRestoreOnStop: value),
-    );
-  }
-
-  @override
-  Future<void> setStopGuardEnabled(bool value) async {
-    calls.add('guard:$value');
-    state = state.copyWith(
-      prefs: state.prefs.copyWith(stopGuardEnabled: value),
-    );
+  Future<void> setEnabled(bool value) async {
+    calls.add('enabled:$value');
+    state = state.copyWith(prefs: state.prefs.copyWith(enabled: value));
   }
 
   @override
@@ -342,7 +304,8 @@ void main() {
   );
 
   testWidgets(
-    'exit IP sync, auto-match, region presets, stop-guard and Chrome mode work',
+    'exit IP sync, the master switch, region presets and Chrome mode work '
+    'with one confirmation each',
     (tester) async {
       actions.detectedProfile = const EnvironmentProfile(
         countryCode: 'US',
@@ -363,20 +326,15 @@ void main() {
       expect(find.byType(AlertDialog), findsOneWidget);
       await tester.tap(find.text('Confirm'));
       await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsOneWidget);
-      await tester.tap(find.text('Confirm'));
-      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
       expect(actions.calls.last, 'sync:America/New_York');
 
-      await reveal(tester, 'Auto-sync when exit IP changes');
-      await tester.tap(find.byType(Switch).first);
+      await reveal(tester, 'Match environment to exit');
+      expect(find.byType(Switch), findsOneWidget);
+      await tester.tap(find.byType(Switch));
       await tester.pumpAndSettle();
-      expect(actions.calls.last, 'autoMatch:true');
-
-      await reveal(tester, 'Auto-restore when proxy stops');
-      await tester.tap(find.byType(Switch).at(1));
-      await tester.pumpAndSettle();
-      expect(actions.calls.last, 'auto:true');
+      expect(actions.calls.last, 'enabled:true');
+      expect(tester.widget<Switch>(find.byType(Switch)).value, true);
 
       await tapText(tester, 'Profile file');
       expect(actions.calls.last, 'mode:profile');
@@ -390,9 +348,7 @@ void main() {
       expect(find.byType(AlertDialog), findsOneWidget);
       await tester.tap(find.text('Confirm'));
       await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsOneWidget);
-      await tester.tap(find.text('Confirm'));
-      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
       expect(actions.calls.last, 'JP');
     },
   );
@@ -466,7 +422,7 @@ void main() {
   );
 
   testWidgets(
-    'guard tab scans AI apps, toggles stop-guard and runs recovery with force-quit option',
+    'guard tab scans AI apps and runs recovery with force-quit option',
     (tester) async {
       await mount(tester);
       await tapText(tester, 'Guard & Recovery');
@@ -476,10 +432,8 @@ void main() {
       await tapText(tester, 'Scan now');
       expect(actions.calls.last, 'scan');
 
-      await reveal(tester, 'Warn before changing or stopping');
-      await tester.tap(find.byType(Switch).first);
-      await tester.pumpAndSettle();
-      expect(actions.calls.last, 'guard:false');
+      expect(find.byType(Switch), findsNothing);
+      expect(find.text('Enable network time'), findsNothing);
 
       await reveal(
         tester,
@@ -487,9 +441,6 @@ void main() {
       );
       await tester.tap(find.byType(Checkbox));
       await tester.pumpAndSettle();
-
-      await tapText(tester, 'Enable network time');
-      expect(actions.calls.last, 'time');
 
       await tapText(tester, 'Restore settings and disconnect');
       final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));

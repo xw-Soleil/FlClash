@@ -4079,9 +4079,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get macEnvEnableTime => '恢复自动校准时间';
-
-  @override
   String get macEnvRestore => '还原已应用的设置';
 
   @override
@@ -4230,22 +4227,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get macEnvChromeProfileMode => '指定 Profile 文件';
 
   @override
-  String get macEnvAutoRestore => '停用代理时自动还原环境';
+  String get macEnvFollowProxy => '自动匹配出口环境';
 
   @override
-  String get macEnvAutoRestoreDesc =>
-      '关闭 FlClash 核心时，自动恢复本次修改的时区、语言与 Chrome 配置';
+  String get macEnvFollowProxyDesc =>
+      '代理运行时，将时区、语言和 Chrome 语言与出口保持一致；停止代理或退出应用后还原。每次变更需输入管理员密码。';
 
   @override
-  String get macEnvStopGuard => '切换与停用前防泄露提醒';
-
-  @override
-  String get macEnvStopGuardDesc => '检测到 Claude、ChatGPT 等 AI 应用仍在运行时，先提醒再执行变更';
-
-  @override
-  String macEnvStopGuardConfirm(Object apps) {
-    return '检测到以下 AI 或浏览器应用仍在运行：$apps。建议先保存并退出后再继续，防止切换期间暴露本地网络。仍要继续吗？';
+  String macEnvReopenApps(Object apps) {
+    return '$apps 仍在运行，重新打开后才会使用新的语言和时区。';
   }
+
+  @override
+  String get macEnvAdminPrompt => 'FlClash 需要管理员密码来修改系统的时区和 DNS 设置。';
 
   @override
   String get macEnvRunDiagnostics => '开始全面诊断';
@@ -4311,9 +4305,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get macEnvNetworkTime => '网络对时';
-
-  @override
   String get macEnvExitMatchTitle => '按出口 IP 匹配环境';
 
   @override
@@ -4348,12 +4339,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get macEnvTzMismatch => '时区不一致';
-
-  @override
-  String get macEnvAutoMatchExit => '出口 IP 变化时自动同步';
-
-  @override
-  String get macEnvAutoMatchExitDesc => '切换节点导致出口时区变化时，自动触发环境匹配（会弹出一次系统密码授权）';
 
   @override
   String get macEnvManualPreset => '手动指定地区（备选）';

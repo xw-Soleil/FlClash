@@ -682,8 +682,7 @@ class ExitIpMatchCard extends StatelessWidget {
     required this.writable,
     required this.onSyncToExit,
     required this.onRestoreAll,
-    required this.onToggleAutoMatch,
-    required this.onToggleAutoRestore,
+    required this.onToggleEnabled,
     required this.onChangeChromeMode,
     required this.onSelectProfile,
   });
@@ -692,8 +691,7 @@ class ExitIpMatchCard extends StatelessWidget {
   final bool writable;
   final ValueChanged<EnvironmentProfile> onSyncToExit;
   final VoidCallback onRestoreAll;
-  final ValueChanged<bool> onToggleAutoMatch;
-  final ValueChanged<bool> onToggleAutoRestore;
+  final ValueChanged<bool> onToggleEnabled;
   final ValueChanged<ChromeLanguageMode> onChangeChromeMode;
   final ValueChanged<String?> onSelectProfile;
 
@@ -928,17 +926,10 @@ class ExitIpMatchCard extends StatelessWidget {
                 spacing: 12,
                 children: [
                   _SwitchRow(
-                    title: strings.macEnvAutoMatchExit,
-                    subtitle: strings.macEnvAutoMatchExitDesc,
-                    value: prefs.autoMatchExitIp,
-                    onChanged: state.busy ? null : onToggleAutoMatch,
-                  ),
-                  const Divider(),
-                  _SwitchRow(
-                    title: strings.macEnvAutoRestore,
-                    subtitle: strings.macEnvAutoRestoreDesc,
-                    value: prefs.autoRestoreOnStop,
-                    onChanged: state.busy ? null : onToggleAutoRestore,
+                    title: strings.macEnvFollowProxy,
+                    subtitle: strings.macEnvFollowProxyDesc,
+                    value: prefs.enabled,
+                    onChanged: state.busy ? null : onToggleEnabled,
                   ),
                   const Divider(),
                   Wrap(
@@ -1941,12 +1932,10 @@ class RunningAiGuardCard extends StatelessWidget {
     super.key,
     required this.state,
     required this.onScanNow,
-    required this.onToggleStopGuard,
   });
 
   final MacEnvironmentState state;
   final VoidCallback onScanNow;
-  final ValueChanged<bool> onToggleStopGuard;
 
   @override
   Widget build(BuildContext context) {
@@ -2004,21 +1993,6 @@ class RunningAiGuardCard extends StatelessWidget {
                     ),
             ),
           ),
-          DecoratedBox(
-            decoration: ShapeDecoration(
-              color: SurfaceLevel.block.colorOf(colors),
-              shape: AppShape.all(AppCorner.lg),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: _SwitchRow(
-                title: strings.macEnvStopGuard,
-                subtitle: strings.macEnvStopGuardDesc,
-                value: state.prefs.stopGuardEnabled,
-                onChanged: state.busy ? null : onToggleStopGuard,
-              ),
-            ),
-          ),
         ],
       ),
     );
@@ -2032,7 +2006,6 @@ class EmergencyRecoveryCard extends StatelessWidget {
     required this.writable,
     required this.terminateAiApps,
     required this.onToggleTerminateAiApps,
-    required this.onEnableNetworkTime,
     required this.onEmergencyDisconnect,
   });
 
@@ -2040,7 +2013,6 @@ class EmergencyRecoveryCard extends StatelessWidget {
   final bool writable;
   final bool terminateAiApps;
   final ValueChanged<bool> onToggleTerminateAiApps;
-  final VoidCallback onEnableNetworkTime;
   final VoidCallback onEmergencyDisconnect;
 
   @override
@@ -2098,30 +2070,18 @@ class EmergencyRecoveryCard extends StatelessWidget {
               ),
             ),
           ),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              FilledButton.icon(
-                style: ButtonStyle.from(
-                  backgroundColor: colors.error,
-                  foregroundColor: colors.onError,
-                  shape: AppShape.full,
-                ),
-                onPressed: writable && !state.busy
-                    ? onEmergencyDisconnect
-                    : null,
-                icon: const GlyphIcon(AppGlyphs.warning, size: 18, fill: 1),
-                label: Text(strings.macEnvDisconnect),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FilledButton.icon(
+              style: ButtonStyle.from(
+                backgroundColor: colors.error,
+                foregroundColor: colors.onError,
+                shape: AppShape.full,
               ),
-              TonalButton(
-                size: TonalButtonSize.section,
-                glyph: AppGlyphs.clock,
-                label: strings.macEnvEnableTime,
-                onPressed: writable && !state.busy ? onEnableNetworkTime : null,
-              ),
-            ],
+              onPressed: writable && !state.busy ? onEmergencyDisconnect : null,
+              icon: const GlyphIcon(AppGlyphs.warning, size: 18, fill: 1),
+              label: Text(strings.macEnvDisconnect),
+            ),
           ),
           if (report != null)
             DecoratedBox(

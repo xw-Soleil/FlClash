@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/service_probe.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/mac_environment/ai_exit_observer.dart';
 import 'package:fl_clash/features/mac_environment/exit_ip_geo.dart';
 import 'package:fl_clash/features/mac_environment/mac_diagnostics_service.dart';
@@ -13,6 +14,7 @@ import 'package:fl_clash/providers/outbound_ip.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/providers/routed_probe.dart';
 import 'package:fl_clash/providers/service_status.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -43,6 +45,19 @@ final macEnvironmentProvider =
     NotifierProvider<MacEnvironmentNotifier, MacEnvironmentState>(
       MacEnvironmentNotifier.new,
     );
+
+final guardNetworkChecksProvider = Provider<GuardNetworkChecks>((ref) {
+  final (tun, ipv6Off) = ref.watch(
+    patchClashConfigProvider.select(
+      (config) => (
+        config.tun.enable,
+        config.generalOverrideKeys.contains(GeneralOverrideKey.ipv6) &&
+            !config.ipv6,
+      ),
+    ),
+  );
+  return GuardNetworkChecks(tun: tun, ipv6Off: ipv6Off);
+});
 
 const _aiTargets = [
   ServiceTarget.claude,
@@ -205,6 +220,17 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
   OutboundIpProbe? _watchedProbe;
   String? _lastAutoSyncedKey;
   EnvironmentProfile? _appliedProfile;
+  Timer? _observeTimer;
+  Timer? _restoreTimer;
+  var _started = false;
+  var _exiting = false;
+
+  @visibleForTesting
+  Duration observeInterval = const Duration(seconds: 120);
+
+  /// A Core restart reports a stop first; the wait lets it report the start.
+  @visibleForTesting
+  Duration restoreDelay = const Duration(seconds: 2);
 
   void _syncOutboundWatch(bool want) {
     if ((_watchedProbe != null) == want) return;
@@ -225,20 +251,23 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
       final probe = _watchedProbe;
       _watchedProbe = null;
       probe?.unwatch(routedOutbound);
+      _observeTimer?.cancel();
+      _restoreTimer?.cancel();
     });
     ref.listen(runTimeProvider.select((value) => value != null), (
       previous,
       running,
     ) {
-      if (previous != true || running) return;
+      _syncObserveTimer();
+      if (running) {
+        _restoreTimer?.cancel();
+        if (state.prefs.enabled) unawaited(refreshObservation());
+        return;
+      }
+      if (previous != true) return;
       _lastAutoSyncedKey = null;
       _resetObservation();
-      if (state.prefs.autoRestoreOnStop &&
-          state.hasPendingRestore &&
-          !ref.read(safeModeProvider) &&
-          !state.busy) {
-        unawaited(restore());
-      }
+      _scheduleRestore();
     });
     ref.listen(
       outboundIpProbeProvider.select((s) => s.valueOf(routedOutbound)),
@@ -320,7 +349,7 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
       scan(adapter.detectRunningAiApps),
       scan(adapter.detectConflictProxyApps),
     ).wait;
-    _syncOutboundWatch(prefs.autoMatchExitIp);
+    _syncOutboundWatch(prefs.enabled);
     state = state.copyWith(
       prefs: prefs,
       runningAiApps: apps,
@@ -341,20 +370,17 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
   Future<void> _run(
     Future<void> Function() action, {
     bool reload = false,
-    String? notice,
-    Future<bool> Function()? allowed,
+    FutureOr<String?> Function()? notice,
   }) async {
     if (state.busy) return;
     state = state.activity(busy: true);
     String? error;
-    var proceed = allowed == null;
     try {
-      proceed = allowed == null || await allowed();
-      if (proceed) await action();
+      await action();
     } catch (e) {
       error = e.toString();
     } finally {
-      if (reload && proceed) {
+      if (reload) {
         try {
           await _load();
         } catch (e) {
@@ -364,9 +390,75 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
       final messages = {?error, ?state.error};
       state = state.activity(
         error: messages.isEmpty ? null : messages.join('\n'),
-        notice: messages.isEmpty && proceed ? notice : null,
+        notice: messages.isEmpty ? await notice?.call() : null,
       );
     }
+  }
+
+  /// An app opened before the change keeps the old language and time zone.
+  Future<String> _doneWithReminder(String done) async {
+    final apps = state.runningAiApps;
+    return apps.isEmpty
+        ? done
+        : '$done\n${currentAppLocalizations.macEnvReopenApps(apps.join(', '))}';
+  }
+
+  /// Loads the saved switch at launch, and puts back an environment a
+  /// previous run left applied while the proxy is not running.
+  Future<void> start() async {
+    if (_started) return;
+    _started = true;
+    await _run(_load);
+    _syncObserveTimer();
+    if (_restoreOwed) {
+      await restore();
+    } else if (state.prefs.enabled) {
+      await refreshObservation();
+    }
+  }
+
+  bool get _running => ref.read(runTimeProvider) != null;
+
+  bool get _restoreOwed =>
+      !_exiting &&
+      state.prefs.enabled &&
+      state.hasPendingRestore &&
+      !_running &&
+      !ref.read(safeModeProvider) &&
+      !ref.read(setupActionProvider.notifier).wantsRunning;
+
+  void _scheduleRestore() {
+    _restoreTimer?.cancel();
+    if (!_restoreOwed) return;
+    _restoreTimer = Timer(restoreDelay, () {
+      if (state.busy) return _scheduleRestore();
+      if (_restoreOwed) unawaited(restore());
+    });
+  }
+
+  void _syncObserveTimer() {
+    final want = state.prefs.enabled && _running;
+    if (want == (_observeTimer != null)) return;
+    _observeTimer?.cancel();
+    _observeTimer = want
+        ? Timer.periodic(
+            observeInterval,
+            (_) => unawaited(refreshObservation()),
+          )
+        : null;
+  }
+
+  /// Leaves the password prompt behind instead of holding the exit for it;
+  /// what it does not put back stays in the journal for the next launch.
+  Future<void> restoreOnExit() async {
+    final owed =
+        state.prefs.enabled &&
+        state.hasPendingRestore &&
+        !ref.read(safeModeProvider);
+    _exiting = true;
+    _observeTimer?.cancel();
+    _restoreTimer?.cancel();
+    if (owed) await (await _controller).restoreOnExit();
   }
 
   Future<void> refresh() async {
@@ -379,24 +471,10 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
   Future<void> selectProfile(String? profile) =>
       _run(() => _load(profile: profile, selectProfile: true));
 
-  Future<bool> _allowed(Future<bool> Function(List<String>)? confirm) async {
-    if (!state.prefs.stopGuardEnabled || confirm == null) return true;
-    final apps = await (await _controller).adapter.detectRunningAiApps();
-    return apps.isEmpty || await confirm(apps);
-  }
+  Future<void> applyRegion(EnvironmentRegion region) =>
+      applyProfile(EnvironmentProfile.fromRegion(region));
 
-  Future<void> applyRegion(
-    EnvironmentRegion region, {
-    Future<bool> Function(List<String>)? confirmStopGuard,
-  }) => applyProfile(
-    EnvironmentProfile.fromRegion(region),
-    confirmStopGuard: confirmStopGuard,
-  );
-
-  Future<void> applyProfile(
-    EnvironmentProfile profile, {
-    Future<bool> Function(List<String>)? confirmStopGuard,
-  }) => _run(
+  Future<void> applyProfile(EnvironmentProfile profile) => _run(
     () async {
       await (await _controller).applyProfile(
         profile,
@@ -407,14 +485,11 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
       _resetObservation();
       unawaited(refreshObservation());
     },
-    allowed: () => _allowed(confirmStopGuard),
     reload: true,
-    notice: currentAppLocalizations.done,
+    notice: () => _doneWithReminder(currentAppLocalizations.done),
   );
 
-  Future<void> syncToExitIp({
-    Future<bool> Function(List<String>)? confirmStopGuard,
-  }) async {
+  Future<void> syncToExitIp() async {
     if (state.detectedExitProfile == null) {
       await _resolveActiveExitProfile(autoMatch: false);
     }
@@ -423,33 +498,23 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
       final strings = currentAppLocalizations;
       throw MessageException('${strings.outboundIp}: ${strings.noData}');
     }
-    await applyProfile(profile, confirmStopGuard: confirmStopGuard);
+    await applyProfile(profile);
   }
-
-  Future<void> enableNetworkTime() => _run(
-    () async => (await _controller).enableNetworkTime(),
-    reload: true,
-    notice: currentAppLocalizations.done,
-  );
 
   Future<void> configureDns(String service, String text) => _run(
     () async => (await _controller).setServiceDns(service, text),
     reload: true,
-    notice: currentAppLocalizations.done,
+    notice: () => currentAppLocalizations.done,
   );
 
-  Future<void> restore({
-    String? exactKey,
-    Future<bool> Function(List<String>)? confirmStopGuard,
-  }) => _run(
+  Future<void> restore({String? exactKey}) => _run(
     () async {
       await (await _controller).restore(exactKey: exactKey);
       _resetObservation();
       unawaited(refreshObservation());
     },
-    allowed: () => _allowed(confirmStopGuard),
     reload: true,
-    notice: currentAppLocalizations.restoreSuccess,
+    notice: () => _doneWithReminder(currentAppLocalizations.restoreSuccess),
   );
 
   Future<void> testDns() => _run(() async {
@@ -494,18 +559,42 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
 
   Future<void> _savePrefs(EnvironmentGuardPrefs prefs) => _run(() async {
     await (await _controller).savePrefs(prefs);
-    _syncOutboundWatch(prefs.autoMatchExitIp);
+    _syncOutboundWatch(prefs.enabled);
     state = state.copyWith(prefs: prefs);
   });
-  Future<void> setAutoRestoreOnStop(bool value) =>
-      _savePrefs(state.prefs.copyWith(autoRestoreOnStop: value));
-  Future<void> setAutoMatchExitIp(bool value) async {
-    await _savePrefs(state.prefs.copyWith(autoMatchExitIp: value));
-    if (value && state.prefs.autoMatchExitIp) await _resolveActiveExitProfile();
+
+  Future<void> setEnabled(bool value) async {
+    await _savePrefs(state.prefs.copyWith(enabled: value));
+    if (state.prefs.enabled != value) return;
+    _lastAutoSyncedKey = null;
+    _syncObserveTimer();
+    if (!value) {
+      _restoreTimer?.cancel();
+      if (state.hasPendingRestore && !ref.read(safeModeProvider)) {
+        await restore();
+      }
+      return;
+    }
+    if (!ref.read(guardNetworkChecksProvider).ipv6Off) disableIpv6();
+    if (_running) await refreshObservation();
   }
 
-  Future<void> setStopGuardEnabled(bool value) =>
-      _savePrefs(state.prefs.copyWith(stopGuardEnabled: value));
+  void disableIpv6() => ref
+      .read(patchClashConfigProvider.notifier)
+      .update(
+        (config) => config.copyWith(
+          ipv6: false,
+          generalOverrideKeys: {
+            ...config.generalOverrideKeys,
+            GeneralOverrideKey.ipv6,
+          },
+        ),
+      );
+
+  void enableTun() => ref
+      .read(patchClashConfigProvider.notifier)
+      .update((config) => config.copyWith.tun(enable: true));
+
   Future<void> setChromeLanguageMode(ChromeLanguageMode mode) =>
       _savePrefs(state.prefs.copyWith(chromeLanguageMode: mode));
 
@@ -585,16 +674,17 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
       detectedExitProfile: profile,
       resolvingExitGeo: false,
     );
-    final currentTz = state.snapshot?.currentTimezone;
+    final snapshot = state.snapshot;
     if (autoMatch &&
         profile != null &&
-        state.prefs.autoMatchExitIp &&
+        snapshot != null &&
+        state.prefs.enabled &&
         running &&
         !ref.read(safeModeProvider) &&
         !state.busy &&
-        currentTz != null &&
-        currentTz != profile.timezone) {
-      final key = '${profile.exitIp}|${profile.timezone}';
+        !snapshot.matches(profile)) {
+      final key =
+          '${profile.countryCode}|${profile.timezone}|${profile.language}';
       if (_lastAutoSyncedKey != key) {
         _lastAutoSyncedKey = key;
         unawaited(applyProfile(profile));

@@ -4381,9 +4381,6 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get macEnvEnableTime => 'Activer l’heure réseau';
-
-  @override
   String get macEnvRestore => 'Rétablir les réglages modifiés';
 
   @override
@@ -4536,23 +4533,20 @@ class AppLocalizationsFr extends AppLocalizations {
   String get macEnvChromeProfileMode => 'Fichier de profil';
 
   @override
-  String get macEnvAutoRestore => 'Restaurer à l\'arrêt du proxy';
+  String get macEnvFollowProxy => 'Adapter l’environnement à la sortie';
 
   @override
-  String get macEnvAutoRestoreDesc =>
-      'Restaure fuseau, langue et Chrome dès que le cœur s\'arrête';
+  String get macEnvFollowProxyDesc =>
+      'Tant que le proxy fonctionne, le fuseau horaire, la langue et la langue de Chrome suivent la sortie ; ils sont rétablis à l’arrêt du proxy ou à la fermeture de l’app. Chaque modification demande un mot de passe administrateur.';
 
   @override
-  String get macEnvStopGuard => 'Avertir avant changement ou arrêt';
-
-  @override
-  String get macEnvStopGuardDesc =>
-      'Avertit si Claude, ChatGPT ou un navigateur est encore ouvert';
-
-  @override
-  String macEnvStopGuardConfirm(Object apps) {
-    return 'Applications IA ou navigateurs actifs : $apps. Fermez-les d\'abord pour éviter toute exposition locale. Continuer ?';
+  String macEnvReopenApps(Object apps) {
+    return '$apps toujours en cours d’exécution. Rouvrez pour appliquer la nouvelle langue et le nouveau fuseau horaire.';
   }
+
+  @override
+  String get macEnvAdminPrompt =>
+      'FlClash a besoin d’un mot de passe administrateur pour modifier le fuseau horaire et les réglages DNS du système.';
 
   @override
   String get macEnvRunDiagnostics => 'Lancer le diagnostic';
@@ -4619,9 +4613,6 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get macEnvNetworkTime => 'Heure réseau';
-
-  @override
   String get macEnvExitMatchTitle => 'Aligner sur l\'IP de sortie';
 
   @override
@@ -4658,14 +4649,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get macEnvTzMismatch => 'Fuseau différent';
-
-  @override
-  String get macEnvAutoMatchExit =>
-      'Synchroniser automatiquement si l\'IP change';
-
-  @override
-  String get macEnvAutoMatchExitDesc =>
-      'Adapte le fuseau macOS dès que le fuseau de l\'IP de sortie change (demande le mot de passe une fois)';
 
   @override
   String get macEnvManualPreset => 'Forçage manuel de région';

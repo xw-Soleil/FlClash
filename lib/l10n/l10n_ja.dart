@@ -4126,9 +4126,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get macEnvEnableTime => 'ネットワーク時刻同期を有効にする';
-
-  @override
   String get macEnvRestore => '適用した設定を復元';
 
   @override
@@ -4279,21 +4276,20 @@ class AppLocalizationsJa extends AppLocalizations {
   String get macEnvChromeProfileMode => 'プロファイルファイル';
 
   @override
-  String get macEnvAutoRestore => 'プロキシ停止時に自動復元';
+  String get macEnvFollowProxy => '出口に合わせて環境を自動設定';
 
   @override
-  String get macEnvAutoRestoreDesc => 'コア停止時にタイムゾーン、言語、Chrome 設定を自動で元に戻します';
+  String get macEnvFollowProxyDesc =>
+      'プロキシの実行中はタイムゾーン、言語、Chrome の言語を出口に合わせ、プロキシの停止時やアプリの終了時に元に戻します。変更のたびに管理者パスワードが必要です。';
 
   @override
-  String get macEnvStopGuard => '切替・停止前のリーク警告';
-
-  @override
-  String get macEnvStopGuardDesc => 'Claude や ChatGPT、ブラウザが起動中の場合に確認を表示します';
-
-  @override
-  String macEnvStopGuardConfirm(Object apps) {
-    return '次の AI またはブラウザアプリが実行中です：$apps。ローカル環境露出を防ぐため先に終了することを推奨します。続行しますか？';
+  String macEnvReopenApps(Object apps) {
+    return '$apps が実行中です。新しい言語とタイムゾーンは開き直すと反映されます。';
   }
+
+  @override
+  String get macEnvAdminPrompt =>
+      'FlClash がシステムのタイムゾーンと DNS 設定を変更するには、管理者パスワードが必要です。';
 
   @override
   String get macEnvRunDiagnostics => '総合診断を実行';
@@ -4360,9 +4356,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get macEnvNetworkTime => 'ネットワーク時刻';
-
-  @override
   String get macEnvExitMatchTitle => '出口 IP に環境を合わせる';
 
   @override
@@ -4398,13 +4391,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get macEnvTzMismatch => 'タイムゾーン不一致';
-
-  @override
-  String get macEnvAutoMatchExit => '出口 IP 変更時に自動同期';
-
-  @override
-  String get macEnvAutoMatchExitDesc =>
-      'ノード切替で出口タイムゾーンが変わった際、自動で環境を同期します（管理者パスワードを1回要求）';
 
   @override
   String get macEnvManualPreset => '手動で地域を指定（任意）';

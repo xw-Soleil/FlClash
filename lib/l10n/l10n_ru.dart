@@ -4328,9 +4328,6 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get macEnvEnableTime => 'Включить синхронизацию времени';
-
-  @override
   String get macEnvRestore => 'Восстановить изменённые настройки';
 
   @override
@@ -4482,23 +4479,20 @@ class AppLocalizationsRu extends AppLocalizations {
   String get macEnvChromeProfileMode => 'Файл профиля';
 
   @override
-  String get macEnvAutoRestore => 'Автосброс при остановке прокси';
+  String get macEnvFollowProxy => 'Подстраивать окружение под выход';
 
   @override
-  String get macEnvAutoRestoreDesc =>
-      'Восстанавливает часовой пояс, язык и Chrome при остановке ядра';
+  String get macEnvFollowProxyDesc =>
+      'Пока прокси работает, часовой пояс, язык и язык Chrome соответствуют выходу; при остановке прокси или выходе из приложения они восстанавливаются. Каждое изменение требует пароль администратора.';
 
   @override
-  String get macEnvStopGuard => 'Предупреждать перед сменой или остановкой';
-
-  @override
-  String get macEnvStopGuardDesc =>
-      'Напоминает, если Claude, ChatGPT или браузеры еще запущены';
-
-  @override
-  String macEnvStopGuardConfirm(Object apps) {
-    return 'Запущены ИИ-приложения или браузеры: $apps. Лучше закрыть их заранее, чтобы не раскрыть локальную сеть. Продолжить?';
+  String macEnvReopenApps(Object apps) {
+    return '$apps ещё работает. Новые язык и часовой пояс применятся после повторного открытия.';
   }
+
+  @override
+  String get macEnvAdminPrompt =>
+      'FlClash требуется пароль администратора, чтобы изменить часовой пояс и настройки DNS системы.';
 
   @override
   String get macEnvRunDiagnostics => 'Запустить диагностику';
@@ -4566,9 +4560,6 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get macEnvNetworkTime => 'Сетевое время';
-
-  @override
   String get macEnvExitMatchTitle => 'Среда по выходному IP';
 
   @override
@@ -4605,13 +4596,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get macEnvTzMismatch => 'Часовой пояс отличается';
-
-  @override
-  String get macEnvAutoMatchExit => 'Автосинхронизация при смене IP';
-
-  @override
-  String get macEnvAutoMatchExitDesc =>
-      'Автоматически подстраивает часовой пояс macOS при смене часового пояса выходного IP (1 запрос пароля)';
 
   @override
   String get macEnvManualPreset => 'Ручной выбор региона';

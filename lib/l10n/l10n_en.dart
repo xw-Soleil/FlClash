@@ -4331,9 +4331,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get macEnvEnableTime => 'Enable network time';
-
-  @override
   String get macEnvRestore => 'Restore applied settings';
 
   @override
@@ -4486,23 +4483,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get macEnvChromeProfileMode => 'Profile file';
 
   @override
-  String get macEnvAutoRestore => 'Auto-restore when proxy stops';
+  String get macEnvFollowProxy => 'Match environment to exit';
 
   @override
-  String get macEnvAutoRestoreDesc =>
-      'Restore timezone, language, and Chrome settings automatically when core stops';
+  String get macEnvFollowProxyDesc =>
+      'While the proxy runs, keep the time zone, language and Chrome language in line with the exit, and restore them when the proxy stops or the app quits. Each change asks for an administrator password.';
 
   @override
-  String get macEnvStopGuard => 'Warn before changing or stopping';
-
-  @override
-  String get macEnvStopGuardDesc =>
-      'Warn if Claude, ChatGPT, or browsers are still running before changes';
-
-  @override
-  String macEnvStopGuardConfirm(Object apps) {
-    return 'Running AI or browser apps detected: $apps. Close them first to avoid exposing your local network. Continue anyway?';
+  String macEnvReopenApps(Object apps) {
+    return '$apps still running. Reopen to use the new language and time zone.';
   }
+
+  @override
+  String get macEnvAdminPrompt =>
+      'FlClash needs an administrator password to change the system time zone and DNS settings.';
 
   @override
   String get macEnvRunDiagnostics => 'Run diagnostics';
@@ -4569,9 +4563,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get macEnvNetworkTime => 'Network time';
-
-  @override
   String get macEnvExitMatchTitle => 'Match exit IP environment';
 
   @override
@@ -4608,13 +4599,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get macEnvTzMismatch => 'Time zone differs';
-
-  @override
-  String get macEnvAutoMatchExit => 'Auto-sync when exit IP changes';
-
-  @override
-  String get macEnvAutoMatchExitDesc =>
-      'Automatically match macOS time zone when your exit IP moves to another time zone (prompts for admin password once)';
 
   @override
   String get macEnvManualPreset => 'Manual region override';

@@ -73,19 +73,6 @@ class _EnvironmentBodyState extends ConsumerState<_EnvironmentBody> {
     });
   }
 
-  Future<bool> _confirmStopGuard(List<String> apps) async {
-    if (!mounted) return false;
-    final strings = context.appLocalizations;
-    return await dialogs.showMessage(
-          context: context,
-          title: strings.macEnvStopGuard,
-          message: TextSpan(
-            text: strings.macEnvStopGuardConfirm(apps.join(', ')),
-          ),
-        ) ??
-        false;
-  }
-
   Future<void> _syncToExit(
     EnvironmentProfile profile,
     ChromeLanguageMode mode,
@@ -113,7 +100,7 @@ class _EnvironmentBodyState extends ConsumerState<_EnvironmentBody> {
       ),
     );
     if (confirmed == true && mounted) {
-      await actions.syncToExitIp(confirmStopGuard: _confirmStopGuard);
+      await actions.syncToExitIp();
     }
   }
 
@@ -137,7 +124,7 @@ class _EnvironmentBodyState extends ConsumerState<_EnvironmentBody> {
       ),
     );
     if (confirmed == true && mounted) {
-      await actions.applyRegion(region, confirmStopGuard: _confirmStopGuard);
+      await actions.applyRegion(region);
     }
   }
 
@@ -218,15 +205,11 @@ class _EnvironmentBodyState extends ConsumerState<_EnvironmentBody> {
         onApplyRegion: (region) => unawaited(
           _apply(region, state.prefs.chromeLanguageMode, state.profile),
         ),
-        onRestoreAll: () =>
-            unawaited(actions.restore(confirmStopGuard: _confirmStopGuard)),
-        onToggleAutoMatch: (value) =>
-            unawaited(actions.setAutoMatchExitIp(value)),
+        onRestoreAll: () => unawaited(actions.restore()),
+        onToggleEnabled: (value) => unawaited(actions.setEnabled(value)),
         onChangeChromeMode: (mode) =>
             unawaited(actions.setChromeLanguageMode(mode)),
         onSelectProfile: (profile) => unawaited(actions.selectProfile(profile)),
-        onToggleAutoRestore: (value) =>
-            unawaited(actions.setAutoRestoreOnStop(value)),
         onRefreshExits: () {
           verification.refresh();
           unawaited(actions.refreshObservation());
@@ -259,8 +242,6 @@ class _EnvironmentBodyState extends ConsumerState<_EnvironmentBody> {
           RunningAiGuardCard(
             state: state,
             onScanNow: () => unawaited(actions.scanProcesses()),
-            onToggleStopGuard: (value) =>
-                unawaited(actions.setStopGuardEnabled(value)),
           ),
           EmergencyRecoveryCard(
             state: state,
@@ -268,7 +249,6 @@ class _EnvironmentBodyState extends ConsumerState<_EnvironmentBody> {
             terminateAiApps: _terminateAiApps,
             onToggleTerminateAiApps: (value) =>
                 setState(() => _terminateAiApps = value),
-            onEnableNetworkTime: () => unawaited(actions.enableNetworkTime()),
             onEmergencyDisconnect: () =>
                 unawaited(actions.forceRecoverAndDisconnect(_confirmRecovery)),
           ),
@@ -343,10 +323,9 @@ class _OverviewTab extends StatelessWidget {
     required this.onSyncToExit,
     required this.onApplyRegion,
     required this.onRestoreAll,
-    required this.onToggleAutoMatch,
+    required this.onToggleEnabled,
     required this.onChangeChromeMode,
     required this.onSelectProfile,
-    required this.onToggleAutoRestore,
     required this.onRefreshExits,
   });
 
@@ -356,10 +335,9 @@ class _OverviewTab extends StatelessWidget {
   final ValueChanged<EnvironmentProfile> onSyncToExit;
   final ValueChanged<EnvironmentRegion> onApplyRegion;
   final VoidCallback onRestoreAll;
-  final ValueChanged<bool> onToggleAutoMatch;
+  final ValueChanged<bool> onToggleEnabled;
   final ValueChanged<ChromeLanguageMode> onChangeChromeMode;
   final ValueChanged<String?> onSelectProfile;
-  final ValueChanged<bool> onToggleAutoRestore;
   final VoidCallback onRefreshExits;
 
   @override
@@ -379,8 +357,7 @@ class _OverviewTab extends StatelessWidget {
           writable: writable,
           onSyncToExit: onSyncToExit,
           onRestoreAll: onRestoreAll,
-          onToggleAutoMatch: onToggleAutoMatch,
-          onToggleAutoRestore: onToggleAutoRestore,
+          onToggleEnabled: onToggleEnabled,
           onChangeChromeMode: onChangeChromeMode,
           onSelectProfile: onSelectProfile,
         ),

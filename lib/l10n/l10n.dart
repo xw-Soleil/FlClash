@@ -7608,12 +7608,6 @@ abstract class AppLocalizations {
   /// **'Use the time zone, language and regional format for {region} and turn off automatic time zone detection?'**
   String macEnvApply(Object region);
 
-  /// No description provided for @macEnvEnableTime.
-  ///
-  /// In en, this message translates to:
-  /// **'Enable network time'**
-  String get macEnvEnableTime;
-
   /// No description provided for @macEnvRestore.
   ///
   /// In en, this message translates to:
@@ -7890,35 +7884,29 @@ abstract class AppLocalizations {
   /// **'Profile file'**
   String get macEnvChromeProfileMode;
 
-  /// No description provided for @macEnvAutoRestore.
+  /// No description provided for @macEnvFollowProxy.
   ///
   /// In en, this message translates to:
-  /// **'Auto-restore when proxy stops'**
-  String get macEnvAutoRestore;
+  /// **'Match environment to exit'**
+  String get macEnvFollowProxy;
 
-  /// No description provided for @macEnvAutoRestoreDesc.
+  /// No description provided for @macEnvFollowProxyDesc.
   ///
   /// In en, this message translates to:
-  /// **'Restore timezone, language, and Chrome settings automatically when core stops'**
-  String get macEnvAutoRestoreDesc;
+  /// **'While the proxy runs, keep the time zone, language and Chrome language in line with the exit, and restore them when the proxy stops or the app quits. Each change asks for an administrator password.'**
+  String get macEnvFollowProxyDesc;
 
-  /// No description provided for @macEnvStopGuard.
+  /// No description provided for @macEnvReopenApps.
   ///
   /// In en, this message translates to:
-  /// **'Warn before changing or stopping'**
-  String get macEnvStopGuard;
+  /// **'{apps} still running. Reopen to use the new language and time zone.'**
+  String macEnvReopenApps(Object apps);
 
-  /// No description provided for @macEnvStopGuardDesc.
+  /// No description provided for @macEnvAdminPrompt.
   ///
   /// In en, this message translates to:
-  /// **'Warn if Claude, ChatGPT, or browsers are still running before changes'**
-  String get macEnvStopGuardDesc;
-
-  /// No description provided for @macEnvStopGuardConfirm.
-  ///
-  /// In en, this message translates to:
-  /// **'Running AI or browser apps detected: {apps}. Close them first to avoid exposing your local network. Continue anyway?'**
-  String macEnvStopGuardConfirm(Object apps);
+  /// **'FlClash needs an administrator password to change the system time zone and DNS settings.'**
+  String get macEnvAdminPrompt;
 
   /// No description provided for @macEnvRunDiagnostics.
   ///
@@ -8034,12 +8022,6 @@ abstract class AppLocalizations {
   /// **'Checked: {time}'**
   String macEnvCheckedAt(Object time);
 
-  /// No description provided for @macEnvNetworkTime.
-  ///
-  /// In en, this message translates to:
-  /// **'Network time'**
-  String get macEnvNetworkTime;
-
   /// No description provided for @macEnvExitMatchTitle.
   ///
   /// In en, this message translates to:
@@ -8103,18 +8085,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Time zone differs'**
   String get macEnvTzMismatch;
-
-  /// No description provided for @macEnvAutoMatchExit.
-  ///
-  /// In en, this message translates to:
-  /// **'Auto-sync when exit IP changes'**
-  String get macEnvAutoMatchExit;
-
-  /// No description provided for @macEnvAutoMatchExitDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Automatically match macOS time zone when your exit IP moves to another time zone (prompts for admin password once)'**
-  String get macEnvAutoMatchExitDesc;
 
   /// No description provided for @macEnvManualPreset.
   ///

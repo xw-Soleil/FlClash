@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:fl_clash/common/app_localizations.dart';
 import 'package:fl_clash/common/exception.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_controller.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_models.dart';
@@ -45,10 +46,7 @@ void main() {
         return ProcessResult(
           1,
           failing.contains(key) ? 1 : 0,
-          output[key] ??
-              (key == 'osascript' && args.last.contains('BEFORE_NET=')
-                  ? 'BEFORE_NET=Network Time: On\nAFTER_NET=Network Time: ${args.last.contains("'off'") ? 'Off' : 'On'}\nBATCH_STATUS=0'
-                  : ''),
+          output[key] ?? '',
           failing.contains(key) ? 'error ${output[key]}' : '',
         );
       },
@@ -95,11 +93,9 @@ void main() {
       }
       output['Active'] = 'broken';
       await expectLater(mac.read('autoTimezone'), messageError);
-      output['osascript'] = 'Network Time: On';
-      expect(await mac.read('networkTime'), true);
-      output['osascript'] = 'permission denied';
       await expectLater(mac.read('networkTime'), messageError);
       await expectLater(mac.read('other'), messageError);
+      expect(calls.where((cmd) => cmd.first.endsWith('/osascript')), isEmpty);
     },
   );
 
@@ -138,16 +134,25 @@ void main() {
       final script = prompts.first.last;
       const prefix = 'do shell script ';
       const suffix = ' with administrator privileges';
+      final promptAt = script.indexOf(' with prompt ');
       final shell =
-          jsonDecode(
-                script.substring(prefix.length, script.length - suffix.length),
-              )
-              as String;
+          jsonDecode(script.substring(prefix.length, promptAt)) as String;
+      expect(
+        jsonDecode(
+          script.substring(
+            promptAt + ' with prompt '.length,
+            script.length - suffix.length,
+          ),
+        ),
+        currentAppLocalizations.macEnvAdminPrompt,
+      );
+      expect(shell, startsWith('export LC_ALL=C LANG=C; '));
       expect(
         shell,
         contains("'/usr/sbin/systemsetup' '-settimezone' 'Europe/London'"),
       );
       expect(shell, contains(r"'Office'\''s Wi-Fi' '::1'"));
+      expect(shell, endsWith("killall -HUP mDNSResponder; exit 0'"));
       expect(prompts.last.last, contains('-setusingnetworktime'));
       expect(calls.singleWhere((args) => args.first == '/usr/bin/defaults'), [
         '/usr/bin/defaults',
@@ -278,7 +283,10 @@ void main() {
         chromeDir: f.dir.path,
       );
       await expectLater(safe.write('locale', 'en_US'), messageError);
-      await expectLater(safe.read('networkTime'), messageError);
+      await expectLater(
+        safe.writeManyDetached({'autoTimezone': true}),
+        messageError,
+      );
       expect(await safe.detectRunningAiApps(), isEmpty);
       output['ps'] =
           '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome\n/path/Claude\n/path/Claude Helper';
@@ -349,7 +357,7 @@ void main() {
   );
 
   test(
-    'preset and full DNS restore each capture network time in one elevation',
+    'preset apply and full restore each take one elevation and leave network time alone',
     () async {
       final zone = File(p.join(f.dir.path, 'Europe', 'London'));
       zone.createSync(recursive: true);
@@ -376,8 +384,6 @@ void main() {
                 restore ? '/zoneinfo/Europe/Paris' : '/zoneinfo/Europe/London',
               );
               auto = restore;
-              stdout =
-                  'BEFORE_NET=Network Time: Off\rAFTER_NET=Network Time: Off\rBATCH_STATUS=0';
             }
             if (script.contains('-setdnsservers')) {
               dns = script.contains("'Empty'")
@@ -423,15 +429,14 @@ void main() {
       );
       final snapshot = await controller.current();
       expect(snapshot.values.containsKey('networkTime'), false);
-      expect(snapshot.journal.original['networkTime'], false);
+      expect(snapshot.journal.original.containsKey('networkTime'), false);
       expect(snapshot.journal.original['chromePolicy'], isNull);
       expect(snapshot.values['chromePolicy'], ['en-GB', 'en']);
       expect(scripts, hasLength(1));
-      expect(scripts.single, contains('BEFORE_NET='));
-      expect(scripts.single, contains('AFTER_NET='));
+      expect(scripts.single, isNot(contains('networktime')));
       expect(
-        scripts.single.indexOf('-settimezone'),
-        lessThan(scripts.single.indexOf('-setusingnetworktime')),
+        scripts.single.indexOf('com.apple.timezone.auto'),
+        lessThan(scripts.single.indexOf('-settimezone')),
       );
       await controller.setServiceDns('Wi-Fi', '1.1.1.1');
       scripts.clear();
@@ -441,47 +446,66 @@ void main() {
       final flags = [
         '-setdnsservers',
         '-settimezone',
-        '-setusingnetworktime',
         'verify-timezone',
         'com.apple.timezone.auto',
+        'dscacheutil -flushcache',
       ];
       for (final flag in flags) {
         expect(script, contains(flag));
       }
       final offsets = flags.map(script.indexOf).toList();
       expect(offsets, orderedEquals(offsets.toList()..sort()));
-      expect(script, contains('AFTER_NET='));
-      expect(script, contains('BATCH_STATUS='));
+      expect(script, isNot(contains('networktime')));
       expect((await controller.current()).journal.original, isEmpty);
     },
   );
 
   test(
-    'unparseable capture defaults on, but unverified writes fail with captured original',
+    'a detached batch starts one prompt without waiting and rejects what it cannot elevate',
     () async {
-      output['osascript'] =
-          'BEFORE_NET=?\nAFTER_NET=Network Time: Off\nBATCH_STATUS=0';
-      expect(await mac.writeManyAndCapture({'networkTime': false}), {
-        'networkTime': true,
+      File(p.join(f.dir.path, 'Europe', 'Paris')).createSync(recursive: true);
+      final started = <List<String>>[];
+      final detached = ProcessMacSettingsAdapter(
+        zoneinfoDir: f.dir.path,
+        localtime: mac.localtime,
+        isMacOS: true,
+        runner: (cmd, args, {input}) async {
+          calls.add([cmd, ...args]);
+          return ProcessResult(1, 0, 'Network services\nWi-Fi', '');
+        },
+        detach: (cmd, args) async => started.add([cmd, ...args]),
+      );
+      await detached.writeManyDetached({});
+      expect(started, isEmpty);
+      await detached.writeManyDetached({
+        'dns:Wi-Fi': <String>[],
+        'timezone': 'Europe/Paris',
+        'autoTimezone': true,
       });
-      for (final tail in [
-        'AFTER_NET=unknown\nBATCH_STATUS=0',
-        'AFTER_NET=Network Time: Off\nBATCH_STATUS=1',
-        'AFTER_NET=Network Time: On\nBATCH_STATUS=0',
-        '** Error: failed\nAFTER_NET=Network Time: Off\nBATCH_STATUS=0',
-      ]) {
-        output['osascript'] = 'BEFORE_NET=Network Time: Off\n$tail';
-        await expectLater(
-          mac.writeManyAndCapture({'networkTime': false}),
-          throwsA(
-            isA<MacWriteFailure>().having(
-              (error) => error.captured,
-              'captured',
-              {'networkTime': false},
-            ),
-          ),
-        );
-      }
+      expect(calls.where((cmd) => cmd.first.endsWith('/osascript')), isEmpty);
+      expect(started.single.first, '/usr/bin/osascript');
+      final script = started.single.last;
+      final flags = [
+        '-setdnsservers',
+        '-settimezone',
+        'verify-timezone',
+        'com.apple.timezone.auto',
+        'dscacheutil -flushcache',
+        'with prompt',
+        'with administrator privileges',
+      ];
+      final offsets = flags.map(script.indexOf).toList();
+      expect(offsets, everyElement(isNonNegative));
+      expect(offsets, orderedEquals(offsets.toList()..sort()));
+      await expectLater(
+        detached.writeManyDetached({'locale': 'fr_FR'}),
+        messageError,
+      );
+      await expectLater(
+        detached.writeManyDetached({'timezone': 'America/Absent'}),
+        messageError,
+      );
+      expect(started, hasLength(1));
     },
   );
 

@@ -23,16 +23,14 @@ void main() {
       for (final raw in [
         '{',
         '[]',
-        '{"chromeLanguageMode":"next","stopGuardEnabled":"broken"}',
+        '{"chromeLanguageMode":"next","enabled":"broken"}',
       ]) {
         file.writeAsStringSync(raw);
         expect((await fixture.controller.readPrefs()).toJson(), defaults);
         expect(file.readAsStringSync(), raw);
       }
       final prefs = const EnvironmentGuardPrefs().copyWith(
-        autoMatchExitIp: true,
-        autoRestoreOnStop: true,
-        stopGuardEnabled: false,
+        enabled: true,
         chromeLanguageMode: ChromeLanguageMode.profile,
       );
       await fixture.controller.savePrefs(prefs);
@@ -103,7 +101,6 @@ void main() {
     'a user setting failure rolls back all changed admin settings in one batch',
     () async {
       final f = Fixture();
-      f.mac.values['networkTime'] = true;
       final original = Map.of(f.mac.values);
       f.mac.onWrite = (key, value) {
         if (key == 'locale') throw StateError('failed locale');
@@ -113,8 +110,8 @@ void main() {
         f.controller.applyRegion(EnvironmentRegion.jp),
         messageError,
       );
-      expect(f.mac.batches.last, ['timezone', 'networkTime', 'autoTimezone']);
-      expect(f.mac.batches, hasLength(3));
+      expect(f.mac.batches.last, ['timezone', 'autoTimezone']);
+      expect(f.mac.batches, hasLength(2));
       expect(f.mac.values, original);
       expect(f.journal.existsSync(), false);
     },
@@ -142,7 +139,7 @@ void main() {
         unorderedEquals(['timezone', 'autoTimezone']),
       );
       expect(snapshot.targetCountryCode, 'JP');
-      expect(f.mac.batches.last, ['networkTime']);
+      expect(f.mac.batches, hasLength(1));
       expect(f.mac.values['autoTimezone'], false);
       f.mac.unreadable = null;
       await f.controller.restore();
@@ -160,20 +157,33 @@ void main() {
       await expectLater(f.controller.restore(), messageError);
       expect(f.mac.values['autoTimezone'], false);
       final remaining = (await f.controller.current()).journal.original;
-      expect(
-        remaining.keys,
-        containsAll(['timezone', 'autoTimezone', 'networkTime']),
-      );
+      expect(remaining.keys, unorderedEquals(['timezone', 'autoTimezone']));
     },
   );
 
+  test('applying leaves network time alone', () async {
+    final f = Fixture();
+    await f.controller.applyRegion(EnvironmentRegion.jp);
+    expect(f.mac.writes, isNot(contains('networkTime')));
+    expect(
+      (await f.controller.current()).journal.target.keys,
+      isNot(contains('networkTime')),
+    );
+  });
+
   test(
+    'a journal that still holds network time writes it back without reading; '
     'after partial batch execution only provably restored keys leave the journal',
     () async {
       final f = Fixture();
-      f.mac.values['networkTime'] = true;
       await f.controller.applyRegion(EnvironmentRegion.jp);
       await f.controller.setServiceDns('Wi-Fi', '1.1.1.1');
+      final saved =
+          jsonDecode(f.journal.readAsStringSync()) as Map<String, dynamic>;
+      (saved['original'] as Map)['networkTime'] = true;
+      (saved['target'] as Map)['networkTime'] = false;
+      f.journal.writeAsStringSync(jsonEncode(saved));
+      f.mac.unreadable = 'networkTime';
       f.mac.onWrite = (key, value) {
         if (key == 'networkTime') throw StateError('time server unavailable');
         return value;
@@ -193,25 +203,55 @@ void main() {
       expect(f.mac.values['timezone'], 'Europe/Paris');
       f.mac.onWrite = null;
       await f.controller.restore();
+      expect(f.mac.values['networkTime'], true);
       expect(f.journal.existsSync(), false);
     },
   );
 
   test(
-    'policy and network time restore exact first originals after a later apply or failure',
+    'exit restores the user settings at once and hands the privileged ones to a '
+    'prompt; a later restore finds them back without asking again',
+    () async {
+      final f = Fixture();
+      await f.controller.restoreOnExit();
+      expect(f.mac.detached, isEmpty);
+      final initial = Map.of(f.mac.values);
+      await f.controller.applyRegion(EnvironmentRegion.jp);
+      f.mac.batches.clear();
+      await f.controller.restoreOnExit();
+      expect(f.mac.values['languages'], initial['languages']);
+      expect(f.mac.values['locale'], initial['locale']);
+      expect(f.mac.values['chromePolicy'], initial['chromePolicy']);
+      expect(f.mac.values['timezone'], 'Asia/Tokyo');
+      expect(f.mac.batches, isEmpty);
+      expect(f.mac.detached.single, {
+        'timezone': 'Europe/Paris',
+        'autoTimezone': true,
+      });
+      expect(f.mac.detached.single.keys.first, 'timezone');
+      expect(
+        (await f.controller.current()).journal.original.keys,
+        unorderedEquals(['timezone', 'autoTimezone']),
+      );
+      f.mac.values.addAll(f.mac.detached.single);
+      await f.controller.restore();
+      expect(f.mac.batches, isEmpty);
+      expect(f.mac.values, initial);
+      expect(f.journal.existsSync(), false);
+    },
+  );
+
+  test(
+    'policy restores its exact first original after a later apply or failure',
     () async {
       final fixture = Fixture();
-      fixture.mac.values.addAll({
-        'networkTime': true,
-        'chromePolicy': ['fr', 'de'],
-      });
+      fixture.mac.values['chromePolicy'] = ['fr', 'de'];
       await fixture.controller.applyRegion(
         EnvironmentRegion.hk,
         chromeProfile: 'Default',
       );
       expect(fixture.mac.values['chromePolicy'], ['zh-HK', 'zh']);
       expect(fixture.mac.values['chrome:Default'], isNull);
-      expect(fixture.mac.values['networkTime'], false);
       fixture.mac.onWrite = (key, value) {
         if (key == 'locale' && value == 'ja_JP') throw StateError('denied');
         return value;
@@ -220,13 +260,12 @@ void main() {
         fixture.controller.applyRegion(EnvironmentRegion.jp),
         messageError,
       );
-      expect(fixture.mac.values['networkTime'], false);
       expect(
-        (await fixture.controller.current()).journal.original['networkTime'],
-        true,
+        (await fixture.controller.current()).journal.original['chromePolicy'],
+        ['fr', 'de'],
       );
+      fixture.mac.onWrite = null;
       await fixture.controller.restore();
-      expect(fixture.mac.values['networkTime'], true);
       expect(fixture.mac.values['chromePolicy'], ['fr', 'de']);
     },
   );
@@ -276,7 +315,6 @@ void main() {
         original: map,
         target: {'autoTimezone': false},
         region: 'UK',
-        legacy: true,
       );
       list.clear();
       map.clear();
@@ -332,33 +370,24 @@ void main() {
     },
   );
 
-  test(
-    'DNS and network time can be restored independently across services',
-    () async {
-      final f = Fixture();
-      await expectLater(f.controller.setServiceDns('Bogus', ''), messageError);
-      await expectLater(
-        f.controller.setServiceDns('USB', 'host'),
-        messageError,
-      );
-      expect(f.journal.existsSync(), false);
-      await f.controller.setServiceDns('Wi-Fi', '::1,1.1.1.1');
-      await f.controller.setServiceDns('USB', '');
-      await f.controller.enableNetworkTime();
-      expect(f.mac.values['timezone'], 'Europe/Paris');
-      await f.controller.restore(exactKey: 'dns:Wi-Fi');
-      expect(f.mac.values['dns:Wi-Fi'], isEmpty);
-      final snapshot = await f.controller.current();
-      expect(snapshot.journal.original, {
-        'dns:USB': ['10.0.0.2'],
-        'networkTime': false,
-      });
-      await f.controller.restore();
-      expect(f.mac.values['networkTime'], false);
-      expect(f.mac.values['dns:USB'], ['10.0.0.2']);
-      await f.controller.restore();
-    },
-  );
+  test('DNS can be restored independently across services', () async {
+    final f = Fixture();
+    await expectLater(f.controller.setServiceDns('Bogus', ''), messageError);
+    await expectLater(f.controller.setServiceDns('USB', 'host'), messageError);
+    expect(f.journal.existsSync(), false);
+    await f.controller.setServiceDns('Wi-Fi', '::1,1.1.1.1');
+    await f.controller.setServiceDns('USB', '');
+    expect(f.mac.values['timezone'], 'Europe/Paris');
+    await f.controller.restore(exactKey: 'dns:Wi-Fi');
+    expect(f.mac.values['dns:Wi-Fi'], isEmpty);
+    final snapshot = await f.controller.current();
+    expect(snapshot.journal.original, {
+      'dns:USB': ['10.0.0.2'],
+    });
+    await f.controller.restore();
+    expect(f.mac.values['dns:USB'], ['10.0.0.2']);
+    await f.controller.restore();
+  });
 
   test(
     'restore waits for an earlier DNS request to validate its service',
@@ -455,30 +484,14 @@ void main() {
     },
   );
 
-  test(
-    'restores legacy settings and refuses to overwrite corrupted JSON',
-    () async {
-      final f = Fixture();
-      final legacy = File('${f.dir.path}/spoof-state.json')
-        ..writeAsStringSync(
-          jsonEncode({
-            'timezone': 'Europe/Berlin',
-            'languages': ['de'],
-            'locale': 'de_DE',
-            'autoTimezone': false,
-          }),
-        );
-      final snapshot = await f.controller.current();
-      expect(snapshot.journal.legacy, true);
-      await f.controller.restore();
-      expect(legacy.existsSync(), false);
-      expect(f.mac.values['timezone'], 'Europe/Berlin');
-      f.journal.writeAsStringSync('{');
-      await expectLater(
-        f.controller.enableNetworkTime(),
-        throwsFormatException,
-      );
-      expect(f.journal.readAsStringSync(), '{');
-    },
-  );
+  test('refuses to overwrite a corrupted journal', () async {
+    final f = Fixture();
+    f.journal.writeAsStringSync('{');
+    await expectLater(
+      f.controller.setServiceDns('Wi-Fi', '1.1.1.1'),
+      throwsFormatException,
+    );
+    expect(f.journal.readAsStringSync(), '{');
+    expect(f.mac.writes, isEmpty);
+  });
 }

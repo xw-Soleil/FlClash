@@ -58,7 +58,26 @@ class SystemAction extends _$SystemAction {
       ?saveOperation,
       bootGuard.markClosed(),
       ?systemProxyQueue?.close(),
+      ?_restoreEnvironment(),
     ]);
+  }
+
+  /// Only a launch that started the AI guard holds an environment to put
+  /// back, and the wait stays inside [exitWatchdogDuration].
+  Future<void>? _restoreEnvironment() {
+    if (!ref.exists(macEnvironmentProvider)) {
+      return null;
+    }
+    return ref
+        .read(macEnvironmentProvider.notifier)
+        .restoreOnExit()
+        .timeout(const Duration(seconds: 2))
+        .onError<Object>((error, stackTrace) {
+          commonPrint.log(
+            'Environment restore failed: ${compactError(error)}',
+            logLevel: LogLevel.error,
+          );
+        });
   }
 
   Future<void> _savePreferencesSafely() async {

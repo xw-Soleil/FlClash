@@ -13,7 +13,6 @@ class MemoryMac extends MacSettingsAdapter {
     'autoTimezone': true,
     'languages': ['fr', 'en'],
     'locale': 'fr_FR',
-    'networkTime': false,
     'dns:Wi-Fi': <String>[],
     'dns:USB': ['10.0.0.2'],
     'chrome:Default': null,
@@ -26,12 +25,15 @@ class MemoryMac extends MacSettingsAdapter {
   Future<bool> hasTimezone(String timezone) async =>
       !missingZones.contains(timezone);
   @override
-  Future<Map<String, Object?>> writeManyAndCapture(
-    Map<String, Object?> values,
-  ) {
+  Future<void> writeMany(Map<String, Object?> values) {
     batches.add(values.keys.toList());
-    return super.writeManyAndCapture(values);
+    return super.writeMany(values);
   }
+
+  final detached = <Map<String, Object?>>[];
+  @override
+  Future<void> writeManyDetached(Map<String, Object?> values) async =>
+      detached.add(Map.of(values));
 
   Object? Function(String, Object?)? onWrite;
   String? unreadable;

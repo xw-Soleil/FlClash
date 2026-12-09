@@ -30,8 +30,11 @@ class _Core extends Fake implements CoreHandlerInterface {
 class _Setup extends SetupAction {
   bool stopped = false;
   bool succeed = true;
+  bool wants = false;
   @override
   void build() {}
+  @override
+  bool get wantsRunning => wants;
   @override
   Future<bool> setRunning(bool running, {bool initialize = false}) async {
     expect(running, false);
@@ -103,6 +106,29 @@ void main() {
   var safeMode = false;
   late List<Uri> opened;
   MacEnvironmentState state() => container.read(macEnvironmentProvider);
+  ProviderContainer launch({bool safe = false, AiExitObserver? exits}) {
+    final scoped = ProviderContainer(
+      overrides: [
+        safeModeProvider.overrideWithValue(safe),
+        outboundIpProbeProvider.overrideWith(() => _Ips(null)),
+        exitIpGeoResolverProvider.overrideWithValue(
+          ExitIpGeoResolver(
+            request: (url, port, timeout) => requestGeo(url, port, timeout),
+          ),
+        ),
+        macEnvironmentControllerProvider.overrideWith(
+          (_) async => f.controller,
+        ),
+        setupActionProvider.overrideWith(_Setup.new),
+        aiExitObserverProvider.overrideWithValue(exits ?? observer),
+        coreHandlerProvider.overrideWithValue(CoreController.scoped(_Core())),
+      ],
+    );
+    addTearDown(scoped.dispose);
+    scoped.listen(patchClashConfigProvider, (_, _) {});
+    return scoped;
+  }
+
   Future<void> until(bool Function(MacEnvironmentState) predicate) async {
     if (predicate(state())) return;
     final ready = Completer<void>();
@@ -185,9 +211,9 @@ void main() {
       );
       await actions.openBrowser();
       expect(verifier.opened, first);
-      await actions.syncToExitIp(confirmStopGuard: (_) async => false);
       expect(f.mac.writes, isEmpty);
       await actions.syncToExitIp();
+      expect(state().notice, contains('Claude'));
       expect(state().snapshot?.targetTimezone, 'America/New_York');
       expect(f.mac.values['locale'], 'en_US');
       traces.remove(AiTraceTarget.claude);
@@ -212,7 +238,7 @@ void main() {
       traces.clear();
       await actions.refresh();
       expect(ips.tracked, isEmpty);
-      await actions.setAutoMatchExitIp(true);
+      await actions.setEnabled(true);
       expect(ips.tracked, {routedOutbound});
       final runtime = container.read(runTimeProvider.notifier)..value = 1;
       ips.publish(const IpInfo(ip: '192.0.2.8', countryCode: 'US'));
@@ -272,30 +298,176 @@ void main() {
   test('geo detection in safe mode never applies a profile', () async {
     safeMode = true;
     await actions.refresh();
-    await actions.setAutoMatchExitIp(true);
+    await actions.setEnabled(true);
     container.read(runTimeProvider.notifier).value = 1;
-    await actions.refreshObservation();
+    await until((s) => s.detectedExitProfile != null);
     expect(state().detectedExitProfile?.timezone, 'America/New_York');
+    await container.pump();
     expect(f.mac.writes, isEmpty);
   });
 
   test(
-    'an exit arriving during confirmation does not apply automatically',
+    'an exit arriving during another change waits for the next observation',
     () async {
       await actions.refresh();
-      await actions.setAutoMatchExitIp(true);
+      await actions.setEnabled(true);
+      final entered = Completer<void>();
+      final decision = Completer<RecoveryConfirmation>();
+      final recovery = actions.forceRecoverAndDisconnect((_) {
+        entered.complete();
+        return decision.future;
+      });
+      await entered.future;
       container.read(runTimeProvider.notifier).value = 1;
-      final decision = Completer<bool>();
-      final applying = actions.applyRegion(
-        EnvironmentRegion.de,
-        confirmStopGuard: (_) => decision.future,
-      );
-      ips.publish(const IpInfo(ip: '192.0.2.10', countryCode: 'KR'));
-      await until((s) => s.detectedExitProfile?.timezone == 'Asia/Seoul');
+      await until((s) => s.detectedExitProfile != null && !s.observing);
       expect(state().busy, true);
-      decision.complete(false);
-      await applying;
+      decision.complete(const RecoveryConfirmation(confirmed: false));
+      await recovery;
       expect(f.mac.writes, isEmpty);
+      await actions.refreshObservation();
+      await until(
+        (s) => !s.busy && s.snapshot?.currentTimezone == 'America/New_York',
+      );
+    },
+  );
+
+  test('the switch starts off, turns core IPv6 off when enabled and puts the '
+      'environment back when disabled', () async {
+    GuardNetworkChecks checks() => container.read(guardNetworkChecksProvider);
+    await actions.refresh();
+    expect(state().prefs.enabled, false);
+    expect(
+      (checks().tun, checks().ipv6Off, checks().ok),
+      (false, false, false),
+    );
+    container.read(runTimeProvider.notifier).value = 1;
+    await actions.refreshObservation();
+    expect(f.mac.writes, isEmpty);
+    await actions.setEnabled(true);
+    expect(checks().ipv6Off, true);
+    expect(container.read(patchClashConfigProvider).ipv6, false);
+    actions.enableTun();
+    expect(checks().ok, true);
+    await until(
+      (s) => !s.busy && s.snapshot?.currentTimezone == 'America/New_York',
+    );
+    expect((await f.controller.readPrefs()).enabled, true);
+    await actions.setEnabled(false);
+    expect(state().hasPendingRestore, false);
+    expect(f.mac.values['timezone'], 'Europe/Paris');
+    expect(ips.tracked, isEmpty);
+    final writes = f.mac.writes.length;
+    await actions.refreshObservation();
+    await container.pump();
+    expect(f.mac.writes, hasLength(writes));
+  });
+
+  test(
+    'start puts back what an earlier run left applied, unless the proxy runs '
+    'or is about to',
+    () async {
+      await f.controller.applyRegion(EnvironmentRegion.jp);
+      await f.controller.savePrefs(const EnvironmentGuardPrefs(enabled: true));
+      setup.wants = true;
+      await actions.start();
+      expect(state().prefs.enabled, true);
+      expect(f.mac.values['timezone'], 'Asia/Tokyo');
+      setup.wants = false;
+      await actions.start();
+      expect(f.mac.values['timezone'], 'Asia/Tokyo');
+
+      final next = launch();
+      await next.read(macEnvironmentProvider.notifier).start();
+      expect(next.read(macEnvironmentProvider).hasPendingRestore, false);
+      expect(f.mac.values['timezone'], 'Europe/Paris');
+      expect(f.journal.existsSync(), false);
+    },
+  );
+
+  test('a stop puts the environment back after the delay; a restart inside it '
+      'keeps the environment', () async {
+    final runtime = container.read(runTimeProvider.notifier);
+    actions.restoreDelay = const Duration(milliseconds: 40);
+    await actions.refresh();
+    await actions.setEnabled(true);
+    runtime.value = 1;
+    await until(
+      (s) => !s.busy && s.snapshot?.currentTimezone == 'America/New_York',
+    );
+    runtime.value = null;
+    runtime.value = 2;
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    expect(f.mac.values['timezone'], 'America/New_York');
+    setup.wants = true;
+    runtime.value = null;
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    expect(f.mac.values['timezone'], 'America/New_York');
+    setup.wants = false;
+    runtime.value = 3;
+    runtime.value = null;
+    await until((s) => !s.busy && !s.hasPendingRestore);
+    expect(f.mac.values['timezone'], 'Europe/Paris');
+    expect(state().notice, contains('Claude'));
+  });
+
+  test('while on and running, the exits are observed on a timer', () async {
+    var requests = 0;
+    final counted = launch(
+      exits: AiExitObserver(
+        request: (target, _, _) async {
+          requests++;
+          return (status: 200, body: '');
+        },
+      ),
+    );
+    final guard = counted.read(macEnvironmentProvider.notifier)
+      ..observeInterval = const Duration(milliseconds: 30);
+    final runtime = counted.read(runTimeProvider.notifier)..value = 1;
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(requests, 0);
+    await guard.setEnabled(true);
+    final first = requests;
+    expect(first, greaterThan(0));
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    expect(requests, greaterThan(first));
+    runtime.value = null;
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    final stopped = requests;
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    expect(requests, stopped);
+  });
+
+  test('exit with the switch off leaves a manual change alone', () async {
+    await actions.applyRegion(EnvironmentRegion.jp);
+    await actions.restoreOnExit();
+    expect(f.mac.detached, isEmpty);
+    expect(f.mac.values['locale'], 'ja_JP');
+    expect(state().hasPendingRestore, true);
+  });
+
+  test(
+    'exit with the switch on puts the user settings back, hands the rest to a '
+    'prompt and cancels the scheduled restore',
+    () async {
+      final runtime = container.read(runTimeProvider.notifier);
+      actions.restoreDelay = const Duration(milliseconds: 20);
+      await actions.start();
+      await actions.setEnabled(true);
+      runtime.value = 1;
+      await until(
+        (s) => !s.busy && s.snapshot?.currentTimezone == 'America/New_York',
+      );
+      f.mac.batches.clear();
+      await actions.restoreOnExit();
+      expect(f.mac.values['locale'], 'fr_FR');
+      expect(f.mac.values['timezone'], 'America/New_York');
+      expect(f.mac.detached.single, {
+        'timezone': 'Europe/Paris',
+        'autoTimezone': true,
+      });
+      runtime.value = null;
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      expect(f.mac.batches, isEmpty);
     },
   );
 
@@ -321,8 +493,6 @@ void main() {
       expect(state().results, isEmpty);
       await actions.restore(exactKey: 'dns:USB');
       expect(f.mac.values['dns:USB'], ['10.0.0.2']);
-      await actions.enableNetworkTime();
-      expect(f.mac.values['networkTime'], true);
       await actions.selectProfile(null);
       expect(state().profile, isNull);
       await actions.restore();
@@ -351,8 +521,9 @@ void main() {
       expect(state().error, contains('IPv4'));
       expect(state().busy, false);
       f.journal.writeAsStringSync('{');
-      await actions.enableNetworkTime();
+      await actions.configureDns('Wi-Fi', '1.1.1.1');
       expect(state().error, contains('FormatException'));
+      expect(f.mac.writes, isEmpty);
     },
   );
 
@@ -409,32 +580,22 @@ void main() {
   );
 
   test(
-    'stop guard cancellation is side-effect free; disabling it persists across refresh',
+    'a running AI app never blocks a change; the notice says to reopen it',
     () async {
       await actions.refresh();
-      await actions.applyRegion(
-        EnvironmentRegion.us,
-        confirmStopGuard: (apps) async {
-          expect(apps, ['Claude']);
-          return false;
-        },
-      );
-      expect(f.mac.writes, isEmpty);
-      expect(state().notice, isNull);
-      await actions.applyRegion(
-        EnvironmentRegion.jp,
-        confirmStopGuard: (_) async => true,
-      );
+      expect(state().runningAiApps, ['Claude']);
+      await actions.applyRegion(EnvironmentRegion.jp);
       expect(f.mac.values['chromePolicy'], ['ja-JP', 'ja']);
-      final writes = f.mac.writes.length;
-      await actions.restore(confirmStopGuard: (_) async => false);
-      expect(f.mac.writes, hasLength(writes));
-      await actions.setStopGuardEnabled(false);
-      await actions.refresh();
-      expect(state().prefs.stopGuardEnabled, false);
-      await actions.restore(confirmStopGuard: (_) => fail('guard disabled'));
+      expect(state().notice, contains('Claude'));
+      await actions.restore();
       expect(state().hasPendingRestore, false);
-      expect(f.mac.values['chromePolicy'], isNull);
+      expect(state().notice, contains('Claude'));
+      f.mac.advisoryFails = true;
+      await actions.configureDns('Wi-Fi', '1.1.1.1');
+      await actions.restore();
+      expect(state().runningAiApps, isEmpty);
+      expect(state().error, contains('ps'));
+      expect(f.mac.values['dns:Wi-Fi'], isEmpty);
     },
   );
 
@@ -471,6 +632,7 @@ void main() {
     'proxy transitions reset drift and restore only when enabled and idle',
     () async {
       final runtime = container.read(runTimeProvider.notifier);
+      actions.restoreDelay = const Duration(milliseconds: 20);
       await actions.applyRegion(EnvironmentRegion.us);
       runtime.value = 1;
       final observation = actions.refreshObservation();
@@ -484,14 +646,18 @@ void main() {
         ExitIpChange.first,
       );
       runtime.value = null;
-      expect(state().hasPendingRestore, true);
       expect(state().observation, isNull);
-      await actions.setAutoRestoreOnStop(true);
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      expect(state().hasPendingRestore, true);
+      await actions.setEnabled(true);
       runtime.value = 2;
-      await actions.refreshObservation();
+      await until((s) => s.observation != null);
       expect(
         state().observation!.traces.values.first.ipChange,
         ExitIpChange.first,
+      );
+      await until(
+        (s) => !s.busy && s.snapshot?.currentTimezone == 'America/New_York',
       );
       final entered = Completer<void>();
       final confirm = Completer<RecoveryConfirmation>();
@@ -501,18 +667,11 @@ void main() {
       });
       await entered.future;
       runtime.value = null;
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      expect(state().hasPendingRestore, true);
       confirm.complete(const RecoveryConfirmation(confirmed: false));
       await decision;
-      expect(state().hasPendingRestore, true);
-      runtime.value = 3;
-      final restored = Completer<void>();
-      container.listen(macEnvironmentProvider, (_, next) {
-        if (!next.busy && !next.hasPendingRestore && !restored.isCompleted) {
-          restored.complete();
-        }
-      });
-      runtime.value = null;
-      await restored.future;
+      await until((s) => !s.busy && !s.hasPendingRestore);
       expect(f.mac.values['timezone'], 'Europe/Paris');
       expect(f.journal.existsSync(), false);
     },
@@ -574,23 +733,18 @@ void main() {
     'safe mode never auto-restores a pending journal when the proxy stops',
     () async {
       await f.controller.applyRegion(EnvironmentRegion.de);
-      await f.controller.savePrefs(
-        const EnvironmentGuardPrefs(autoRestoreOnStop: true),
-      );
-      final safe = ProviderContainer(
-        overrides: [
-          safeModeProvider.overrideWithValue(true),
-          macEnvironmentControllerProvider.overrideWith(
-            (_) async => f.controller,
-          ),
-        ],
-      );
-      addTearDown(safe.dispose);
-      await safe.read(macEnvironmentProvider.notifier).refresh();
+      await f.controller.savePrefs(const EnvironmentGuardPrefs(enabled: true));
+      final safe = launch(safe: true);
+      final guard = safe.read(macEnvironmentProvider.notifier)
+        ..restoreDelay = Duration.zero;
+      await guard.start();
+      expect(safe.read(macEnvironmentProvider).prefs.enabled, true);
       final runtime = safe.read(runTimeProvider.notifier);
       runtime.value = 1;
       runtime.value = null;
-      await safe.pump();
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      await guard.restoreOnExit();
+      expect(f.mac.detached, isEmpty);
       expect(safe.read(macEnvironmentProvider).busy, false);
       expect(safe.read(macEnvironmentProvider).hasPendingRestore, true);
       expect(f.mac.values['timezone'], 'Europe/Berlin');

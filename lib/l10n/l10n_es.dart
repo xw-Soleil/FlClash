@@ -4378,9 +4378,6 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get macEnvEnableTime => 'Activar la hora de red';
-
-  @override
   String get macEnvRestore => 'Restaurar los ajustes aplicados';
 
   @override
@@ -4533,23 +4530,20 @@ class AppLocalizationsEs extends AppLocalizations {
   String get macEnvChromeProfileMode => 'Archivo de perfil';
 
   @override
-  String get macEnvAutoRestore => 'Restaurar al detener el proxy';
+  String get macEnvFollowProxy => 'Adaptar el entorno a la salida';
 
   @override
-  String get macEnvAutoRestoreDesc =>
-      'Restaura zona horaria, idioma y Chrome al detener el núcleo';
+  String get macEnvFollowProxyDesc =>
+      'Mientras el proxy está activo, la zona horaria, el idioma y el idioma de Chrome siguen a la salida; se restauran al detener el proxy o cerrar la app. Cada cambio pide una contraseña de administrador.';
 
   @override
-  String get macEnvStopGuard => 'Avisar antes de cambiar o detener';
-
-  @override
-  String get macEnvStopGuardDesc =>
-      'Avisa si Claude, ChatGPT o navegadores siguen abiertos';
-
-  @override
-  String macEnvStopGuardConfirm(Object apps) {
-    return 'Aplicaciones IA o navegadores activos: $apps. Ciérralos primero para evitar exponer tu red local. ¿Continuar?';
+  String macEnvReopenApps(Object apps) {
+    return '$apps sigue en ejecución. Vuelve a abrir para usar el nuevo idioma y la nueva zona horaria.';
   }
+
+  @override
+  String get macEnvAdminPrompt =>
+      'FlClash necesita una contraseña de administrador para cambiar la zona horaria y los ajustes de DNS del sistema.';
 
   @override
   String get macEnvRunDiagnostics => 'Ejecutar diagnóstico';
@@ -4616,9 +4610,6 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get macEnvNetworkTime => 'Hora de red';
-
-  @override
   String get macEnvExitMatchTitle => 'Ajustar entorno a la IP de salida';
 
   @override
@@ -4656,14 +4647,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get macEnvTzMismatch => 'Zona horaria distinta';
-
-  @override
-  String get macEnvAutoMatchExit =>
-      'Sincronizar automáticamente al cambiar la IP';
-
-  @override
-  String get macEnvAutoMatchExitDesc =>
-      'Ajusta la zona horaria de macOS si tu IP de salida cambia de zona (solicita contraseña una vez)';
 
   @override
   String get macEnvManualPreset => 'Selección manual de región';

@@ -42,11 +42,25 @@ Future<ProcessResult> runMacCommand(
   return ProcessResult(process.pid, exitCode, await output, await errors);
 }
 
+typedef DetachedRunner =
+    Future<void> Function(String executable, List<String> args);
+
+Future<void> startDetachedMacCommand(
+  String executable,
+  List<String> args,
+) async {
+  await Process.start(
+    executable,
+    args,
+    environment: {'LC_ALL': 'C', 'LANG': 'C'},
+    mode: ProcessStartMode.detached,
+  );
+}
+
 class MacWriteFailure implements Exception {
-  MacWriteFailure(this.cause, this.attempted, [this.captured = const {}]);
+  MacWriteFailure(this.cause, this.attempted);
   final Object cause;
   final List<String> attempted;
-  final Map<String, Object?> captured;
   @override
   String toString() => cause.toString();
 }
@@ -80,35 +94,15 @@ abstract class MacSettingsAdapter {
     }
   }
 
+  /// Starts the privileged writes without waiting for them, for an exit that
+  /// cannot stay open behind a password prompt.
+  Future<void> writeManyDetached(Map<String, Object?> values) =>
+      writeMany(values);
+
   Future<List<String>> detectRunningAiApps();
   Future<List<String>> detectConflictProxyApps();
   Future<List<String>> terminateAiDesktopApps(List<String> apps);
   Future<void> clearSystemProxies(List<String> services);
-  Future<Map<String, Object?>> writeManyAndCapture(
-    Map<String, Object?> values,
-  ) async {
-    final captured = <String, Object?>{
-      if (values.containsKey('networkTime'))
-        'networkTime': await read('networkTime'),
-    };
-    try {
-      await writeMany(values);
-      if (captured.isNotEmpty &&
-          await read('networkTime') != values['networkTime']) {
-        throw MessageException(
-          currentAppLocalizations.macEnvVerifyFailed('networkTime'),
-        );
-      }
-    } catch (error) {
-      throw MacWriteFailure(
-        error,
-        error is MacWriteFailure ? error.attempted : values.keys.toList(),
-        captured,
-      );
-    }
-    return captured;
-  }
-
   Future<List<DnsProbeResult>> testDnsResolution(
     List<String> servers, {
     String host = 'example.com',
@@ -121,6 +115,7 @@ bool validChromeProfile(String name) =>
 class ProcessMacSettingsAdapter extends MacSettingsAdapter {
   ProcessMacSettingsAdapter({
     this.runner = runMacCommand,
+    this.detach = startDetachedMacCommand,
     String? chromeDir,
     this.zoneinfoDir = '/usr/share/zoneinfo',
     this.localtime = '/etc/localtime',
@@ -130,6 +125,7 @@ class ProcessMacSettingsAdapter extends MacSettingsAdapter {
        isMacOS = isMacOS ?? Platform.isMacOS;
 
   final ProcessRunner runner;
+  final DetachedRunner detach;
   final String? _chromeDir;
   late final String chromeDir =
       _chromeDir ??
@@ -152,17 +148,11 @@ class ProcessMacSettingsAdapter extends MacSettingsAdapter {
   MessageException _invalid(String key) =>
       MessageException(currentAppLocalizations.macEnvInvalid(key));
 
-  Future<String> _run(
-    String cmd,
-    List<String> args, {
-    String? input,
-    bool checkOutput = true,
-  }) async {
+  Future<String> _run(String cmd, List<String> args, {String? input}) async {
     final result = await runner(cmd, args, input: input);
     final output = result.stdout.toString().trim();
     if (result.exitCode != 0 ||
-        (checkOutput &&
-            RegExp(r'^\s*\*\* Error:', multiLine: true).hasMatch(output))) {
+        RegExp(r'^\s*\*\* Error:', multiLine: true).hasMatch(output)) {
       final message = [
         result.stderr.toString().trim(),
         output,
@@ -178,21 +168,22 @@ class ProcessMacSettingsAdapter extends MacSettingsAdapter {
 
   static String _quote(String arg) => "'${arg.replaceAll("'", "'\\''")}'";
 
-  Future<String> _admin(List<List<String>> commands, {bool capture = false}) {
+  static const _osascript = '/usr/bin/osascript';
+
+  List<String> _adminScript(List<List<String>> commands) {
     if (readOnly) throw MessageException(currentAppLocalizations.safeMode);
-    var shell = commands.map((args) => args.map(_quote).join(' ')).join(' && ');
-    if (capture) {
-      const query =
-          r'$(/usr/sbin/systemsetup -getusingnetworktime 2>/dev/null)';
-      shell =
-          'echo "BEFORE_NET=$query"; $shell; status=\$?; '
-          'echo "AFTER_NET=$query"; echo "BATCH_STATUS=\$status"';
-    }
-    return _run('/usr/bin/osascript', [
-      '-e',
-      'do shell script ${jsonEncode('export LC_ALL=C LANG=C; $shell')} with administrator privileges',
-    ], checkOutput: !capture);
+    final shell = commands
+        .map((args) => args.map(_quote).join(' '))
+        .join(' && ');
+    final script =
+        'do shell script ${jsonEncode('export LC_ALL=C LANG=C; $shell')} '
+        'with prompt ${jsonEncode(currentAppLocalizations.macEnvAdminPrompt)} '
+        'with administrator privileges';
+    return ['-e', script];
   }
+
+  Future<String> _admin(List<List<String>> commands) async =>
+      _run(_osascript, _adminScript(commands));
 
   @override
   Future<List<String>> listNetworkServices() async {
@@ -302,11 +293,6 @@ class ProcessMacSettingsAdapter extends MacSettingsAdapter {
         return _pref('com.google.Chrome', 'ForcedLanguages');
       case 'locale':
         return _pref('-g', 'AppleLocale');
-      case 'networkTime':
-        final raw = await _admin([
-          [_system, '-getusingnetworktime'],
-        ]);
-        return _networkTime(raw) ?? (throw _invalid(key));
     }
     if (key.startsWith('dns:')) {
       final raw = await _run(_ns, ['-getdnsservers', await _service(key)]);
@@ -432,57 +418,51 @@ class ProcessMacSettingsAdapter extends MacSettingsAdapter {
     }
   }
 
+  static const _flushDnsScript =
+      '/usr/bin/dscacheutil -flushcache; '
+      '/usr/bin/killall -HUP mDNSResponder; exit 0';
+  static const _flushDnsCache = ['/bin/sh', '-c', _flushDnsScript];
+
+  List<List<String>> _batchCommands(Map<String, List<String>> batch) {
+    final commands = <List<String>>[];
+    String? timezone;
+    for (final entry in batch.entries) {
+      if (entry.key == 'autoTimezone' && timezone != null) {
+        commands.add([
+          '/bin/sh',
+          '-c',
+          r'case "$(/usr/bin/readlink "$1")" in */zoneinfo/"$2"|*/zoneinfo.default/"$2") exit 0;; *) exit 1;; esac',
+          'verify-timezone',
+          localtime,
+          timezone,
+        ]);
+      }
+      commands.add(entry.value);
+      if (entry.key == 'timezone') timezone = entry.value.last;
+    }
+    return [...commands, _flushDnsCache];
+  }
+
+  @override
+  Future<void> writeManyDetached(Map<String, Object?> values) async {
+    final batch = <String, List<String>>{};
+    for (final entry in values.entries) {
+      batch[entry.key] =
+          await _adminArgs(entry.key, entry.value) ??
+          (throw _invalid(entry.key));
+    }
+    if (batch.isEmpty) return;
+    await detach(_osascript, _adminScript(_batchCommands(batch)));
+  }
+
   @override
   Future<void> writeMany(Map<String, Object?> values) async {
-    await writeManyAndCapture(values);
-  }
-
-  static bool? _networkTime(String raw, [String prefix = '']) {
-    final match = RegExp(
-      '${prefix}Network Time\\s*:\\s*(On|Off)\\b',
-      caseSensitive: false,
-    ).firstMatch(raw);
-    return match == null ? null : match[1]!.toLowerCase() == 'on';
-  }
-
-  @override
-  Future<Map<String, Object?>> writeManyAndCapture(
-    Map<String, Object?> values,
-  ) async {
     final batch = <String, List<String>>{};
     final attempted = <String>[];
-    final captured = <String, Object?>{};
     Future<void> flush() async {
       if (batch.isEmpty) return;
       attempted.addAll(batch.keys);
-      final capture = batch.containsKey('networkTime');
-      final commands = <List<String>>[];
-      String? timezone;
-      for (final entry in batch.entries) {
-        if (entry.key == 'autoTimezone' && timezone != null) {
-          commands.add([
-            '/bin/sh',
-            '-c',
-            r'case "$(/usr/bin/readlink "$1")" in */zoneinfo/"$2"|*/zoneinfo.default/"$2") exit 0;; *) exit 1;; esac',
-            'verify-timezone',
-            localtime,
-            timezone,
-          ]);
-        }
-        commands.add(entry.value);
-        if (entry.key == 'timezone') timezone = entry.value.last;
-      }
-      final output = await _admin(commands, capture: capture);
-      if (capture) {
-        captured['networkTime'] = _networkTime(output, 'BEFORE_NET=') ?? true;
-        if (!output.endsWith('BATCH_STATUS=0') ||
-            output.contains('** Error:') ||
-            _networkTime(output, 'AFTER_NET=') != values['networkTime']) {
-          throw MessageException(
-            currentAppLocalizations.macEnvVerifyFailed('networkTime'),
-          );
-        }
-      }
+      await _admin(_batchCommands(batch));
       batch.clear();
     }
 
@@ -500,9 +480,8 @@ class ProcessMacSettingsAdapter extends MacSettingsAdapter {
       }
       await flush();
     } catch (error) {
-      throw MacWriteFailure(error, attempted, captured);
+      throw MacWriteFailure(error, attempted);
     }
-    return captured;
   }
 
   Future<Set<String>> _processNames() async => const LineSplitter()

@@ -180,7 +180,6 @@ class EnvironmentJournal {
     Map<String, Object?> target = const {},
     this.region,
     this.countryCode,
-    this.legacy = false,
   }) : original = _freeze(original),
        target = _freeze(target);
 
@@ -202,20 +201,17 @@ class EnvironmentJournal {
         target: json['target'] as Map<String, dynamic>,
         region: json['region'] as String?,
         countryCode: json['countryCode'] as String?,
-        legacy: json['legacy'] as bool? ?? false,
       );
   final Map<String, Object?> original;
   final Map<String, Object?> target;
   final String? region;
   final String? countryCode;
-  final bool legacy;
 
   Map<String, Object?> toJson() => {
     'original': original,
     'target': target,
     'region': region,
     if (countryCode != null) 'countryCode': countryCode,
-    'legacy': legacy,
   };
 }
 
@@ -239,6 +235,12 @@ class EnvironmentSnapshot {
       targetRegion?.language;
   String? get targetCountryCode =>
       journal.countryCode ?? targetRegion?.countryCode;
+
+  bool matches(EnvironmentProfile profile) =>
+      currentTimezone == profile.timezone &&
+      currentLanguage == profile.language &&
+      values['locale'] == profile.locale &&
+      values['autoTimezone'] == false;
 
   ConsistencyCheckItem timezoneCheck(String? expectedTimezone) =>
       ConsistencyCheckItem(expected: expectedTimezone, actual: currentTimezone);
@@ -280,17 +282,13 @@ enum ChromeLanguageMode { policy, profile }
 
 class EnvironmentGuardPrefs {
   const EnvironmentGuardPrefs({
-    this.autoRestoreOnStop = false,
-    this.autoMatchExitIp = false,
-    this.stopGuardEnabled = true,
+    this.enabled = false,
     this.chromeLanguageMode = ChromeLanguageMode.policy,
   });
 
   factory EnvironmentGuardPrefs.fromJson(Map<String, dynamic> json) =>
       EnvironmentGuardPrefs(
-        autoRestoreOnStop: json['autoRestoreOnStop'] == true,
-        autoMatchExitIp: json['autoMatchExitIp'] == true,
-        stopGuardEnabled: json['stopGuardEnabled'] != false,
+        enabled: json['enabled'] == true,
         chromeLanguageMode:
             ChromeLanguageMode.values
                 .where((mode) => mode.name == json['chromeLanguageMode'])
@@ -298,29 +296,28 @@ class EnvironmentGuardPrefs {
             ChromeLanguageMode.policy,
       );
 
-  final bool autoRestoreOnStop;
-  final bool autoMatchExitIp;
-  final bool stopGuardEnabled;
+  final bool enabled;
   final ChromeLanguageMode chromeLanguageMode;
 
   EnvironmentGuardPrefs copyWith({
-    bool? autoRestoreOnStop,
-    bool? autoMatchExitIp,
-    bool? stopGuardEnabled,
+    bool? enabled,
     ChromeLanguageMode? chromeLanguageMode,
   }) => EnvironmentGuardPrefs(
-    autoRestoreOnStop: autoRestoreOnStop ?? this.autoRestoreOnStop,
-    autoMatchExitIp: autoMatchExitIp ?? this.autoMatchExitIp,
-    stopGuardEnabled: stopGuardEnabled ?? this.stopGuardEnabled,
+    enabled: enabled ?? this.enabled,
     chromeLanguageMode: chromeLanguageMode ?? this.chromeLanguageMode,
   );
 
   Map<String, Object?> toJson() => {
-    'autoRestoreOnStop': autoRestoreOnStop,
-    'autoMatchExitIp': autoMatchExitIp,
-    'stopGuardEnabled': stopGuardEnabled,
+    'enabled': enabled,
     'chromeLanguageMode': chromeLanguageMode.name,
   };
+}
+
+class GuardNetworkChecks {
+  const GuardNetworkChecks({required this.tun, required this.ipv6Off});
+  final bool tun;
+  final bool ipv6Off;
+  bool get ok => tun && ipv6Off;
 }
 
 enum AiTraceTarget {

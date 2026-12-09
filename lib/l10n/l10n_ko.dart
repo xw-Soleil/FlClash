@@ -4204,9 +4204,6 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get macEnvEnableTime => '네트워크 시간 동기화 켜기';
-
-  @override
   String get macEnvRestore => '적용한 설정 복원';
 
   @override
@@ -4357,23 +4354,20 @@ class AppLocalizationsKo extends AppLocalizations {
   String get macEnvChromeProfileMode => '프로필 파일';
 
   @override
-  String get macEnvAutoRestore => '프록시 중지 시 자동 복원';
+  String get macEnvFollowProxy => '출구에 맞춰 환경 자동 설정';
 
   @override
-  String get macEnvAutoRestoreDesc =>
-      '코어 중지 시 변경된 시간대, 언어 및 Chrome 설정을 자동으로 복원합니다';
+  String get macEnvFollowProxyDesc =>
+      '프록시가 실행되는 동안 시간대, 언어, Chrome 언어를 출구에 맞추고, 프록시를 중지하거나 앱을 종료하면 복원합니다. 변경할 때마다 관리자 암호가 필요합니다.';
 
   @override
-  String get macEnvStopGuard => '변경 및 중지 전 유출 경고';
-
-  @override
-  String get macEnvStopGuardDesc =>
-      'Claude, ChatGPT 또는 브라우저가 실행 중일 때 먼저 알림을 표시합니다';
-
-  @override
-  String macEnvStopGuardConfirm(Object apps) {
-    return '실행 중인 AI 또는 브라우저 앱 감지됨: $apps. 로컬 네트워크 노출을 방지하려면 먼저 종료하세요. 그래도 계속할까요?';
+  String macEnvReopenApps(Object apps) {
+    return '$apps 실행 중입니다. 다시 열어야 새 언어와 시간대가 적용됩니다.';
   }
+
+  @override
+  String get macEnvAdminPrompt =>
+      'FlClash가 시스템 시간대와 DNS 설정을 변경하려면 관리자 암호가 필요합니다.';
 
   @override
   String get macEnvRunDiagnostics => '전체 진단 실행';
@@ -4439,9 +4433,6 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get macEnvNetworkTime => '네트워크 시간';
-
-  @override
   String get macEnvExitMatchTitle => '출구 IP 환경 자동 맞춤';
 
   @override
@@ -4478,13 +4469,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get macEnvTzMismatch => '시간대 불일치';
-
-  @override
-  String get macEnvAutoMatchExit => '출구 IP 변경 시 자동 동기화';
-
-  @override
-  String get macEnvAutoMatchExitDesc =>
-      '노드 전환으로 출구 시간대가 바뀌면 자동으로 환경을 동기화합니다(관리자 암호 1회 요청)';
 
   @override
   String get macEnvManualPreset => '수동 지역 지정 (선택)';
