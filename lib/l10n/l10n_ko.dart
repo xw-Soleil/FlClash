@@ -4184,9 +4184,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get macEnvAutoZone => '자동 시간대';
 
   @override
-  String get macEnvLocale => '시스템 지역 형식';
-
-  @override
   String get macEnvMatch => '대상 지역과 일치';
 
   @override
@@ -4286,13 +4283,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get macEnvGermany => '독일';
 
   @override
-  String get macEnvTabOverview => '환경 및 출구';
-
-  @override
   String get macEnvTabDiagnostics => '네트워크 진단';
-
-  @override
-  String get macEnvTabGuard => '가드 및 긴급 복구';
 
   @override
   String get macEnvStatusProtected => '환경 일치 · 보호됨';
@@ -4302,9 +4293,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get macEnvStatusLeak => 'AI 직접 연결 감지됨';
-
-  @override
-  String get macEnvStatusIdle => '프리셋 미설정';
 
   @override
   String get macEnvCleanIp => 'CleanIP 점수';
@@ -4361,6 +4349,41 @@ class AppLocalizationsKo extends AppLocalizations {
       '프록시가 실행되는 동안 시간대, 언어, Chrome 언어를 출구에 맞추고, 프록시를 중지하거나 앱을 종료하면 복원합니다. 변경할 때마다 관리자 암호가 필요합니다.';
 
   @override
+  String get macEnvStatusOff => '자동 설정이 꺼져 있습니다';
+
+  @override
+  String get macEnvChecklist => '일관성 검사';
+
+  @override
+  String get macEnvChecklistPassed => '모두 통과';
+
+  @override
+  String macEnvChecklistIssues(Object count) {
+    return '$count개 확인 필요';
+  }
+
+  @override
+  String get macEnvChromeLanguage => 'Chrome 언어';
+
+  @override
+  String macEnvExpected(Object value) {
+    return '예상 값: $value';
+  }
+
+  @override
+  String get macEnvDnsByTun => 'TUN이 처리';
+
+  @override
+  String get macEnvDnsSystem => '시스템 DNS 사용';
+
+  @override
+  String get macEnvAdvanced => '고급 옵션';
+
+  @override
+  String get macEnvAdvancedDesc =>
+      '지역 수동 지정, Chrome 언어 설정 방식, 시스템 DNS, 진단 및 긴급 복구';
+
+  @override
   String macEnvReopenApps(Object apps) {
     return '$apps 실행 중입니다. 다시 열어야 새 언어와 시간대가 적용됩니다.';
   }
@@ -4410,9 +4433,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get macEnvScanNow => '다시 스캔';
 
   @override
-  String get macEnvConflictsTitle => '프록시 충돌 경고';
-
-  @override
   String macEnvConflictsDesc(Object apps) {
     return '다른 프록시 소프트웨어가 FlClash 포트 또는 TUN과 충돌할 수 있습니다: $apps';
   }
@@ -4436,10 +4456,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get macEnvExitMatchTitle => '출구 IP 환경 자동 맞춤';
 
   @override
-  String get macEnvExitMatchDesc =>
-      '현재 출구 IP에 맞춰 macOS 시간대와 언어를 일치시킵니다. 적용과 복원 모두 암호를 한 번만 입력합니다.';
-
-  @override
   String get macEnvSyncToExit => '현재 출구 IP에 동기화';
 
   @override
@@ -4452,23 +4468,11 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get macEnvDetectedExit => '감지된 출구 환경';
-
-  @override
-  String get macEnvCurrentSystem => '현재 macOS 환경';
-
-  @override
   String get macEnvResolvingExit => '출구 IP 시간대 확인 중…';
 
   @override
   String get macEnvNoExitHint =>
       '프록시를 시작하고 노드를 선택하면 출구 IP의 시간대와 언어를 자동으로 감지합니다.';
-
-  @override
-  String get macEnvTzMatched => '시간대 일치';
-
-  @override
-  String get macEnvTzMismatch => '시간대 불일치';
 
   @override
   String get macEnvManualPreset => '수동 지역 지정 (선택)';

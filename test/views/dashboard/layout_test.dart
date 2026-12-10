@@ -107,7 +107,7 @@ void main() {
     final intranet = rectOf(tester, IntranetIpCard);
     final profile = rectOf(tester, ProfilesCard);
     final service = rectOf(tester, ServiceStatusCard);
-    final memory = rectOf(tester, MemoryInfo);
+    final guard = rectOf(tester, AiGuardCard);
     final table = rectOf(tester, ConnectionsTableCard);
     final groups = rectOf(tester, ProxyGroupsCard);
 
@@ -127,8 +127,8 @@ void main() {
       tester.widget<ServiceStatusCard>(find.byType(ServiceStatusCard)).columns,
       1,
     );
-    expect(memory.top, service.top);
-    expect(memory.left, closeTo(service.right + 16, 0.01));
+    expect(guard.top, service.top);
+    expect(guard.left, closeTo(service.right + 16, 0.01));
     expect(table.top, intranet.bottom + 16);
     expect(table.width / groups.width, closeTo(1.5, 0.01));
     expect(groups.top, table.top);
@@ -172,23 +172,23 @@ void main() {
     }
   });
 
-  testWidgets('a wide window pairs the services beside the memory card', (
+  testWidgets('a wide window pairs the services beside the last card', (
     tester,
   ) async {
     await pumpDashboard(tester, const Size(1440, 900));
 
     final upload = rectOf(tester, SpeedCard);
     final service = rectOf(tester, ServiceStatusCard);
-    final memory = rectOf(tester, MemoryInfo);
+    final guard = rectOf(tester, AiGuardCard);
     expect(service.width, closeTo(upload.width, 0.01));
     expect(
       tester.widget<ServiceStatusCard>(find.byType(ServiceStatusCard)).columns,
       2,
     );
-    expect(memory.top, service.top);
-    expect(memory.left, closeTo(service.right + 16, 0.01));
+    expect(guard.top, service.top);
+    expect(guard.left, closeTo(service.right + 16, 0.01));
     expect(
-      memory.right,
+      guard.right,
       closeTo(rectOf(tester, SpeedCard).right + 16 + upload.width, 0.01),
     );
     expect(tester.takeException(), isNull);
@@ -279,15 +279,34 @@ void main() {
     await teardown(tester);
   });
 
+  testWidgets('the last cell holds the AI guard on macOS and the memory card '
+      'elsewhere', (tester) async {
+    for (final size in const [Size(1220, 824), Size(800, 900)]) {
+      await pumpDashboard(tester, size);
+      expect(find.byType(AiGuardCard), findsOneWidget);
+      expect(find.byType(MemoryInfo), findsNothing);
+
+      await pumpDashboard(tester, size, platform: SupportPlatform.Windows);
+      expect(find.byType(AiGuardCard), findsNothing);
+      expect(
+        rectOf(tester, MemoryInfo).top,
+        rectOf(tester, ServiceStatusCard).top,
+      );
+    }
+    expect(tester.takeException(), isNull);
+
+    await teardown(tester);
+  });
+
   testWidgets('a wide window centres columns that stop growing', (
     tester,
   ) async {
     await pumpDashboard(tester, const Size(2560, 1440));
 
     final current = rectOf(tester, CurrentOutboundCard);
-    final memory = rectOf(tester, MemoryInfo);
+    final guard = rectOf(tester, AiGuardCard);
     expect(rectOf(tester, SpeedCard).width, 440);
-    expect(current.left - 16, closeTo(2560 - 24 - memory.right, 0.01));
+    expect(current.left - 16, closeTo(2560 - 24 - guard.right, 0.01));
     expect(rectOf(tester, ConnectionsTableCard).bottom, 1440 - 24);
     expect(tester.takeException(), isNull);
 
@@ -373,7 +392,7 @@ void main() {
     expect(profile.left, closeTo(intranet.right + gap, 0.01));
     final service = rectOf(tester, ServiceStatusCard);
     expect(service.width, closeTo(upload.width, 0.01));
-    expect(rectOf(tester, MemoryInfo).top, service.top);
+    expect(rectOf(tester, AiGuardCard).top, service.top);
     expect(find.byType(OutboundModeCard), findsNothing);
     expect(tester.takeException(), isNull);
 

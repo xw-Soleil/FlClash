@@ -1,17 +1,14 @@
 import 'package:fl_clash/common/service_probe.dart';
-import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/features/mac_environment/ai_guard_status_pill.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_models.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_provider.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_view.dart';
+import 'package:fl_clash/features/mac_environment/mac_environment_widgets.dart';
 import 'package:fl_clash/models/models.dart';
-import 'package:fl_clash/providers/outbound_ip.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/providers/routed_probe.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/test_app.dart';
@@ -43,6 +40,7 @@ class _Actions extends MacEnvironmentNotifier {
               'autoTimezone': false,
               'languages': ['en-GB'],
               'locale': 'en_GB',
+              'chromePolicy': ['en-GB', 'en'],
             },
             {},
           ),
@@ -135,6 +133,10 @@ class _Actions extends MacEnvironmentNotifier {
     state = state.copyWith(prefs: state.prefs.copyWith(enabled: value));
   }
 
+  @override
+  void enableTun() => calls.add('tun');
+  @override
+  void disableIpv6() => calls.add('ipv6');
   @override
   Future<void> openBrowser() async => calls.add('browser');
   @override
@@ -267,112 +269,133 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> openAdvanced(WidgetTester tester) => tapText(tester, 'Advanced');
+
   testWidgets(
     'non-macOS page explains availability without starting any probes',
     (tester) async {
       await mount(tester, mac: false);
       expect(find.text('Available on macOS'), findsOneWidget);
-      expect(find.byType(SegmentedControl), findsNothing);
+      expect(find.byType(GuardStatusCard), findsNothing);
       expect(actions.calls, isEmpty);
     },
   );
 
+  testWidgets('one page shows the status, the checklist and the AI exits, with '
+      'a direct leak on top', (tester) async {
+    actions
+      ..directLeak = true
+      ..withConflicts = true;
+    await mount(tester);
+    expect(find.byType(SegmentedControl), findsNothing);
+    expect(find.text('Direct AI leak detected'), findsWidgets);
+    expect(find.text('Consistency checks'), findsOneWidget);
+    expect(find.text('Europe/London'), findsWidgets);
+    expect(find.text('JP · 192.0.2.1'), findsOneWidget);
+    expect(find.text('Expected GB'), findsOneWidget);
+    expect(find.text('198.51.100.10'), findsOneWidget);
+    expect(find.textContaining('Clash Verge'), findsOneWidget);
+    expect(find.textContaining('claude.ai'), findsWidgets);
+    expect(find.text('88 ms'), findsOneWidget);
+    expect(find.text('Check failed'), findsOneWidget);
+
+    await tapText(tester, 'Re-verify');
+    expect(verified, 1);
+    expect(actions.calls, ['refresh', 'observe']);
+    await tapText(tester, 'Open browser check');
+    expect(actions.calls.last, 'browser');
+    await tapText(tester, 'CleanIP score');
+    expect(actions.calls.last, 'cleanip');
+  });
+
+  testWidgets('a mismatch lists what differs and offers the sync, the switch '
+      'and the network fixes', (tester) async {
+    actions.detectedProfile = const EnvironmentProfile(
+      countryCode: 'US',
+      timezone: 'America/New_York',
+      language: 'en-US',
+      city: 'New York',
+      regionCode: 'US',
+      exitIp: '198.51.100.42',
+      source: 'Claude',
+    );
+    await mount(tester, code: 'US');
+    expect(find.text('Attention needed'), findsOneWidget);
+    expect(find.textContaining('US (New York)'), findsOneWidget);
+    expect(find.text('Expected America/New_York'), findsOneWidget);
+    expect(find.text('Expected en-US'), findsNWidgets(2));
+    expect(find.text('Using system DNS'), findsOneWidget);
+
+    await tapText(tester, 'Sync to exit IP');
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(actions.calls.last, 'sync:America/New_York');
+
+    await reveal(tester, 'Match environment to exit');
+    expect(find.byType(Switch), findsOneWidget);
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    expect(actions.calls.last, 'enabled:true');
+    expect(tester.widget<Switch>(find.byType(Switch)).value, true);
+
+    await tapText(tester, 'Turn on');
+    expect(actions.calls.last, 'tun');
+    await tapText(tester, 'Turn off');
+    expect(actions.calls.last, 'ipv6');
+
+    await tapText(tester, 'Restore applied settings');
+    expect(actions.calls.last, 'restore');
+  });
+
+  testWidgets('a matched exit reads as protected and hides the sync', (
+    tester,
+  ) async {
+    actions.detectedProfile = const EnvironmentProfile(
+      countryCode: 'GB',
+      timezone: 'Europe/London',
+      language: 'en-GB',
+      city: 'London',
+      regionCode: 'UK',
+      exitIp: '198.51.100.10',
+      source: 'Claude',
+    );
+    await mount(tester, code: 'GB');
+    expect(find.text('Protected & consistent'), findsOneWidget);
+    expect(find.text('Sync to exit IP'), findsNothing);
+    expect(find.textContaining('Expected'), findsNothing);
+  });
+
+  testWidgets('the advanced section stays folded until asked and holds the '
+      'manual region and the Chrome method', (tester) async {
+    await mount(tester);
+    expect(find.text('Japan'), findsNothing);
+    expect(find.text('Run diagnostics'), findsNothing);
+
+    await openAdvanced(tester);
+    await tapText(tester, 'Profile file');
+    expect(actions.calls.last, 'mode:profile');
+    final none = find.widgetWithText(Chip, 'None');
+    await tester.ensureVisible(none);
+    await tester.pumpAndSettle();
+    await tester.tap(none);
+    await tester.pumpAndSettle();
+    expect(actions.calls.last, 'none');
+
+    await tapText(tester, 'Japan');
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(actions.calls.last, 'JP');
+
+    await openAdvanced(tester);
+    expect(find.text('Japan'), findsNothing);
+  });
+
   testWidgets(
-    'hero status, AI exits, direct leak warning and quick actions work cleanly',
-    (tester) async {
-      actions
-        ..directLeak = true
-        ..withConflicts = true;
-      await mount(tester);
-      expect(find.text('Direct AI leak detected'), findsWidgets);
-      expect(find.text('Europe/London'), findsWidgets);
-      expect(find.text('JP · 192.0.2.1'), findsOneWidget);
-      expect(find.text('198.51.100.10'), findsOneWidget);
-      expect(find.textContaining('Clash Verge'), findsOneWidget);
-      expect(find.textContaining('claude.ai'), findsWidgets);
-      expect(find.text('88 ms'), findsOneWidget);
-      expect(find.text('Check failed'), findsOneWidget);
-
-      await tapText(tester, 'Re-verify');
-      expect(verified, 1);
-      expect(actions.calls, ['refresh', 'refresh']);
-      await tapText(tester, 'Open browser check');
-      expect(actions.calls.last, 'browser');
-      await tapText(tester, 'CleanIP score');
-      expect(actions.calls.last, 'cleanip');
-    },
-  );
-
-  testWidgets(
-    'exit IP sync, the master switch, region presets and Chrome mode work '
-    'with one confirmation each',
-    (tester) async {
-      actions.detectedProfile = const EnvironmentProfile(
-        countryCode: 'US',
-        timezone: 'America/New_York',
-        language: 'en-US',
-        city: 'New York',
-        regionCode: 'US',
-        exitIp: '198.51.100.42',
-        source: 'Claude',
-      );
-      await mount(tester, code: 'US');
-      expect(find.text('Attention needed'), findsOneWidget);
-      expect(find.text('Time zone differs'), findsWidgets);
-      expect(find.text('America/New_York'), findsOneWidget);
-      expect(find.text('US (New York)'), findsOneWidget);
-
-      await tapText(tester, 'Sync to exit IP');
-      expect(find.byType(AlertDialog), findsOneWidget);
-      await tester.tap(find.text('Confirm'));
-      await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsNothing);
-      expect(actions.calls.last, 'sync:America/New_York');
-
-      await reveal(tester, 'Match environment to exit');
-      expect(find.byType(Switch), findsOneWidget);
-      await tester.tap(find.byType(Switch));
-      await tester.pumpAndSettle();
-      expect(actions.calls.last, 'enabled:true');
-      expect(tester.widget<Switch>(find.byType(Switch)).value, true);
-
-      await tapText(tester, 'Profile file');
-      expect(actions.calls.last, 'mode:profile');
-      await tapText(tester, 'None');
-      expect(actions.calls.last, 'none');
-
-      await tapText(tester, 'Restore applied settings');
-      expect(actions.calls.last, 'restore');
-
-      await tapText(tester, 'Japan');
-      expect(find.byType(AlertDialog), findsOneWidget);
-      await tester.tap(find.text('Confirm'));
-      await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsNothing);
-      expect(actions.calls.last, 'JP');
-    },
-  );
-
-  testWidgets(
-    'matched exit IP timezone shows protected status and matched badge',
-    (tester) async {
-      actions.detectedProfile = const EnvironmentProfile(
-        countryCode: 'GB',
-        timezone: 'Europe/London',
-        language: 'en-GB',
-        city: 'London',
-        regionCode: 'UK',
-        exitIp: '198.51.100.10',
-        source: 'Claude',
-      );
-      await mount(tester, code: 'GB');
-      expect(find.text('Protected & consistent'), findsOneWidget);
-      expect(find.text('Time zone matched'), findsWidgets);
-    },
-  );
-
-  testWidgets(
-    'diagnostics tab runs checks, copies scrubbed report and manages system DNS',
+    'advanced runs diagnostics, copies the scrubbed report and manages DNS',
     (tester) async {
       String? copied;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -388,7 +411,7 @@ void main() {
       );
 
       await mount(tester);
-      await tapText(tester, 'Diagnostics');
+      await openAdvanced(tester);
       await tapText(tester, 'Run diagnostics');
       expect(actions.calls.last, 'diag');
       expect(find.text('Local proxy reachable'), findsOneWidget);
@@ -422,17 +445,12 @@ void main() {
   );
 
   testWidgets(
-    'guard tab scans AI apps and runs recovery with force-quit option',
+    'advanced scans AI apps and runs recovery with the force-quit option',
     (tester) async {
       await mount(tester);
-      await tapText(tester, 'Guard & Recovery');
-      expect(find.text('Claude'), findsOneWidget);
-      expect(find.text('Google Chrome'), findsOneWidget);
-
+      await openAdvanced(tester);
       await tapText(tester, 'Scan now');
       expect(actions.calls.last, 'scan');
-
-      expect(find.byType(Switch), findsNothing);
       expect(find.text('Enable network time'), findsNothing);
 
       await reveal(
@@ -464,9 +482,11 @@ void main() {
       await mount(tester, safe: true, size: const Size(620, 850));
       expect(find.text('Read failed'), findsOneWidget);
       expect(find.text('Unknown'), findsWidgets);
+      await tester.tap(find.byType(Switch));
+      await tapText(tester, 'Turn on');
+      await openAdvanced(tester);
       await tapText(tester, 'Japan');
       expect(find.byType(AlertDialog), findsNothing);
-      await tapText(tester, 'Guard & Recovery');
       await tapText(tester, 'Restore settings and disconnect');
       expect(find.byType(AlertDialog), findsNothing);
       expect(actions.calls, ['refresh']);
@@ -475,49 +495,6 @@ void main() {
       expect(find.byType(ActivityIndicator), findsWidgets);
       actions.hold(false);
       await tester.pumpAndSettle();
-    },
-  );
-
-  testWidgets(
-    'AiGuardStatusPill displays region, mismatch and navigates to aiGuard',
-    (tester) async {
-      late ProviderContainer container;
-      await tester.pumpWidget(
-        TestApp(
-          overrides: [
-            macEnvironmentProvider.overrideWith(() => actions),
-            outboundIpProbeProvider.overrideWithValue(
-              const RoutedProbeState({
-                routedOutbound: ProbeEntry(
-                  phase: ProbePhase.fresh,
-                  value: IpInfo(ip: '198.51.100.1', countryCode: 'GB'),
-                ),
-              }),
-            ),
-          ],
-          child: Consumer(
-            builder: (context, ref, _) {
-              container = ProviderScope.containerOf(context);
-              return const Center(child: AiGuardStatusPill());
-            },
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('AI Protection · UK'), findsOneWidget);
-      actions.state = actions.state.copyWith(
-        detectedExitProfile: const EnvironmentProfile(
-          countryCode: 'US',
-          timezone: 'America/New_York',
-          language: 'en-US',
-          exitIp: '198.51.100.42',
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('AI Protection · Time zone differs'), findsOneWidget);
-      await tester.tap(find.byType(AiGuardStatusPill));
-      await tester.pumpAndSettle();
-      expect(container.read(currentPageLabelProvider), PageLabel.aiGuard);
     },
   );
 }

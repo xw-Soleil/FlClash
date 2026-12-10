@@ -4358,9 +4358,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get macEnvAutoZone => 'Zona horaria automática';
 
   @override
-  String get macEnvLocale => 'Configuración regional del sistema';
-
-  @override
   String get macEnvMatch => 'Coincide con la región elegida';
 
   @override
@@ -4462,13 +4459,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get macEnvGermany => 'Alemania';
 
   @override
-  String get macEnvTabOverview => 'Entorno';
-
-  @override
   String get macEnvTabDiagnostics => 'Diagnóstico';
-
-  @override
-  String get macEnvTabGuard => 'Guardia y rescate';
 
   @override
   String get macEnvStatusProtected => 'Protegido y coherente';
@@ -4478,9 +4469,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get macEnvStatusLeak => 'Fuga directa de IA detectada';
-
-  @override
-  String get macEnvStatusIdle => 'Sin configurar';
 
   @override
   String get macEnvCleanIp => 'Puntuación CleanIP';
@@ -4537,6 +4525,41 @@ class AppLocalizationsEs extends AppLocalizations {
       'Mientras el proxy está activo, la zona horaria, el idioma y el idioma de Chrome siguen a la salida; se restauran al detener el proxy o cerrar la app. Cada cambio pide una contraseña de administrador.';
 
   @override
+  String get macEnvStatusOff => 'La adaptación automática está desactivada';
+
+  @override
+  String get macEnvChecklist => 'Comprobaciones de coherencia';
+
+  @override
+  String get macEnvChecklistPassed => 'Todo correcto';
+
+  @override
+  String macEnvChecklistIssues(Object count) {
+    return '$count por revisar';
+  }
+
+  @override
+  String get macEnvChromeLanguage => 'Idioma de Chrome';
+
+  @override
+  String macEnvExpected(Object value) {
+    return 'Se espera $value';
+  }
+
+  @override
+  String get macEnvDnsByTun => 'Gestionado por TUN';
+
+  @override
+  String get macEnvDnsSystem => 'Se usa el DNS del sistema';
+
+  @override
+  String get macEnvAdvanced => 'Avanzado';
+
+  @override
+  String get macEnvAdvancedDesc =>
+      'Región manual, método de idioma de Chrome, DNS del sistema, diagnóstico y recuperación de emergencia';
+
+  @override
   String macEnvReopenApps(Object apps) {
     return '$apps sigue en ejecución. Vuelve a abrir para usar el nuevo idioma y la nueva zona horaria.';
   }
@@ -4586,9 +4609,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get macEnvScanNow => 'Escanear';
 
   @override
-  String get macEnvConflictsTitle => 'Alerta de proxy en conflicto';
-
-  @override
   String macEnvConflictsDesc(Object apps) {
     return 'Otro software proxy puede interferir con FlClash: $apps';
   }
@@ -4613,10 +4633,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get macEnvExitMatchTitle => 'Ajustar entorno a la IP de salida';
 
   @override
-  String get macEnvExitMatchDesc =>
-      'Ajusta la zona horaria e idioma de macOS a tu IP de salida activa. Aplicar o restaurar pide contraseña solo una vez.';
-
-  @override
   String get macEnvSyncToExit => 'Sincronizar con IP de salida';
 
   @override
@@ -4629,24 +4645,12 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get macEnvDetectedExit => 'Entorno de salida detectado';
-
-  @override
-  String get macEnvCurrentSystem => 'Entorno actual de macOS';
-
-  @override
   String get macEnvResolvingExit =>
       'Resolviendo zona horaria de la IP de salida…';
 
   @override
   String get macEnvNoExitHint =>
       'Inicia el proxy y elige un nodo para detectar la zona horaria y el idioma de su IP de salida.';
-
-  @override
-  String get macEnvTzMatched => 'Zona horaria coincide';
-
-  @override
-  String get macEnvTzMismatch => 'Zona horaria distinta';
 
   @override
   String get macEnvManualPreset => 'Selección manual de región';

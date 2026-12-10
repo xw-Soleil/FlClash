@@ -4308,9 +4308,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get macEnvAutoZone => 'Часовой пояс автоматически';
 
   @override
-  String get macEnvLocale => 'Локаль системы';
-
-  @override
   String get macEnvMatch => 'Совпадает с выбранным регионом';
 
   @override
@@ -4411,13 +4408,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get macEnvGermany => 'Германия';
 
   @override
-  String get macEnvTabOverview => 'Среда и выход';
-
-  @override
   String get macEnvTabDiagnostics => 'Диагностика';
-
-  @override
-  String get macEnvTabGuard => 'Защита и сброс';
 
   @override
   String get macEnvStatusProtected => 'Защищено и согласовано';
@@ -4427,9 +4418,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get macEnvStatusLeak => 'Обнаружена прямая утечка ИИ';
-
-  @override
-  String get macEnvStatusIdle => 'Не настроено';
 
   @override
   String get macEnvCleanIp => 'Проверка CleanIP';
@@ -4486,6 +4474,41 @@ class AppLocalizationsRu extends AppLocalizations {
       'Пока прокси работает, часовой пояс, язык и язык Chrome соответствуют выходу; при остановке прокси или выходе из приложения они восстанавливаются. Каждое изменение требует пароль администратора.';
 
   @override
+  String get macEnvStatusOff => 'Автоподстройка выключена';
+
+  @override
+  String get macEnvChecklist => 'Проверка согласованности';
+
+  @override
+  String get macEnvChecklistPassed => 'Всё в порядке';
+
+  @override
+  String macEnvChecklistIssues(Object count) {
+    return 'Требуют внимания: $count';
+  }
+
+  @override
+  String get macEnvChromeLanguage => 'Язык Chrome';
+
+  @override
+  String macEnvExpected(Object value) {
+    return 'Ожидается $value';
+  }
+
+  @override
+  String get macEnvDnsByTun => 'Обрабатывает TUN';
+
+  @override
+  String get macEnvDnsSystem => 'Используется системный DNS';
+
+  @override
+  String get macEnvAdvanced => 'Дополнительно';
+
+  @override
+  String get macEnvAdvancedDesc =>
+      'Выбор региона вручную, способ настройки языка Chrome, системный DNS, диагностика и аварийное восстановление';
+
+  @override
   String macEnvReopenApps(Object apps) {
     return '$apps ещё работает. Новые язык и часовой пояс применятся после повторного открытия.';
   }
@@ -4536,9 +4559,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get macEnvScanNow => 'Сканировать';
 
   @override
-  String get macEnvConflictsTitle => 'Конфликт прокси';
-
-  @override
   String macEnvConflictsDesc(Object apps) {
     return 'Другие прокси могут конфликтовать с FlClash: $apps';
   }
@@ -4563,10 +4583,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get macEnvExitMatchTitle => 'Среда по выходному IP';
 
   @override
-  String get macEnvExitMatchDesc =>
-      'Подбирает часовой пояс и язык macOS под активный выходной IP. Применение и сброс запрашивают пароль один раз.';
-
-  @override
   String get macEnvSyncToExit => 'Синхронизировать с выходным IP';
 
   @override
@@ -4579,23 +4595,11 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get macEnvDetectedExit => 'Среда выходного IP';
-
-  @override
-  String get macEnvCurrentSystem => 'Текущая среда macOS';
-
-  @override
   String get macEnvResolvingExit => 'Определение часового пояса IP…';
 
   @override
   String get macEnvNoExitHint =>
       'Запустите прокси и выберите узел, чтобы автоматически определить часовой пояс и язык выходного IP.';
-
-  @override
-  String get macEnvTzMatched => 'Часовой пояс совпадает';
-
-  @override
-  String get macEnvTzMismatch => 'Часовой пояс отличается';
 
   @override
   String get macEnvManualPreset => 'Ручной выбор региона';

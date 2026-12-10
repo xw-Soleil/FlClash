@@ -4059,9 +4059,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get macEnvAutoZone => '自动时区';
 
   @override
-  String get macEnvLocale => '系统区域格式';
-
-  @override
   String get macEnvMatch => '与目标地区一致';
 
   @override
@@ -4159,13 +4156,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get macEnvGermany => '德国';
 
   @override
-  String get macEnvTabOverview => '环境与出口';
-
-  @override
   String get macEnvTabDiagnostics => '网络诊断';
-
-  @override
-  String get macEnvTabGuard => '守护与急救';
 
   @override
   String get macEnvStatusProtected => '环境一致 · 已防护';
@@ -4175,9 +4166,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get macEnvStatusLeak => '检测到 AI 直连泄露';
-
-  @override
-  String get macEnvStatusIdle => '尚未配置环境预设';
 
   @override
   String get macEnvCleanIp => 'CleanIP 测分';
@@ -4234,6 +4222,40 @@ class AppLocalizationsZh extends AppLocalizations {
       '代理运行时，将时区、语言和 Chrome 语言与出口保持一致；停止代理或退出应用后还原。每次变更需输入管理员密码。';
 
   @override
+  String get macEnvStatusOff => '自动匹配已关闭';
+
+  @override
+  String get macEnvChecklist => '一致性检查';
+
+  @override
+  String get macEnvChecklistPassed => '全部通过';
+
+  @override
+  String macEnvChecklistIssues(Object count) {
+    return '$count 项需要处理';
+  }
+
+  @override
+  String get macEnvChromeLanguage => 'Chrome 语言';
+
+  @override
+  String macEnvExpected(Object value) {
+    return '应为 $value';
+  }
+
+  @override
+  String get macEnvDnsByTun => '由虚拟网卡接管';
+
+  @override
+  String get macEnvDnsSystem => '使用系统 DNS';
+
+  @override
+  String get macEnvAdvanced => '高级选项';
+
+  @override
+  String get macEnvAdvancedDesc => '手动指定地区、Chrome 语言方式、系统 DNS、网络诊断与紧急恢复';
+
+  @override
   String macEnvReopenApps(Object apps) {
     return '$apps 仍在运行，重新打开后才会使用新的语言和时区。';
   }
@@ -4282,9 +4304,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get macEnvScanNow => '重新扫描';
 
   @override
-  String get macEnvConflictsTitle => '冲突代理提醒';
-
-  @override
   String macEnvConflictsDesc(Object apps) {
     return '检测到其他代理软件正在运行，可能与 FlClash 抢占端口或 TUN：$apps';
   }
@@ -4308,9 +4327,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get macEnvExitMatchTitle => '按出口 IP 匹配环境';
 
   @override
-  String get macEnvExitMatchDesc => '自动识别当前出口 IP 的精确时区与语言，同步和还原各仅需输入一次系统密码';
-
-  @override
   String get macEnvSyncToExit => '按当前出口 IP 同步';
 
   @override
@@ -4323,22 +4339,10 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get macEnvDetectedExit => '当前出口推荐环境';
-
-  @override
-  String get macEnvCurrentSystem => '当前 macOS 环境';
-
-  @override
   String get macEnvResolvingExit => '正在解析出口 IP 时区…';
 
   @override
   String get macEnvNoExitHint => '请先启动代理并选择节点，程序将自动识别出口 IP 对应的精确时区与语言。';
-
-  @override
-  String get macEnvTzMatched => '时区已匹配';
-
-  @override
-  String get macEnvTzMismatch => '时区不一致';
 
   @override
   String get macEnvManualPreset => '手动指定地区（备选）';

@@ -474,7 +474,8 @@ enum DashboardWidget {
   proxyGroups,
   connectionStats,
   intranetIp,
-  memoryInfo;
+  memoryInfo,
+  aiGuard(platforms: [SupportPlatform.MacOS]);
 
   final List<SupportPlatform> platforms;
 

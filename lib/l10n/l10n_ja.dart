@@ -4106,9 +4106,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get macEnvAutoZone => 'タイムゾーンの自動設定';
 
   @override
-  String get macEnvLocale => 'システムの地域設定';
-
-  @override
   String get macEnvMatch => '対象地域と一致';
 
   @override
@@ -4208,13 +4205,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get macEnvGermany => 'ドイツ';
 
   @override
-  String get macEnvTabOverview => '環境と出口';
-
-  @override
   String get macEnvTabDiagnostics => 'ネットワーク診断';
-
-  @override
-  String get macEnvTabGuard => '保護と緊急復旧';
 
   @override
   String get macEnvStatusProtected => '環境一致・保護中';
@@ -4224,9 +4215,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get macEnvStatusLeak => 'AI 直接接続を検出';
-
-  @override
-  String get macEnvStatusIdle => 'プリセット未設定';
 
   @override
   String get macEnvCleanIp => 'CleanIP 診断';
@@ -4283,6 +4271,40 @@ class AppLocalizationsJa extends AppLocalizations {
       'プロキシの実行中はタイムゾーン、言語、Chrome の言語を出口に合わせ、プロキシの停止時やアプリの終了時に元に戻します。変更のたびに管理者パスワードが必要です。';
 
   @override
+  String get macEnvStatusOff => '自動設定はオフです';
+
+  @override
+  String get macEnvChecklist => '整合性チェック';
+
+  @override
+  String get macEnvChecklistPassed => 'すべて合格';
+
+  @override
+  String macEnvChecklistIssues(Object count) {
+    return '$count 件の確認が必要';
+  }
+
+  @override
+  String get macEnvChromeLanguage => 'Chrome の言語';
+
+  @override
+  String macEnvExpected(Object value) {
+    return '期待値: $value';
+  }
+
+  @override
+  String get macEnvDnsByTun => 'TUN が処理';
+
+  @override
+  String get macEnvDnsSystem => 'システム DNS を使用';
+
+  @override
+  String get macEnvAdvanced => '詳細オプション';
+
+  @override
+  String get macEnvAdvancedDesc => '地域の手動指定、Chrome の言語設定方法、システム DNS、診断、緊急復旧';
+
+  @override
   String macEnvReopenApps(Object apps) {
     return '$apps が実行中です。新しい言語とタイムゾーンは開き直すと反映されます。';
   }
@@ -4332,9 +4354,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get macEnvScanNow => '再スキャン';
 
   @override
-  String get macEnvConflictsTitle => '競合プロキシ警告';
-
-  @override
   String macEnvConflictsDesc(Object apps) {
     return '他のプロキシが FlClash のポートや TUN と競合する可能性があります：$apps';
   }
@@ -4359,10 +4378,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get macEnvExitMatchTitle => '出口 IP に環境を合わせる';
 
   @override
-  String get macEnvExitMatchDesc =>
-      '現在の出口 IP に合わせて macOS のタイムゾーンと言語を一致させます（適用・復元ともパスワード入力は1回）。';
-
-  @override
   String get macEnvSyncToExit => '現在の出口 IP に同期';
 
   @override
@@ -4375,22 +4390,10 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get macEnvDetectedExit => '検出された出口環境';
-
-  @override
-  String get macEnvCurrentSystem => '現在の macOS 環境';
-
-  @override
   String get macEnvResolvingExit => '出口 IP のタイムゾーンを取得中…';
 
   @override
   String get macEnvNoExitHint => 'プロキシを開始してノードを選択すると、出口 IP のタイムゾーンと言語を自動判定します。';
-
-  @override
-  String get macEnvTzMatched => 'タイムゾーン一致';
-
-  @override
-  String get macEnvTzMismatch => 'タイムゾーン不一致';
 
   @override
   String get macEnvManualPreset => '手動で地域を指定（任意）';

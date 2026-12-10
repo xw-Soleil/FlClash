@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_models.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_provider.dart';
+import 'package:fl_clash/features/mac_environment/mac_environment_status.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_widgets.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -10,8 +11,6 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-enum _AiGuardTab { overview, diagnostics, guard }
 
 class MacEnvironmentView extends ConsumerWidget {
   const MacEnvironmentView({super.key, this.isMacOSOverride});
@@ -59,7 +58,7 @@ class _EnvironmentBody extends ConsumerStatefulWidget {
 }
 
 class _EnvironmentBodyState extends ConsumerState<_EnvironmentBody> {
-  _AiGuardTab _tab = _AiGuardTab.overview;
+  var _advanced = false;
   var _terminateAiApps = false;
 
   MacEnvironmentNotifier get actions =>
@@ -79,9 +78,6 @@ class _EnvironmentBodyState extends ConsumerState<_EnvironmentBody> {
     String? chromeProfile,
   ) async {
     final strings = context.appLocalizations;
-    final location = profile.city != null && profile.city!.isNotEmpty
-        ? '${profile.countryCode} (${profile.city})'
-        : profile.countryCode;
     final confirmed = await dialogs.showMessage(
       context: context,
       title: strings.macEnvExitMatchTitle,
@@ -90,7 +86,7 @@ class _EnvironmentBodyState extends ConsumerState<_EnvironmentBody> {
           strings.macEnvSyncToExitConfirm(
             profile.timezone,
             profile.language,
-            location,
+            formatProfileLocation(profile),
           ),
           if (mode == ChromeLanguageMode.policy)
             '${strings.macEnvChromeMode}: ${strings.macEnvChromePolicy}'
@@ -184,7 +180,13 @@ class _EnvironmentBodyState extends ConsumerState<_EnvironmentBody> {
     final strings = context.appLocalizations;
     final state = ref.watch(macEnvironmentProvider);
     final verification = ref.watch(environmentVerificationProvider);
+    final running = ref.watch(runTimeProvider.select((time) => time != null));
     final writable = !ref.watch(safeModeProvider);
+    final status = resolveAiGuardStatus(
+      state: state,
+      exit: verification.exit,
+      network: ref.watch(guardNetworkChecksProvider),
+    );
     ref.listen(macEnvironmentProvider.select((s) => s.notice), (_, notice) {
       if (notice != null) dialogs.showBanner(notice);
     });
@@ -194,67 +196,18 @@ class _EnvironmentBodyState extends ConsumerState<_EnvironmentBody> {
       );
     }
 
-    final tabContent = switch (_tab) {
-      _AiGuardTab.overview => _OverviewTab(
-        state: state,
-        verification: verification,
-        writable: writable,
-        onSyncToExit: (profile) => unawaited(
-          _syncToExit(profile, state.prefs.chromeLanguageMode, state.profile),
-        ),
-        onApplyRegion: (region) => unawaited(
-          _apply(region, state.prefs.chromeLanguageMode, state.profile),
-        ),
-        onRestoreAll: () => unawaited(actions.restore()),
-        onToggleEnabled: (value) => unawaited(actions.setEnabled(value)),
-        onChangeChromeMode: (mode) =>
-            unawaited(actions.setChromeLanguageMode(mode)),
-        onSelectProfile: (profile) => unawaited(actions.selectProfile(profile)),
-        onRefreshExits: () {
-          verification.refresh();
-          unawaited(actions.refreshObservation());
-        },
-      ),
-      _AiGuardTab.diagnostics => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 16,
-        children: [
-          DiagnosticsCenterCard(
-            state: state,
-            onRunDiagnostics: () => unawaited(actions.runDiagnostics()),
-            onCopyReport: (text) => unawaited(_copyReport(text)),
-          ),
-          SystemDnsCard(
-            state: state,
-            writable: writable,
-            onSelectService: (svc) => unawaited(actions.selectService(svc)),
-            onConfigureDns: (svc, dns) => unawaited(_configureDns(svc, dns)),
-            onTestDns: () => unawaited(actions.testDns()),
-            onRestoreService: (svc) =>
-                unawaited(actions.restore(exactKey: 'dns:$svc')),
-          ),
-        ],
-      ),
-      _AiGuardTab.guard => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 16,
-        children: [
-          RunningAiGuardCard(
-            state: state,
-            onScanNow: () => unawaited(actions.scanProcesses()),
-          ),
-          EmergencyRecoveryCard(
-            state: state,
-            writable: writable,
-            terminateAiApps: _terminateAiApps,
-            onToggleTerminateAiApps: (value) =>
-                setState(() => _terminateAiApps = value),
-            onEmergencyDisconnect: () =>
-                unawaited(actions.forceRecoverAndDisconnect(_confirmRecovery)),
-          ),
-        ],
-      ),
-    };
+    void syncToExit(EnvironmentProfile profile) => unawaited(
+      _syncToExit(profile, state.prefs.chromeLanguageMode, state.profile),
+    );
+    final exits = AiExitsCard(
+      state: state,
+      verification: verification,
+      onRefresh: () {
+        verification.refresh();
+        unawaited(actions.refreshObservation());
+      },
+    );
+    final traffic = AiTrafficCard(observation: state.observation);
 
     return SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -266,7 +219,7 @@ class _EnvironmentBodyState extends ConsumerState<_EnvironmentBody> {
       ),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1080),
+          constraints: const BoxConstraints(maxWidth: 960),
           child: ExcludeFocus(
             excluding: state.busy,
             child: IgnorePointer(
@@ -275,114 +228,118 @@ class _EnvironmentBodyState extends ConsumerState<_EnvironmentBody> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 16,
                 children: [
-                  AiGuardHeroCard(
+                  GuardStatusCard(
                     state: state,
-                    verification: verification,
+                    status: status,
+                    running: running,
                     writable: writable,
-                    onSyncToExit: (profile) => unawaited(
-                      _syncToExit(
-                        profile,
-                        state.prefs.chromeLanguageMode,
-                        state.profile,
-                      ),
-                    ),
-                    onRecheck: () {
-                      verification.refresh();
-                      unawaited(actions.refresh());
-                    },
+                    onToggleEnabled: (value) =>
+                        unawaited(actions.setEnabled(value)),
+                    onSyncToExit: syncToExit,
+                    onRestoreAll: () => unawaited(actions.restore()),
                     onOpenBrowser: () => unawaited(actions.openBrowser()),
                     onOpenCleanIp: () => unawaited(actions.openCleanIpCheck()),
                   ),
-                  SegmentedControl<_AiGuardTab>(
-                    size: TonalButtonSize.section,
-                    stretches: true,
-                    value: _tab,
-                    onChanged: (next) => setState(() => _tab = next),
-                    segments: [
-                      (_AiGuardTab.overview, strings.macEnvTabOverview),
-                      (_AiGuardTab.diagnostics, strings.macEnvTabDiagnostics),
-                      (_AiGuardTab.guard, strings.macEnvTabGuard),
-                    ],
+                  GuardChecklistCard(
+                    state: state,
+                    status: status,
+                    running: running,
+                    writable: writable,
+                    onEnableTun: actions.enableTun,
+                    onDisableIpv6: actions.disableIpv6,
                   ),
-                  tabContent,
+                  LayoutBuilder(
+                    builder: (context, constraints) =>
+                        constraints.maxWidth >= 820
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 16,
+                            children: [
+                              Expanded(flex: 3, child: exits),
+                              Expanded(flex: 2, child: traffic),
+                            ],
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: 16,
+                            children: [exits, traffic],
+                          ),
+                  ),
+                  GuardAdvancedHeader(
+                    expanded: _advanced,
+                    onToggle: () => setState(() => _advanced = !_advanced),
+                  ),
+                  AnimatedSize(
+                    duration: commonDuration,
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.topCenter,
+                    child: !_advanced
+                        ? const SizedBox(width: double.infinity)
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: 16,
+                            children: [
+                              RegionPresetsCard(
+                                state: state,
+                                writable: writable,
+                                onApplyRegion: (region) => unawaited(
+                                  _apply(
+                                    region,
+                                    state.prefs.chromeLanguageMode,
+                                    state.profile,
+                                  ),
+                                ),
+                                onChangeChromeMode: (mode) => unawaited(
+                                  actions.setChromeLanguageMode(mode),
+                                ),
+                                onSelectProfile: (profile) =>
+                                    unawaited(actions.selectProfile(profile)),
+                              ),
+                              SystemDnsCard(
+                                state: state,
+                                writable: writable,
+                                onSelectService: (service) =>
+                                    unawaited(actions.selectService(service)),
+                                onConfigureDns: (service, dns) =>
+                                    unawaited(_configureDns(service, dns)),
+                                onTestDns: () => unawaited(actions.testDns()),
+                                onRestoreService: (service) => unawaited(
+                                  actions.restore(exactKey: 'dns:$service'),
+                                ),
+                              ),
+                              DiagnosticsCenterCard(
+                                state: state,
+                                onRunDiagnostics: () =>
+                                    unawaited(actions.runDiagnostics()),
+                                onCopyReport: (text) =>
+                                    unawaited(_copyReport(text)),
+                              ),
+                              RunningAiGuardCard(
+                                state: state,
+                                onScanNow: () =>
+                                    unawaited(actions.scanProcesses()),
+                              ),
+                              EmergencyRecoveryCard(
+                                state: state,
+                                writable: writable,
+                                terminateAiApps: _terminateAiApps,
+                                onToggleTerminateAiApps: (value) =>
+                                    setState(() => _terminateAiApps = value),
+                                onEmergencyDisconnect: () => unawaited(
+                                  actions.forceRecoverAndDisconnect(
+                                    _confirmRecovery,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                  ),
                 ],
               ),
             ),
           ),
         ),
       ),
-    );
-  }
-}
-
-class _OverviewTab extends StatelessWidget {
-  const _OverviewTab({
-    required this.state,
-    required this.verification,
-    required this.writable,
-    required this.onSyncToExit,
-    required this.onApplyRegion,
-    required this.onRestoreAll,
-    required this.onToggleEnabled,
-    required this.onChangeChromeMode,
-    required this.onSelectProfile,
-    required this.onRefreshExits,
-  });
-
-  final MacEnvironmentState state;
-  final EnvironmentVerification verification;
-  final bool writable;
-  final ValueChanged<EnvironmentProfile> onSyncToExit;
-  final ValueChanged<EnvironmentRegion> onApplyRegion;
-  final VoidCallback onRestoreAll;
-  final ValueChanged<bool> onToggleEnabled;
-  final ValueChanged<ChromeLanguageMode> onChangeChromeMode;
-  final ValueChanged<String?> onSelectProfile;
-  final VoidCallback onRefreshExits;
-
-  @override
-  Widget build(BuildContext context) {
-    final exits = AiExitsCard(
-      state: state,
-      verification: verification,
-      onRefresh: onRefreshExits,
-    );
-    final traffic = AiTrafficCard(observation: state.observation);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 16,
-      children: [
-        ExitIpMatchCard(
-          state: state,
-          writable: writable,
-          onSyncToExit: onSyncToExit,
-          onRestoreAll: onRestoreAll,
-          onToggleEnabled: onToggleEnabled,
-          onChangeChromeMode: onChangeChromeMode,
-          onSelectProfile: onSelectProfile,
-        ),
-        LayoutBuilder(
-          builder: (context, constraints) => constraints.maxWidth >= 860
-              ? Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 16,
-                  children: [
-                    Expanded(flex: 3, child: exits),
-                    Expanded(flex: 2, child: traffic),
-                  ],
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 16,
-                  children: [exits, traffic],
-                ),
-        ),
-        RegionPresetsCard(
-          state: state,
-          writable: writable,
-          onApplyRegion: onApplyRegion,
-        ),
-      ],
     );
   }
 }

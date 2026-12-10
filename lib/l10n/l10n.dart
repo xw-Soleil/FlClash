@@ -7572,12 +7572,6 @@ abstract class AppLocalizations {
   /// **'Automatic time zone'**
   String get macEnvAutoZone;
 
-  /// No description provided for @macEnvLocale.
-  ///
-  /// In en, this message translates to:
-  /// **'System locale'**
-  String get macEnvLocale;
-
   /// No description provided for @macEnvMatch.
   ///
   /// In en, this message translates to:
@@ -7752,23 +7746,11 @@ abstract class AppLocalizations {
   /// **'Germany'**
   String get macEnvGermany;
 
-  /// No description provided for @macEnvTabOverview.
-  ///
-  /// In en, this message translates to:
-  /// **'Environment'**
-  String get macEnvTabOverview;
-
   /// No description provided for @macEnvTabDiagnostics.
   ///
   /// In en, this message translates to:
   /// **'Diagnostics'**
   String get macEnvTabDiagnostics;
-
-  /// No description provided for @macEnvTabGuard.
-  ///
-  /// In en, this message translates to:
-  /// **'Guard & Recovery'**
-  String get macEnvTabGuard;
 
   /// No description provided for @macEnvStatusProtected.
   ///
@@ -7787,12 +7769,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Direct AI leak detected'**
   String get macEnvStatusLeak;
-
-  /// No description provided for @macEnvStatusIdle.
-  ///
-  /// In en, this message translates to:
-  /// **'Not configured'**
-  String get macEnvStatusIdle;
 
   /// No description provided for @macEnvCleanIp.
   ///
@@ -7896,6 +7872,66 @@ abstract class AppLocalizations {
   /// **'While the proxy runs, keep the time zone, language and Chrome language in line with the exit, and restore them when the proxy stops or the app quits. Each change asks for an administrator password.'**
   String get macEnvFollowProxyDesc;
 
+  /// No description provided for @macEnvStatusOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-match is off'**
+  String get macEnvStatusOff;
+
+  /// No description provided for @macEnvChecklist.
+  ///
+  /// In en, this message translates to:
+  /// **'Consistency checks'**
+  String get macEnvChecklist;
+
+  /// No description provided for @macEnvChecklistPassed.
+  ///
+  /// In en, this message translates to:
+  /// **'All passed'**
+  String get macEnvChecklistPassed;
+
+  /// No description provided for @macEnvChecklistIssues.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} to review'**
+  String macEnvChecklistIssues(Object count);
+
+  /// No description provided for @macEnvChromeLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome language'**
+  String get macEnvChromeLanguage;
+
+  /// No description provided for @macEnvExpected.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected {value}'**
+  String macEnvExpected(Object value);
+
+  /// No description provided for @macEnvDnsByTun.
+  ///
+  /// In en, this message translates to:
+  /// **'Handled by TUN'**
+  String get macEnvDnsByTun;
+
+  /// No description provided for @macEnvDnsSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'Using system DNS'**
+  String get macEnvDnsSystem;
+
+  /// No description provided for @macEnvAdvanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced'**
+  String get macEnvAdvanced;
+
+  /// No description provided for @macEnvAdvancedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual region, Chrome language method, system DNS, diagnostics and emergency recovery'**
+  String get macEnvAdvancedDesc;
+
   /// No description provided for @macEnvReopenApps.
   ///
   /// In en, this message translates to:
@@ -7986,12 +8022,6 @@ abstract class AppLocalizations {
   /// **'Scan now'**
   String get macEnvScanNow;
 
-  /// No description provided for @macEnvConflictsTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Competing proxy alert'**
-  String get macEnvConflictsTitle;
-
   /// No description provided for @macEnvConflictsDesc.
   ///
   /// In en, this message translates to:
@@ -8028,12 +8058,6 @@ abstract class AppLocalizations {
   /// **'Match exit IP environment'**
   String get macEnvExitMatchTitle;
 
-  /// No description provided for @macEnvExitMatchDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Match macOS time zone and language to your active exit IP. Applying or restoring prompts once.'**
-  String get macEnvExitMatchDesc;
-
   /// No description provided for @macEnvSyncToExit.
   ///
   /// In en, this message translates to:
@@ -8050,18 +8074,6 @@ abstract class AppLocalizations {
     String location,
   );
 
-  /// No description provided for @macEnvDetectedExit.
-  ///
-  /// In en, this message translates to:
-  /// **'Detected exit environment'**
-  String get macEnvDetectedExit;
-
-  /// No description provided for @macEnvCurrentSystem.
-  ///
-  /// In en, this message translates to:
-  /// **'Current macOS environment'**
-  String get macEnvCurrentSystem;
-
   /// No description provided for @macEnvResolvingExit.
   ///
   /// In en, this message translates to:
@@ -8073,18 +8085,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Start the proxy and pick a node to detect its exit IP time zone and language.'**
   String get macEnvNoExitHint;
-
-  /// No description provided for @macEnvTzMatched.
-  ///
-  /// In en, this message translates to:
-  /// **'Time zone matched'**
-  String get macEnvTzMatched;
-
-  /// No description provided for @macEnvTzMismatch.
-  ///
-  /// In en, this message translates to:
-  /// **'Time zone differs'**
-  String get macEnvTzMismatch;
 
   /// No description provided for @macEnvManualPreset.
   ///

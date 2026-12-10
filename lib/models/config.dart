@@ -143,6 +143,7 @@ const List<DashboardWidget> defaultDashboardWidgets = [
   DashboardWidget.vpnButton,
   DashboardWidget.networkTakeover,
   DashboardWidget.intranetIp,
+  DashboardWidget.aiGuard,
   DashboardWidget.serviceStatus,
   DashboardWidget.profiles,
   DashboardWidget.proxyGroups,

@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/features/mac_environment/ai_guard_status_pill.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -77,8 +76,6 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
           ? appLocalizations.editDashboard
           : appLocalizations.dashboard,
       actions: [
-        if (!editing && platform == SupportPlatform.MacOS)
-          const AiGuardStatusPill(),
         if (!editing) const LiveStatusButton(),
         if (editable && !editing)
           AppBarActionButton(
@@ -150,6 +147,9 @@ class _DesktopDashboard extends StatelessWidget {
       24,
       24 + MediaQuery.paddingOf(context).bottom,
     );
+    final Widget fourth = platform == SupportPlatform.MacOS
+        ? const AiGuardCard()
+        : const MemoryInfo();
     final topHeight = (compact ? 176 : 208) * scale;
     final controlHeight = (compact ? 56 : 64) * scale;
     final middleHeight = (compact ? 152 : 176) * scale;
@@ -220,7 +220,7 @@ class _DesktopDashboard extends StatelessWidget {
                 ),
                 sized(
                   middleHeight,
-                  row(const [(1, ServiceStatusCard()), (1, MemoryInfo())]),
+                  row([(1, const ServiceStatusCard()), (1, fourth)]),
                 ),
                 sized(summaryHeight, summaries),
               ],
@@ -251,7 +251,7 @@ class _DesktopDashboard extends StatelessWidget {
                   columns: column >= _servicePairColumnMin * scale ? 2 : 1,
                 ),
               ),
-              (1, const MemoryInfo()),
+              (1, fourth),
             ]),
           ),
         ];

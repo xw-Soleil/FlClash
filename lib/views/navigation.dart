@@ -48,7 +48,9 @@ class Navigation implements NavigationPort {
         glyph: AppGlyphs.verified,
         label: PageLabel.aiGuard,
         builder: (_) => const MacEnvironmentView(),
-        modes: showAiGuard ? [NavigationItemMode.desktop] : [],
+        modes: showAiGuard
+            ? [NavigationItemMode.desktop, NavigationItemMode.more]
+            : [],
       ),
       NavigationItem(
         glyph: AppGlyphs.resources,

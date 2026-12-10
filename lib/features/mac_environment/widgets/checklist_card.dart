@@ -1,0 +1,265 @@
+part of '../mac_environment_widgets.dart';
+
+class GuardChecklistCard extends StatelessWidget {
+  const GuardChecklistCard({
+    super.key,
+    required this.state,
+    required this.status,
+    required this.running,
+    required this.writable,
+    required this.onEnableTun,
+    required this.onDisableIpv6,
+  });
+
+  final MacEnvironmentState state;
+  final AiGuardStatus status;
+  final bool running;
+  final bool writable;
+  final VoidCallback onEnableTun;
+  final VoidCallback onDisableIpv6;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.appLocalizations;
+    final colors = context.colorScheme;
+    final snapshot = state.snapshot;
+    final values = snapshot?.values ?? const <String, Object?>{};
+    final sample = state.observation?.routeSample;
+    final pending = running
+        ? strings.servicePending
+        : strings.macEnvProxyInactive;
+    String? expected(GuardCheck check) => switch (check.expected) {
+      final value? => strings.macEnvExpected(value),
+      null => null,
+    };
+
+    final rows = [
+      for (final check in status.checks)
+        switch (check.id) {
+          GuardCheckId.exit => _CheckRow(
+            status: check.status,
+            title: strings.outboundIp,
+            value: check.actual ?? pending,
+            hint:
+                expected(check) ??
+                (check.status == GuardCheckStatus.warning
+                    ? strings.macEnvIpDrift
+                    : state.detectedExitProfile?.source),
+          ),
+          GuardCheckId.timezone => _CheckRow(
+            status: check.status,
+            title: strings.macEnvTimezone,
+            value: check.actual ?? strings.unknown,
+            hint:
+                expected(check) ??
+                (values['autoTimezone'] == true
+                    ? '${strings.macEnvAutoZone}: ${strings.enabled}'
+                    : null),
+          ),
+          GuardCheckId.language => _CheckRow(
+            status: check.status,
+            title: strings.language,
+            value: [
+              check.actual ?? strings.unknown,
+              ?values['locale']?.toString(),
+            ].join(' · '),
+            hint: expected(check),
+          ),
+          GuardCheckId.chrome => _CheckRow(
+            status: check.status,
+            title: strings.macEnvChromeLanguage,
+            value: check.actual ?? strings.followSystem,
+            hint: expected(check),
+          ),
+          GuardCheckId.tun => _CheckRow(
+            status: check.status,
+            title: strings.tun,
+            value: check.status == GuardCheckStatus.ok
+                ? strings.enabled
+                : strings.disabled,
+            action: check.status == GuardCheckStatus.ok
+                ? null
+                : TonalButton(
+                    size: TonalButtonSize.compact,
+                    label: strings.turnOn,
+                    onPressed: writable ? onEnableTun : null,
+                  ),
+          ),
+          GuardCheckId.ipv6 => _CheckRow(
+            status: check.status,
+            title: 'IPv6',
+            value: check.status == GuardCheckStatus.ok
+                ? strings.disabled
+                : strings.enabled,
+            action: check.status == GuardCheckStatus.ok
+                ? null
+                : TonalButton(
+                    size: TonalButtonSize.compact,
+                    label: strings.turnOff,
+                    onPressed: writable ? onDisableIpv6 : null,
+                  ),
+          ),
+          GuardCheckId.dns => _CheckRow(
+            status: check.status,
+            title: 'DNS',
+            value: check.status == GuardCheckStatus.ok
+                ? strings.macEnvDnsByTun
+                : strings.macEnvDnsSystem,
+            hint: check.actual,
+          ),
+          GuardCheckId.conflicts => _CheckRow(
+            status: check.status,
+            title: strings.macEnvDiagConflicts,
+            value: switch (check.actual) {
+              final apps? => strings.macEnvConflictsDesc(apps),
+              null => strings.none,
+            },
+          ),
+          GuardCheckId.routes => _CheckRow(
+            status: check.status,
+            title: strings.macEnvAiRoutes,
+            value: sample == null || !sample.sampled
+                ? pending
+                : sample.total == 0
+                ? strings.macEnvNoAiTraffic
+                : [
+                    '${strings.macEnvRouteProxy} ${sample.proxyCount}',
+                    '${strings.macEnvRouteDirect} ${sample.directCount}',
+                    '${strings.macEnvRouteRejected} ${sample.rejectedCount}',
+                  ].join(' · '),
+          ),
+        },
+    ];
+    final issues = status.issues;
+    final settled = status.checks.every(
+      (check) => check.status == GuardCheckStatus.ok,
+    );
+
+    return _ElevatedCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 14,
+        children: [
+          _SectionHeader(
+            glyph: AppGlyphs.checkDouble,
+            title: strings.macEnvChecklist,
+            trailing: [
+              if (issues > 0)
+                TonalChip(
+                  label: strings.macEnvChecklistIssues(issues),
+                  color: colors.warningContainer,
+                  foregroundColor: colors.onWarningContainer,
+                )
+              else if (settled)
+                TonalChip(
+                  label: strings.macEnvChecklistPassed,
+                  color: colors.successContainer,
+                  foregroundColor: colors.onSuccessContainer,
+                ),
+            ],
+          ),
+          _Block(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                for (final (index, row) in rows.indexed) ...[
+                  if (index > 0)
+                    const Padding(
+                      padding: EdgeInsetsDirectional.only(start: 44),
+                      child: Divider(),
+                    ),
+                  row,
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CheckRow extends StatelessWidget {
+  const _CheckRow({
+    required this.status,
+    required this.title,
+    required this.value,
+    this.hint,
+    this.action,
+  });
+
+  final GuardCheckStatus status;
+  final String title;
+  final String value;
+  final String? hint;
+  final Widget? action;
+
+  static const _titleWidth = 148.0;
+  static const _stackBelow = 460.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colorScheme;
+    final (glyph, color) = switch (status) {
+      GuardCheckStatus.ok => (AppGlyphs.checkCircle, colors.success),
+      GuardCheckStatus.warning => (AppGlyphs.warning, colors.warning),
+      GuardCheckStatus.error => (AppGlyphs.error, colors.error),
+      GuardCheckStatus.unknown => (AppGlyphs.info, colors.outline),
+    };
+    final label = Text(
+      title,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: AppTextStyle.subheadline.of(context, emphasized: true),
+    );
+    final detail = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 1,
+      children: [
+        Text(
+          value,
+          style: AppTextStyle.subheadline
+              .of(context)
+              .toTabular
+              .copyWith(
+                color: status == GuardCheckStatus.unknown
+                    ? colors.onSurfaceVariant
+                    : null,
+              ),
+        ),
+        if (hint case final text? when text.isNotEmpty)
+          Text(
+            text,
+            style: AppTextStyle.caption1
+                .of(context)
+                .toTabular
+                .copyWith(color: colors.onSurfaceVariant),
+          ),
+      ],
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      child: LayoutBuilder(
+        builder: (context, constraints) => Row(
+          spacing: 12,
+          children: [
+            GlyphIcon(glyph, size: 18, fill: 1, color: color),
+            if (constraints.maxWidth < _stackBelow)
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [label, detail],
+                ),
+              )
+            else ...[
+              SizedBox(width: _titleWidth, child: label),
+              Expanded(child: detail),
+            ],
+            ?action,
+          ],
+        ),
+      ),
+    );
+  }
+}
