@@ -144,7 +144,11 @@ void main() {
             script.length - suffix.length,
           ),
         ),
-        currentAppLocalizations.macEnvAdminPrompt,
+        currentAppLocalizations.macEnvAdminPromptTimezone('Europe/London'),
+      );
+      expect(
+        prompts.last.last,
+        contains(jsonEncode(currentAppLocalizations.macEnvAdminPrompt)),
       );
       expect(shell, startsWith('export LC_ALL=C LANG=C; '));
       expect(

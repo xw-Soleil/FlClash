@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/service_probe.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_models.dart';
+import 'package:fl_clash/features/mac_environment/mac_environment_prompts.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_provider.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_status.dart';
 import 'package:fl_clash/l10n/l10n.dart';

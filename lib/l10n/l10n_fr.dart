@@ -4525,7 +4525,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get macEnvFollowProxyDesc =>
-      'Tant que le proxy fonctionne, le fuseau horaire, la langue et la langue de Chrome suivent la sortie ; ils sont rétablis à l’arrêt du proxy ou à la fermeture de l’app. Chaque modification demande un mot de passe administrateur.';
+      'Tant que le proxy fonctionne, le fuseau horaire, la langue et la langue de Chrome suivent l’emplacement de l’IP de sortie IA ; une confirmation est demandée avant chaque modification. Ils sont rétablis à l’arrêt du proxy, à la désactivation de cette option ou à la fermeture de l’app. Activer ou désactiver TUN ou le proxy système ne change pas le fuseau horaire.';
 
   @override
   String get macEnvStatusOff => 'L’adaptation automatique est désactivée';
@@ -4559,6 +4559,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get macEnvDnsSystem => 'DNS du système utilisé';
 
   @override
+  String get macEnvViaSystemProxy =>
+      'Le trafic passe par le proxy système, sauf pour les apps qui l’ignorent';
+
+  @override
+  String get macEnvNotCaptured =>
+      'Le proxy système est aussi désactivé ; seules les apps réglées à la main passent par FlClash';
+
+  @override
   String get macEnvAdvanced => 'Avancé';
 
   @override
@@ -4573,6 +4581,57 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get macEnvAdminPrompt =>
       'FlClash a besoin d’un mot de passe administrateur pour modifier le fuseau horaire et les réglages DNS du système.';
+
+  @override
+  String macEnvAdminPromptTimezone(Object timezone) {
+    return 'FlClash va régler le fuseau horaire du système sur $timezone et a besoin d’un mot de passe administrateur.';
+  }
+
+  @override
+  String get macEnvChangeTitle =>
+      'Modifier le fuseau horaire et la langue du système ?';
+
+  @override
+  String get macEnvChangeHint =>
+      'Le réglage automatique du fuseau horaire est suspendu. Modifier le fuseau horaire demande un mot de passe administrateur. Tout est rétabli à l’arrêt du proxy, à la désactivation de la protection IA ou à la fermeture de l’app.';
+
+  @override
+  String get macEnvChangeNow => 'Modifier';
+
+  @override
+  String get macEnvChangeLater => 'Plus tard';
+
+  @override
+  String macEnvBasis(Object value) {
+    return 'Base : $value';
+  }
+
+  @override
+  String macEnvExitOfAi(Object service) {
+    return 'Sortie $service';
+  }
+
+  @override
+  String get macEnvExitGeneral => 'Sortie générale';
+
+  @override
+  String get macEnvExitGeneralHint =>
+      'Sortie IA introuvable ; les services d’IA peuvent voir une autre sortie';
+
+  @override
+  String get macEnvRestoredTitle => 'Réglages système rétablis';
+
+  @override
+  String get macEnvRestoredStopped =>
+      'Le proxy est arrêté : le fuseau horaire et la langue ont retrouvé leurs réglages d’origine.';
+
+  @override
+  String get macEnvRestoredOff =>
+      'La protection IA est désactivée : le fuseau horaire et la langue ont retrouvé leurs réglages d’origine.';
+
+  @override
+  String get macEnvRestoredLeftover =>
+      'La dernière session s’est fermée sans rétablir les réglages ; le fuseau horaire et la langue viennent d’être rétablis.';
 
   @override
   String get macEnvRunDiagnostics => 'Lancer le diagnostic';
@@ -4636,19 +4695,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get macEnvExitMatchTitle => 'Aligner sur l\'IP de sortie';
-
-  @override
   String get macEnvSyncToExit => 'Synchroniser sur l\'IP de sortie';
-
-  @override
-  String macEnvSyncToExitConfirm(
-    String timezone,
-    String language,
-    String location,
-  ) {
-    return 'Définir le fuseau macOS sur $timezone et la langue sur $language (sortie $location), puis suspendre le fuseau automatique ?';
-  }
 
   @override
   String get macEnvResolvingExit => 'Résolution du fuseau de l\'IP de sortie…';

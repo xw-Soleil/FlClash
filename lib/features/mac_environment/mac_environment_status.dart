@@ -58,11 +58,6 @@ class AiGuardStatus {
       .length;
 }
 
-String formatProfileLocation(EnvironmentProfile profile) =>
-    profile.city != null && profile.city!.isNotEmpty
-    ? '${profile.countryCode} (${profile.city})'
-    : profile.countryCode;
-
 GuardCheck _compare(GuardCheckId id, String? expected, String? actual) {
   if (expected == null || actual == null) {
     return GuardCheck(
@@ -165,13 +160,18 @@ AiGuardStatus resolveAiGuardStatus({
       language,
       ownChrome ?? snapshot?.currentLanguage,
     ),
-    GuardCheck(GuardCheckId.tun, whileRunning(network.tun)),
+    GuardCheck(
+      GuardCheckId.tun,
+      network.tun || !network.systemProxy
+          ? whileRunning(network.tun)
+          : GuardCheckStatus.unknown,
+    ),
     GuardCheck(GuardCheckId.ipv6, whileRunning(network.ipv6Off)),
     GuardCheck(
       GuardCheckId.dns,
       dnsOwner != GuardDnsOwner.system
           ? GuardCheckStatus.ok
-          : running
+          : running && !network.systemProxy
           ? GuardCheckStatus.warning
           : GuardCheckStatus.unknown,
       actual: dnsOwner == GuardDnsOwner.tun ? null : state.dns?.join(', '),

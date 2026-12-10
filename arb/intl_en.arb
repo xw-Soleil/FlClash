@@ -1478,7 +1478,7 @@
   "macEnvChromePolicy": "Policy (no quit needed)",
   "macEnvChromeProfileMode": "Profile file",
   "macEnvFollowProxy": "Match environment to exit",
-  "macEnvFollowProxyDesc": "While the proxy runs, keep the time zone, language and Chrome language in line with the exit, and restore them when the proxy stops or the app quits. Each change asks for an administrator password.",
+  "macEnvFollowProxyDesc": "While the proxy runs, the time zone, language and Chrome language follow the location of the AI exit IP, and you are asked before each change. They are restored when the proxy stops, this switch is turned off or the app quits. Turning TUN or the system proxy on or off does not affect the time zone.",
   "macEnvStatusOff": "Auto-match is off",
   "macEnvChecklist": "Consistency checks",
   "macEnvChecklistPassed": "All passed",
@@ -1488,10 +1488,25 @@
   "macEnvDnsByTun": "Handled by TUN",
   "macEnvDnsByOtherTun": "Handled by another TUN",
   "macEnvDnsSystem": "Using system DNS",
+  "macEnvViaSystemProxy": "The system proxy carries the traffic, except for apps that ignore it",
+  "macEnvNotCaptured": "The system proxy is off too; only apps set to use the proxy by hand go through FlClash",
   "macEnvAdvanced": "Advanced",
   "macEnvAdvancedDesc": "Manual region, Chrome language method, system DNS, diagnostics and emergency recovery",
   "macEnvReopenApps": "{apps} still running. Reopen to use the new language and time zone.",
   "macEnvAdminPrompt": "FlClash needs an administrator password to change the system time zone and DNS settings.",
+  "macEnvAdminPromptTimezone": "FlClash is changing the system time zone to {timezone} and needs an administrator password.",
+  "macEnvChangeTitle": "Change the system time zone and language?",
+  "macEnvChangeHint": "Setting the time zone automatically is paused meanwhile. Changing the time zone asks for an administrator password. Everything is restored when the proxy stops, AI Protection is turned off or the app quits.",
+  "macEnvChangeNow": "Change",
+  "macEnvChangeLater": "Not Now",
+  "macEnvBasis": "Based on: {value}",
+  "macEnvExitOfAi": "{service} exit",
+  "macEnvExitGeneral": "General exit",
+  "macEnvExitGeneralHint": "No AI exit found; AI services may see a different exit",
+  "macEnvRestoredTitle": "System settings restored",
+  "macEnvRestoredStopped": "The proxy stopped, so the time zone and language are back to what they were before the change.",
+  "macEnvRestoredOff": "AI Protection is off, so the time zone and language are back to what they were before the change.",
+  "macEnvRestoredLeftover": "The last session quit before restoring, so the time zone and language have now been put back.",
   "macEnvRunDiagnostics": "Run diagnostics",
   "macEnvCopyReport": "Copy report",
   "macEnvReportCopied": "Diagnostic report copied",
@@ -1510,22 +1525,7 @@
   "macEnvEmergencyDesc": "Stops core and TUN, clears macOS system proxies, restores modified DNS, and reverts timezone, network time, language, and Chrome settings.",
   "macEnvRecoveryResult": "Recovery steps",
   "macEnvCheckedAt": "Checked: {time}",
-  "macEnvExitMatchTitle": "Match exit IP environment",
   "macEnvSyncToExit": "Sync to exit IP",
-  "macEnvSyncToExitConfirm": "Set macOS time zone to {timezone} and language to {language} (matching exit {location}), and pause automatic time zone?",
-  "@macEnvSyncToExitConfirm": {
-    "placeholders": {
-      "timezone": {
-        "type": "String"
-      },
-      "language": {
-        "type": "String"
-      },
-      "location": {
-        "type": "String"
-      }
-    }
-  },
   "macEnvResolvingExit": "Resolving exit IP time zone…",
   "macEnvNoExitHint": "Start the proxy and pick a node to detect its exit IP time zone and language.",
   "macEnvManualPreset": "Manual region override",

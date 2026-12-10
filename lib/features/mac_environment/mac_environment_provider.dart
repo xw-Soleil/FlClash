@@ -8,6 +8,7 @@ import 'package:fl_clash/features/mac_environment/exit_ip_geo.dart';
 import 'package:fl_clash/features/mac_environment/mac_diagnostics_service.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_controller.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_models.dart';
+import 'package:fl_clash/features/mac_environment/mac_environment_prompts.dart';
 import 'package:fl_clash/features/mac_environment/mac_settings_adapter.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/outbound_ip.dart';
@@ -56,7 +57,13 @@ final guardNetworkChecksProvider = Provider<GuardNetworkChecks>((ref) {
       ),
     ),
   );
-  return GuardNetworkChecks(tun: tun, ipv6Off: ipv6Off);
+  return GuardNetworkChecks(
+    tun: tun,
+    ipv6Off: ipv6Off,
+    systemProxy: ref.watch(
+      networkSettingProvider.select((setting) => setting.systemProxy),
+    ),
+  );
 });
 
 const _aiTargets = [
@@ -226,6 +233,7 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
   int _geoId = 0;
   OutboundIpProbe? _watchedProbe;
   String? _lastAutoSyncedKey;
+  var _asking = false;
   EnvironmentProfile? _appliedProfile;
   Timer? _observeTimer;
   Timer? _restoreTimer;
@@ -431,7 +439,7 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
     await _run(_load);
     _syncObserveTimer();
     if (_restoreOwed) {
-      await restore();
+      await restore(cause: GuardRestoreCause.leftover);
     } else if (state.prefs.enabled) {
       await refreshObservation();
     }
@@ -452,7 +460,9 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
     if (!_restoreOwed) return;
     _restoreTimer = Timer(restoreDelay, () {
       if (state.busy) return _scheduleRestore();
-      if (_restoreOwed) unawaited(restore());
+      if (_restoreOwed) {
+        unawaited(restore(cause: GuardRestoreCause.proxyStopped));
+      }
     });
   }
 
@@ -527,15 +537,34 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
     notice: () => currentAppLocalizations.done,
   );
 
-  Future<void> restore({String? exactKey}) => _run(
-    () async {
-      await (await _controller).restore(exactKey: exactKey);
-      _resetObservation();
-      unawaited(refreshObservation());
-    },
-    reload: true,
-    notice: () => _doneWithReminder(currentAppLocalizations.restoreSuccess),
-  );
+  /// A restore that moves the time zone or language says so in a dialog,
+  /// with [cause] telling an automatic one from the user's own.
+  Future<void> restore({
+    String? exactKey,
+    GuardRestoreCause cause = GuardRestoreCause.manual,
+  }) {
+    final before = state.snapshot;
+    return _run(
+      () async {
+        await (await _controller).restore(exactKey: exactKey);
+        _resetObservation();
+        unawaited(refreshObservation());
+      },
+      reload: true,
+      notice: () async {
+        final change = guardChangeBetween(before, state.snapshot);
+        if (exactKey != null || change.movesNothing) {
+          return _doneWithReminder(currentAppLocalizations.restoreSuccess);
+        }
+        unawaited(
+          ref
+              .read(guardPromptsProvider)
+              .restored(cause, change, state.runningAiApps),
+        );
+        return null;
+      },
+    );
+  }
 
   Future<void> testDns() => _run(() async {
     final dns = state.dns;
@@ -591,7 +620,7 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
     if (!value) {
       _restoreTimer?.cancel();
       if (state.hasPendingRestore && !ref.read(safeModeProvider)) {
-        await restore();
+        await restore(cause: GuardRestoreCause.guardOff);
       }
       return;
     }
@@ -706,10 +735,33 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
         !snapshot.matches(profile)) {
       final key =
           '${profile.countryCode}|${profile.timezone}|${profile.language}';
-      if (_lastAutoSyncedKey != key) {
+      if (_lastAutoSyncedKey != key && !_asking) {
         _lastAutoSyncedKey = key;
-        unawaited(applyProfile(profile));
+        unawaited(_askThenApply(profile, snapshot));
       }
+    }
+  }
+
+  /// The guard never changes the system unasked. A refusal holds for this
+  /// exit until the proxy restarts or the switch is flipped; an answer that
+  /// comes after either is dropped.
+  Future<void> _askThenApply(
+    EnvironmentProfile exit,
+    EnvironmentSnapshot now,
+  ) async {
+    _asking = true;
+    try {
+      final agreed = await ref
+          .read(guardPromptsProvider)
+          .confirmChange(exit, guardChangeTo(now, exit));
+      if (!agreed || !ref.mounted || !state.prefs.enabled || !_running) return;
+      if (state.busy) {
+        _lastAutoSyncedKey = null;
+        return;
+      }
+      await applyProfile(exit);
+    } finally {
+      _asking = false;
     }
   }
 

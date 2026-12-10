@@ -4475,7 +4475,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get macEnvFollowProxyDesc =>
-      'While the proxy runs, keep the time zone, language and Chrome language in line with the exit, and restore them when the proxy stops or the app quits. Each change asks for an administrator password.';
+      'While the proxy runs, the time zone, language and Chrome language follow the location of the AI exit IP, and you are asked before each change. They are restored when the proxy stops, this switch is turned off or the app quits. Turning TUN or the system proxy on or off does not affect the time zone.';
 
   @override
   String get macEnvStatusOff => 'Auto-match is off';
@@ -4509,6 +4509,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get macEnvDnsSystem => 'Using system DNS';
 
   @override
+  String get macEnvViaSystemProxy =>
+      'The system proxy carries the traffic, except for apps that ignore it';
+
+  @override
+  String get macEnvNotCaptured =>
+      'The system proxy is off too; only apps set to use the proxy by hand go through FlClash';
+
+  @override
   String get macEnvAdvanced => 'Advanced';
 
   @override
@@ -4523,6 +4531,56 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get macEnvAdminPrompt =>
       'FlClash needs an administrator password to change the system time zone and DNS settings.';
+
+  @override
+  String macEnvAdminPromptTimezone(Object timezone) {
+    return 'FlClash is changing the system time zone to $timezone and needs an administrator password.';
+  }
+
+  @override
+  String get macEnvChangeTitle => 'Change the system time zone and language?';
+
+  @override
+  String get macEnvChangeHint =>
+      'Setting the time zone automatically is paused meanwhile. Changing the time zone asks for an administrator password. Everything is restored when the proxy stops, AI Protection is turned off or the app quits.';
+
+  @override
+  String get macEnvChangeNow => 'Change';
+
+  @override
+  String get macEnvChangeLater => 'Not Now';
+
+  @override
+  String macEnvBasis(Object value) {
+    return 'Based on: $value';
+  }
+
+  @override
+  String macEnvExitOfAi(Object service) {
+    return '$service exit';
+  }
+
+  @override
+  String get macEnvExitGeneral => 'General exit';
+
+  @override
+  String get macEnvExitGeneralHint =>
+      'No AI exit found; AI services may see a different exit';
+
+  @override
+  String get macEnvRestoredTitle => 'System settings restored';
+
+  @override
+  String get macEnvRestoredStopped =>
+      'The proxy stopped, so the time zone and language are back to what they were before the change.';
+
+  @override
+  String get macEnvRestoredOff =>
+      'AI Protection is off, so the time zone and language are back to what they were before the change.';
+
+  @override
+  String get macEnvRestoredLeftover =>
+      'The last session quit before restoring, so the time zone and language have now been put back.';
 
   @override
   String get macEnvRunDiagnostics => 'Run diagnostics';
@@ -4586,19 +4644,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get macEnvExitMatchTitle => 'Match exit IP environment';
-
-  @override
   String get macEnvSyncToExit => 'Sync to exit IP';
-
-  @override
-  String macEnvSyncToExitConfirm(
-    String timezone,
-    String language,
-    String location,
-  ) {
-    return 'Set macOS time zone to $timezone and language to $language (matching exit $location), and pause automatic time zone?';
-  }
 
   @override
   String get macEnvResolvingExit => 'Resolving exit IP time zone…';

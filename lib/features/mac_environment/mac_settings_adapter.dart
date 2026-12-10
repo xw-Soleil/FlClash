@@ -170,14 +170,20 @@ class ProcessMacSettingsAdapter extends MacSettingsAdapter {
 
   static const _osascript = '/usr/bin/osascript';
 
-  List<String> _adminScript(List<List<String>> commands) {
-    if (readOnly) throw MessageException(currentAppLocalizations.safeMode);
+  /// The password dialog is the one notice macOS shows for the change, so
+  /// it names the zone the clock is about to move to.
+  List<String> _adminScript(List<List<String>> commands, {String? timezone}) {
+    final strings = currentAppLocalizations;
+    if (readOnly) throw MessageException(strings.safeMode);
     final shell = commands
         .map((args) => args.map(_quote).join(' '))
         .join(' && ');
+    final prompt = timezone == null
+        ? strings.macEnvAdminPrompt
+        : strings.macEnvAdminPromptTimezone(timezone);
     final script =
         'do shell script ${jsonEncode('export LC_ALL=C LANG=C; $shell')} '
-        'with prompt ${jsonEncode(currentAppLocalizations.macEnvAdminPrompt)} '
+        'with prompt ${jsonEncode(prompt)} '
         'with administrator privileges';
     return ['-e', script];
   }
@@ -452,7 +458,10 @@ class ProcessMacSettingsAdapter extends MacSettingsAdapter {
           (throw _invalid(entry.key));
     }
     if (batch.isEmpty) return;
-    await detach(_osascript, _adminScript(_batchCommands(batch)));
+    await detach(
+      _osascript,
+      _adminScript(_batchCommands(batch), timezone: batch['timezone']?.last),
+    );
   }
 
   @override
@@ -462,7 +471,10 @@ class ProcessMacSettingsAdapter extends MacSettingsAdapter {
     Future<void> flush() async {
       if (batch.isEmpty) return;
       attempted.addAll(batch.keys);
-      await _admin(_batchCommands(batch));
+      await _run(
+        _osascript,
+        _adminScript(_batchCommands(batch), timezone: batch['timezone']?.last),
+      );
       batch.clear();
     }
 

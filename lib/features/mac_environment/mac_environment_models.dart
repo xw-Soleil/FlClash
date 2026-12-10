@@ -37,6 +37,11 @@ enum EnvironmentRegion {
   };
 }
 
+String formatProfileLocation(EnvironmentProfile profile) =>
+    profile.city != null && profile.city!.isNotEmpty
+    ? '${profile.countryCode} (${profile.city})'
+    : profile.countryCode;
+
 final _timezonePattern = RegExp(r'^([A-Za-z0-9_+-]+/)*[A-Za-z0-9_+-]+$');
 
 bool validTimezone(String timezone) => _timezonePattern.hasMatch(timezone);
@@ -60,6 +65,11 @@ class EnvironmentProfile {
   final String? exitIp;
   final String? source;
   String get locale => language.replaceAll('-', '_');
+
+  /// An AI service reported this address itself. Any other source is where
+  /// general traffic leaves, which rules may route through another node.
+  bool get fromAiTrace =>
+      AiTraceTarget.values.any((target) => target.label == source);
 
   factory EnvironmentProfile.fromRegion(EnvironmentRegion region) =>
       EnvironmentProfile(
@@ -314,10 +324,19 @@ class EnvironmentGuardPrefs {
 }
 
 class GuardNetworkChecks {
-  const GuardNetworkChecks({required this.tun, required this.ipv6Off});
+  const GuardNetworkChecks({
+    required this.tun,
+    required this.ipv6Off,
+    this.systemProxy = false,
+  });
   final bool tun;
   final bool ipv6Off;
-  bool get ok => tun && ipv6Off;
+  final bool systemProxy;
+
+  /// Something hands the machine's traffic to the proxy. The system proxy
+  /// counts, though an app is free to ignore it where TUN leaves no choice.
+  bool get captured => tun || systemProxy;
+  bool get ok => captured && ipv6Off;
 }
 
 enum AiTraceTarget {

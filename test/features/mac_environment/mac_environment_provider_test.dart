@@ -9,6 +9,7 @@ import 'package:fl_clash/features/mac_environment/ai_exit_observer.dart';
 import 'package:fl_clash/features/mac_environment/browser_language_verifier.dart';
 import 'package:fl_clash/features/mac_environment/exit_ip_geo.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_models.dart';
+import 'package:fl_clash/features/mac_environment/mac_environment_prompts.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_provider.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/outbound_ip.dart';
@@ -25,6 +26,25 @@ class _Core extends Fake implements CoreHandlerInterface {
   Future<R> getConnectionsWith<R>(
     R Function(List<TrackerInfo>) present,
   ) async => present([]);
+}
+
+class _Prompts extends GuardPrompts {
+  var agree = true;
+  Completer<bool>? hold;
+  final asked = <(EnvironmentProfile, GuardChange)>[];
+  final restores = <(GuardRestoreCause, GuardChange, List<String>)>[];
+  @override
+  Future<bool> confirmChange(EnvironmentProfile exit, GuardChange change) {
+    asked.add((exit, change));
+    return hold?.future ?? Future.value(agree);
+  }
+
+  @override
+  Future<void> restored(
+    GuardRestoreCause cause,
+    GuardChange change,
+    List<String> apps,
+  ) async => restores.add((cause, change, apps));
 }
 
 class _Setup extends SetupAction {
@@ -101,6 +121,7 @@ void main() {
   late AiExitObserver observer;
   late _Ips ips;
   late _Verifier verifier;
+  late _Prompts prompts;
   late Map<AiTraceTarget, String> traces;
   late GeoRequest requestGeo;
   var safeMode = false;
@@ -120,6 +141,7 @@ void main() {
           (_) async => f.controller,
         ),
         setupActionProvider.overrideWith(_Setup.new),
+        guardPromptsProvider.overrideWithValue(prompts),
         aiExitObserverProvider.overrideWithValue(exits ?? observer),
         coreHandlerProvider.overrideWithValue(CoreController.scoped(_Core())),
       ],
@@ -149,6 +171,7 @@ void main() {
     safeMode = false;
     ips = _Ips(null);
     verifier = _Verifier();
+    prompts = _Prompts();
     traces = {for (final t in AiTraceTarget.values) t: 'ip=192.0.2.4\nloc=US'};
     requestGeo = (url, _, _) async {
       final seoul = url.pathSegments.last == '192.0.2.10';
@@ -181,6 +204,7 @@ void main() {
           (_) async => f.controller,
         ),
         setupActionProvider.overrideWith(() => setup),
+        guardPromptsProvider.overrideWithValue(prompts),
         aiExitObserverProvider.overrideWithValue(observer),
         coreHandlerProvider.overrideWithValue(CoreController.scoped(_Core())),
         cleanIpUrlOpenerProvider.overrideWithValue(
@@ -276,6 +300,60 @@ void main() {
     expect(state().snapshot?.currentTimezone, isNot('America/New_York'));
   });
 
+  test('the guard asks before it changes anything; a refusal holds for the '
+      'exit until the proxy restarts', () async {
+    traces = {AiTraceTarget.claude: 'ip=192.0.2.8\nloc=US'};
+    prompts.agree = false;
+    await actions.refresh();
+    await actions.setEnabled(true);
+    final runtime = container.read(runTimeProvider.notifier)..value = 1;
+    await until((s) => s.detectedExitProfile != null);
+    await container.pump();
+    final (exit, change) = prompts.asked.single;
+    expect((exit.source, exit.exitIp), ('Claude', '192.0.2.8'));
+    expect(change, (
+      fromTimezone: 'Europe/Paris',
+      toTimezone: 'America/New_York',
+      fromLanguage: 'fr',
+      toLanguage: 'en-US',
+    ));
+    expect(f.mac.writes, isNot(contains('timezone')));
+    await actions.refreshObservation();
+    await container.pump();
+    expect(prompts.asked, hasLength(1));
+
+    prompts.agree = true;
+    runtime.value = null;
+    runtime.value = 2;
+    await until(
+      (s) => !s.busy && s.snapshot?.currentTimezone == 'America/New_York',
+    );
+    expect(prompts.asked, hasLength(2));
+  });
+
+  test('an answer that comes after the proxy stopped changes nothing; one '
+      'question is open at a time', () async {
+    traces = {AiTraceTarget.claude: 'ip=192.0.2.8\nloc=US'};
+    final hold = prompts.hold = Completer();
+    await actions.refresh();
+    await actions.setEnabled(true);
+    final runtime = container.read(runTimeProvider.notifier)..value = 1;
+    await until((s) => s.detectedExitProfile != null);
+    await container.pump();
+    expect(prompts.asked, hasLength(1));
+    traces = {AiTraceTarget.claude: 'ip=192.0.2.10\nloc=KR'};
+    await actions.refreshObservation();
+    await container.pump();
+    expect(state().detectedExitProfile?.timezone, 'Asia/Seoul');
+    expect(prompts.asked, hasLength(1));
+    runtime.value = null;
+    hold.complete(true);
+    await container.pump();
+    await Future<void>.delayed(Duration.zero);
+    expect(f.mac.writes, isNot(contains('timezone')));
+    expect(f.mac.values['timezone'], 'Europe/Paris');
+  });
+
   test(
     'an older lookup cannot overwrite a newer exit or survive a stop',
     () async {
@@ -366,6 +444,11 @@ void main() {
       (checks().tun, checks().ipv6Off, checks().ok),
       (false, false, false),
     );
+    expect(checks().systemProxy, true);
+    container
+        .read(networkSettingProvider.notifier)
+        .update((setting) => setting.copyWith(systemProxy: false));
+    expect((checks().systemProxy, checks().captured), (false, false));
     container.read(runTimeProvider.notifier).value = 1;
     await actions.refreshObservation();
     expect(f.mac.writes, isEmpty);
@@ -381,6 +464,14 @@ void main() {
     await actions.setEnabled(false);
     expect(state().hasPendingRestore, false);
     expect(f.mac.values['timezone'], 'Europe/Paris');
+    final (cause, change, _) = prompts.restores.single;
+    expect(cause, GuardRestoreCause.guardOff);
+    expect(change, (
+      fromTimezone: 'America/New_York',
+      toTimezone: 'Europe/Paris',
+      fromLanguage: 'en-US',
+      toLanguage: 'fr',
+    ));
     expect(ips.tracked, isEmpty);
     final writes = f.mac.writes.length;
     await actions.refreshObservation();
@@ -407,6 +498,8 @@ void main() {
       expect(next.read(macEnvironmentProvider).hasPendingRestore, false);
       expect(f.mac.values['timezone'], 'Europe/Paris');
       expect(f.journal.existsSync(), false);
+      expect(prompts.restores.single.$1, GuardRestoreCause.leftover);
+      expect(prompts.restores.single.$2.fromTimezone, 'Asia/Tokyo');
     },
   );
 
@@ -433,7 +526,11 @@ void main() {
     runtime.value = null;
     await until((s) => !s.busy && !s.hasPendingRestore);
     expect(f.mac.values['timezone'], 'Europe/Paris');
-    expect(state().notice, contains('Claude'));
+    expect(state().notice, isNull);
+    final (cause, change, apps) = prompts.restores.single;
+    expect(cause, GuardRestoreCause.proxyStopped);
+    expect(change.toTimezone, 'Europe/Paris');
+    expect(apps, ['Claude']);
   });
 
   test('while on and running, the exits are observed on a timer', () async {
@@ -615,7 +712,19 @@ void main() {
       expect(state().notice, contains('Claude'));
       await actions.restore();
       expect(state().hasPendingRestore, false);
-      expect(state().notice, contains('Claude'));
+      expect(state().notice, isNull);
+      final (cause, change, apps) = prompts.restores.single;
+      expect(cause, GuardRestoreCause.manual);
+      expect(change, (
+        fromTimezone: 'Asia/Tokyo',
+        toTimezone: 'Europe/Paris',
+        fromLanguage: 'ja-JP',
+        toLanguage: 'fr',
+      ));
+      expect(apps, ['Claude']);
+      await actions.restore();
+      expect(state().notice, contains('Restore successful'));
+      expect(prompts.restores, hasLength(1));
       f.mac.advisoryFails = true;
       await actions.configureDns('Wi-Fi', '1.1.1.1');
       await actions.restore();

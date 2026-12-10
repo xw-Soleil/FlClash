@@ -4522,7 +4522,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get macEnvFollowProxyDesc =>
-      'Mientras el proxy está activo, la zona horaria, el idioma y el idioma de Chrome siguen a la salida; se restauran al detener el proxy o cerrar la app. Cada cambio pide una contraseña de administrador.';
+      'Mientras el proxy está activo, la zona horaria, el idioma y el idioma de Chrome siguen la ubicación de la IP de salida de IA; se pide confirmación antes de cada cambio. Se restauran al detener el proxy, desactivar esta opción o cerrar la app. Activar o desactivar TUN o el proxy del sistema no afecta a la zona horaria.';
 
   @override
   String get macEnvStatusOff => 'La adaptación automática está desactivada';
@@ -4556,6 +4556,14 @@ class AppLocalizationsEs extends AppLocalizations {
   String get macEnvDnsSystem => 'Se usa el DNS del sistema';
 
   @override
+  String get macEnvViaSystemProxy =>
+      'El tráfico pasa por el proxy del sistema, salvo en las apps que lo ignoran';
+
+  @override
+  String get macEnvNotCaptured =>
+      'El proxy del sistema también está desactivado; solo las apps configuradas a mano pasan por FlClash';
+
+  @override
   String get macEnvAdvanced => 'Avanzado';
 
   @override
@@ -4570,6 +4578,57 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get macEnvAdminPrompt =>
       'FlClash necesita una contraseña de administrador para cambiar la zona horaria y los ajustes de DNS del sistema.';
+
+  @override
+  String macEnvAdminPromptTimezone(Object timezone) {
+    return 'FlClash va a cambiar la zona horaria del sistema a $timezone y necesita una contraseña de administrador.';
+  }
+
+  @override
+  String get macEnvChangeTitle =>
+      '¿Cambiar la zona horaria y el idioma del sistema?';
+
+  @override
+  String get macEnvChangeHint =>
+      'El ajuste automático de la zona horaria se pausa. Cambiar la zona horaria pide una contraseña de administrador. Todo se restaura al detener el proxy, desactivar la protección IA o cerrar la app.';
+
+  @override
+  String get macEnvChangeNow => 'Cambiar';
+
+  @override
+  String get macEnvChangeLater => 'Ahora no';
+
+  @override
+  String macEnvBasis(Object value) {
+    return 'Base: $value';
+  }
+
+  @override
+  String macEnvExitOfAi(Object service) {
+    return 'Salida de $service';
+  }
+
+  @override
+  String get macEnvExitGeneral => 'Salida general';
+
+  @override
+  String get macEnvExitGeneralHint =>
+      'No se obtuvo la salida de IA; los servicios de IA pueden ver otra salida';
+
+  @override
+  String get macEnvRestoredTitle => 'Ajustes del sistema restaurados';
+
+  @override
+  String get macEnvRestoredStopped =>
+      'El proxy se detuvo, así que la zona horaria y el idioma han vuelto a sus ajustes anteriores.';
+
+  @override
+  String get macEnvRestoredOff =>
+      'La protección IA está desactivada, así que la zona horaria y el idioma han vuelto a sus ajustes anteriores.';
+
+  @override
+  String get macEnvRestoredLeftover =>
+      'La última sesión se cerró sin restaurar; la zona horaria y el idioma se acaban de restaurar.';
 
   @override
   String get macEnvRunDiagnostics => 'Ejecutar diagnóstico';
@@ -4633,19 +4692,7 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get macEnvExitMatchTitle => 'Ajustar entorno a la IP de salida';
-
-  @override
   String get macEnvSyncToExit => 'Sincronizar con IP de salida';
-
-  @override
-  String macEnvSyncToExitConfirm(
-    String timezone,
-    String language,
-    String location,
-  ) {
-    return '¿Configurar la zona horaria de macOS en $timezone y el idioma en $language (salida $location), y pausar la zona automática?';
-  }
 
   @override
   String get macEnvResolvingExit =>

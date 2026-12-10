@@ -4219,7 +4219,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get macEnvFollowProxyDesc =>
-      '代理运行时，将时区、语言和 Chrome 语言与出口保持一致；停止代理或退出应用后还原。每次变更需输入管理员密码。';
+      '代理运行时，按 AI 出口 IP 所在地设置时区、语言和 Chrome 语言，更改前会先询问；停止代理、关闭此开关或退出应用时还原。打开或关闭 TUN、系统代理不影响时区。';
 
   @override
   String get macEnvStatusOff => '自动匹配已关闭';
@@ -4253,6 +4253,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get macEnvDnsSystem => '使用系统 DNS';
 
   @override
+  String get macEnvViaSystemProxy => '流量由系统代理接管，不遵循系统代理的应用除外';
+
+  @override
+  String get macEnvNotCaptured => '系统代理也未开启，只有手动设置了代理的应用会经过 FlClash';
+
+  @override
   String get macEnvAdvanced => '高级选项';
 
   @override
@@ -4265,6 +4271,52 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get macEnvAdminPrompt => 'FlClash 需要管理员密码来修改系统的时区和 DNS 设置。';
+
+  @override
+  String macEnvAdminPromptTimezone(Object timezone) {
+    return 'FlClash 要将系统时区更改为 $timezone，需要管理员密码。';
+  }
+
+  @override
+  String get macEnvChangeTitle => '更改系统时区和语言？';
+
+  @override
+  String get macEnvChangeHint =>
+      '将暂时关闭“自动设置时区”。更改时区需要输入管理员密码；停止代理、关闭 AI 防护或退出应用时自动还原。';
+
+  @override
+  String get macEnvChangeNow => '更改';
+
+  @override
+  String get macEnvChangeLater => '暂不更改';
+
+  @override
+  String macEnvBasis(Object value) {
+    return '依据：$value';
+  }
+
+  @override
+  String macEnvExitOfAi(Object service) {
+    return '$service 出口';
+  }
+
+  @override
+  String get macEnvExitGeneral => '通用出口';
+
+  @override
+  String get macEnvExitGeneralHint => '未取得 AI 出口，可能与 AI 服务实际看到的出口不同';
+
+  @override
+  String get macEnvRestoredTitle => '已还原系统设置';
+
+  @override
+  String get macEnvRestoredStopped => '代理已停止，时区和语言已还原为更改前的设置。';
+
+  @override
+  String get macEnvRestoredOff => 'AI 防护已关闭，时区和语言已还原为更改前的设置。';
+
+  @override
+  String get macEnvRestoredLeftover => '上次退出时未能还原，现已将时区和语言还原为更改前的设置。';
 
   @override
   String get macEnvRunDiagnostics => '开始全面诊断';
@@ -4327,19 +4379,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get macEnvExitMatchTitle => '按出口 IP 匹配环境';
-
-  @override
   String get macEnvSyncToExit => '按当前出口 IP 同步';
-
-  @override
-  String macEnvSyncToExitConfirm(
-    String timezone,
-    String language,
-    String location,
-  ) {
-    return '将 macOS 时区设为 $timezone、语言设为 $language（匹配出口 $location），并暂时关闭自动时区与网络对时？';
-  }
 
   @override
   String get macEnvResolvingExit => '正在解析出口 IP 时区…';

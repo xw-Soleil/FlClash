@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_models.dart';
+import 'package:fl_clash/features/mac_environment/mac_environment_prompts.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_provider.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_status.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_widgets.dart';
@@ -78,24 +79,17 @@ class _EnvironmentBodyState extends ConsumerState<_EnvironmentBody> {
     String? chromeProfile,
   ) async {
     final strings = context.appLocalizations;
-    final confirmed = await dialogs.showMessage(
+    final confirmed = await showGuardChangeDialog(
       context: context,
-      title: strings.macEnvExitMatchTitle,
-      message: TextSpan(
-        text: [
-          strings.macEnvSyncToExitConfirm(
-            profile.timezone,
-            profile.language,
-            formatProfileLocation(profile),
-          ),
-          if (mode == ChromeLanguageMode.policy)
-            '${strings.macEnvChromeMode}: ${strings.macEnvChromePolicy}'
-          else if (chromeProfile != null)
-            '${strings.macEnvProfile}: $chromeProfile',
-        ].join('\n'),
-      ),
+      exit: profile,
+      change: guardChangeTo(ref.read(macEnvironmentProvider).snapshot, profile),
+      detail: mode == ChromeLanguageMode.policy
+          ? (strings.macEnvChromeMode, strings.macEnvChromePolicy)
+          : chromeProfile == null
+          ? null
+          : (strings.macEnvProfile, chromeProfile),
     );
-    if (confirmed == true && mounted) {
+    if (confirmed && mounted) {
       await actions.syncToExitIp();
     }
   }

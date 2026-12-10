@@ -4346,7 +4346,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get macEnvFollowProxyDesc =>
-      '프록시가 실행되는 동안 시간대, 언어, Chrome 언어를 출구에 맞추고, 프록시를 중지하거나 앱을 종료하면 복원합니다. 변경할 때마다 관리자 암호가 필요합니다.';
+      '프록시가 실행되는 동안 시간대, 언어, Chrome 언어를 AI 출구 IP의 위치에 맞추며, 변경 전에 확인합니다. 프록시를 중지하거나 이 스위치를 끄거나 앱을 종료하면 복원합니다. TUN이나 시스템 프록시를 켜거나 꺼도 시간대는 바뀌지 않습니다.';
 
   @override
   String get macEnvStatusOff => '자동 설정이 꺼져 있습니다';
@@ -4380,6 +4380,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get macEnvDnsSystem => '시스템 DNS 사용';
 
   @override
+  String get macEnvViaSystemProxy => '트래픽은 시스템 프록시를 거칩니다(시스템 프록시를 따르지 않는 앱 제외)';
+
+  @override
+  String get macEnvNotCaptured =>
+      '시스템 프록시도 꺼져 있어, 프록시를 직접 설정한 앱만 FlClash를 거칩니다';
+
+  @override
   String get macEnvAdvanced => '고급 옵션';
 
   @override
@@ -4394,6 +4401,54 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get macEnvAdminPrompt =>
       'FlClash가 시스템 시간대와 DNS 설정을 변경하려면 관리자 암호가 필요합니다.';
+
+  @override
+  String macEnvAdminPromptTimezone(Object timezone) {
+    return 'FlClash가 시스템 시간대를 $timezone(으)로 변경하려면 관리자 암호가 필요합니다.';
+  }
+
+  @override
+  String get macEnvChangeTitle => '시스템 시간대와 언어를 변경할까요?';
+
+  @override
+  String get macEnvChangeHint =>
+      '‘자동으로 시간대 설정’을 일시적으로 끕니다. 시간대를 변경하려면 관리자 암호가 필요합니다. 프록시를 중지하거나 AI 보호를 끄거나 앱을 종료하면 자동으로 복원합니다.';
+
+  @override
+  String get macEnvChangeNow => '변경';
+
+  @override
+  String get macEnvChangeLater => '나중에';
+
+  @override
+  String macEnvBasis(Object value) {
+    return '기준: $value';
+  }
+
+  @override
+  String macEnvExitOfAi(Object service) {
+    return '$service 출구';
+  }
+
+  @override
+  String get macEnvExitGeneral => '일반 출구';
+
+  @override
+  String get macEnvExitGeneralHint =>
+      'AI 출구를 가져오지 못했습니다. AI 서비스에서 보이는 출구와 다를 수 있습니다';
+
+  @override
+  String get macEnvRestoredTitle => '시스템 설정을 복원했습니다';
+
+  @override
+  String get macEnvRestoredStopped => '프록시가 중지되어 시간대와 언어를 변경 전 설정으로 복원했습니다.';
+
+  @override
+  String get macEnvRestoredOff => 'AI 보호를 꺼서 시간대와 언어를 변경 전 설정으로 복원했습니다.';
+
+  @override
+  String get macEnvRestoredLeftover =>
+      '지난번 종료 시 복원하지 못해 지금 시간대와 언어를 변경 전 설정으로 복원했습니다.';
 
   @override
   String get macEnvRunDiagnostics => '전체 진단 실행';
@@ -4456,19 +4511,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get macEnvExitMatchTitle => '출구 IP 환경 자동 맞춤';
-
-  @override
   String get macEnvSyncToExit => '현재 출구 IP에 동기화';
-
-  @override
-  String macEnvSyncToExitConfirm(
-    String timezone,
-    String language,
-    String location,
-  ) {
-    return 'macOS 시간대를 $timezone, 언어를 $language(출구 $location 일치)로 설정하고 자동 시간대를 일시 중지할까요?';
-  }
 
   @override
   String get macEnvResolvingExit => '출구 IP 시간대 확인 중…';

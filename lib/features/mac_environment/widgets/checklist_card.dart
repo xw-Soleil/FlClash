@@ -25,6 +25,8 @@ class GuardChecklistCard extends StatelessWidget {
     final snapshot = state.snapshot;
     final values = snapshot?.values ?? const <String, Object?>{};
     final sample = state.observation?.routeSample;
+    final exit = state.detectedExitProfile;
+    final exitLabel = exit == null ? null : guardExitLabel(strings, exit);
     final pending = running
         ? strings.servicePending
         : strings.macEnvProxyInactive;
@@ -44,17 +46,21 @@ class GuardChecklistCard extends StatelessWidget {
                 expected(check) ??
                 (check.status == GuardCheckStatus.warning
                     ? strings.macEnvIpDrift
-                    : state.detectedExitProfile?.source),
+                    : exit == null || exit.fromAiTrace
+                    ? exitLabel
+                    : '$exitLabel · ${strings.macEnvExitGeneralHint}'),
           ),
           GuardCheckId.timezone => _CheckRow(
             status: check.status,
             title: strings.macEnvTimezone,
             value: check.actual ?? strings.unknown,
-            hint:
-                expected(check) ??
-                (values['autoTimezone'] == true
-                    ? '${strings.macEnvAutoZone}: ${strings.enabled}'
-                    : null),
+            hint: [
+              ?expected(check),
+              if (exit?.exitIp case final ip?)
+                strings.macEnvBasis('$exitLabel $ip')
+              else if (values['autoTimezone'] == true)
+                '${strings.macEnvAutoZone}: ${strings.enabled}',
+            ].join(' · '),
           ),
           GuardCheckId.language => _CheckRow(
             status: check.status,
@@ -78,6 +84,11 @@ class GuardChecklistCard extends StatelessWidget {
             status: check.status,
             title: strings.tun,
             value: status.network.tun ? strings.enabled : strings.disabled,
+            hint: status.network.tun || !running
+                ? null
+                : status.network.systemProxy
+                ? strings.macEnvViaSystemProxy
+                : strings.macEnvNotCaptured,
             action: status.network.tun
                 ? null
                 : TonalButton(

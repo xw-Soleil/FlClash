@@ -7869,7 +7869,7 @@ abstract class AppLocalizations {
   /// No description provided for @macEnvFollowProxyDesc.
   ///
   /// In en, this message translates to:
-  /// **'While the proxy runs, keep the time zone, language and Chrome language in line with the exit, and restore them when the proxy stops or the app quits. Each change asks for an administrator password.'**
+  /// **'While the proxy runs, the time zone, language and Chrome language follow the location of the AI exit IP, and you are asked before each change. They are restored when the proxy stops, this switch is turned off or the app quits. Turning TUN or the system proxy on or off does not affect the time zone.'**
   String get macEnvFollowProxyDesc;
 
   /// No description provided for @macEnvStatusOff.
@@ -7926,6 +7926,18 @@ abstract class AppLocalizations {
   /// **'Using system DNS'**
   String get macEnvDnsSystem;
 
+  /// No description provided for @macEnvViaSystemProxy.
+  ///
+  /// In en, this message translates to:
+  /// **'The system proxy carries the traffic, except for apps that ignore it'**
+  String get macEnvViaSystemProxy;
+
+  /// No description provided for @macEnvNotCaptured.
+  ///
+  /// In en, this message translates to:
+  /// **'The system proxy is off too; only apps set to use the proxy by hand go through FlClash'**
+  String get macEnvNotCaptured;
+
   /// No description provided for @macEnvAdvanced.
   ///
   /// In en, this message translates to:
@@ -7949,6 +7961,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'FlClash needs an administrator password to change the system time zone and DNS settings.'**
   String get macEnvAdminPrompt;
+
+  /// No description provided for @macEnvAdminPromptTimezone.
+  ///
+  /// In en, this message translates to:
+  /// **'FlClash is changing the system time zone to {timezone} and needs an administrator password.'**
+  String macEnvAdminPromptTimezone(Object timezone);
+
+  /// No description provided for @macEnvChangeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the system time zone and language?'**
+  String get macEnvChangeTitle;
+
+  /// No description provided for @macEnvChangeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Setting the time zone automatically is paused meanwhile. Changing the time zone asks for an administrator password. Everything is restored when the proxy stops, AI Protection is turned off or the app quits.'**
+  String get macEnvChangeHint;
+
+  /// No description provided for @macEnvChangeNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get macEnvChangeNow;
+
+  /// No description provided for @macEnvChangeLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Not Now'**
+  String get macEnvChangeLater;
+
+  /// No description provided for @macEnvBasis.
+  ///
+  /// In en, this message translates to:
+  /// **'Based on: {value}'**
+  String macEnvBasis(Object value);
+
+  /// No description provided for @macEnvExitOfAi.
+  ///
+  /// In en, this message translates to:
+  /// **'{service} exit'**
+  String macEnvExitOfAi(Object service);
+
+  /// No description provided for @macEnvExitGeneral.
+  ///
+  /// In en, this message translates to:
+  /// **'General exit'**
+  String get macEnvExitGeneral;
+
+  /// No description provided for @macEnvExitGeneralHint.
+  ///
+  /// In en, this message translates to:
+  /// **'No AI exit found; AI services may see a different exit'**
+  String get macEnvExitGeneralHint;
+
+  /// No description provided for @macEnvRestoredTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'System settings restored'**
+  String get macEnvRestoredTitle;
+
+  /// No description provided for @macEnvRestoredStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'The proxy stopped, so the time zone and language are back to what they were before the change.'**
+  String get macEnvRestoredStopped;
+
+  /// No description provided for @macEnvRestoredOff.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Protection is off, so the time zone and language are back to what they were before the change.'**
+  String get macEnvRestoredOff;
+
+  /// No description provided for @macEnvRestoredLeftover.
+  ///
+  /// In en, this message translates to:
+  /// **'The last session quit before restoring, so the time zone and language have now been put back.'**
+  String get macEnvRestoredLeftover;
 
   /// No description provided for @macEnvRunDiagnostics.
   ///
@@ -8058,27 +8148,11 @@ abstract class AppLocalizations {
   /// **'Checked: {time}'**
   String macEnvCheckedAt(Object time);
 
-  /// No description provided for @macEnvExitMatchTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Match exit IP environment'**
-  String get macEnvExitMatchTitle;
-
   /// No description provided for @macEnvSyncToExit.
   ///
   /// In en, this message translates to:
   /// **'Sync to exit IP'**
   String get macEnvSyncToExit;
-
-  /// No description provided for @macEnvSyncToExitConfirm.
-  ///
-  /// In en, this message translates to:
-  /// **'Set macOS time zone to {timezone} and language to {language} (matching exit {location}), and pause automatic time zone?'**
-  String macEnvSyncToExitConfirm(
-    String timezone,
-    String language,
-    String location,
-  );
 
   /// No description provided for @macEnvResolvingExit.
   ///

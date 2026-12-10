@@ -4268,7 +4268,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get macEnvFollowProxyDesc =>
-      'プロキシの実行中はタイムゾーン、言語、Chrome の言語を出口に合わせ、プロキシの停止時やアプリの終了時に元に戻します。変更のたびに管理者パスワードが必要です。';
+      'プロキシの実行中は、タイムゾーン、言語、Chrome の言語を AI 出口 IP の所在地に合わせ、変更前に確認します。プロキシの停止時、このスイッチをオフにした時、アプリの終了時に元に戻します。TUN やシステムプロキシのオン／オフはタイムゾーンに影響しません。';
 
   @override
   String get macEnvStatusOff => '自動設定はオフです';
@@ -4302,6 +4302,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get macEnvDnsSystem => 'システム DNS を使用';
 
   @override
+  String get macEnvViaSystemProxy => 'トラフィックはシステムプロキシ経由です（システムプロキシに従わないアプリを除く）';
+
+  @override
+  String get macEnvNotCaptured =>
+      'システムプロキシもオフのため、プロキシを手動で設定したアプリだけが FlClash を通ります';
+
+  @override
   String get macEnvAdvanced => '詳細オプション';
 
   @override
@@ -4315,6 +4322,54 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get macEnvAdminPrompt =>
       'FlClash がシステムのタイムゾーンと DNS 設定を変更するには、管理者パスワードが必要です。';
+
+  @override
+  String macEnvAdminPromptTimezone(Object timezone) {
+    return 'FlClash がシステムのタイムゾーンを $timezone に変更するには、管理者パスワードが必要です。';
+  }
+
+  @override
+  String get macEnvChangeTitle => 'システムのタイムゾーンと言語を変更しますか？';
+
+  @override
+  String get macEnvChangeHint =>
+      '「自動タイムゾーン設定」を一時的にオフにします。タイムゾーンの変更には管理者パスワードが必要です。プロキシの停止時、AI 保護をオフにした時、アプリの終了時に自動で元に戻します。';
+
+  @override
+  String get macEnvChangeNow => '変更';
+
+  @override
+  String get macEnvChangeLater => '今はしない';
+
+  @override
+  String macEnvBasis(Object value) {
+    return '根拠: $value';
+  }
+
+  @override
+  String macEnvExitOfAi(Object service) {
+    return '$service の出口';
+  }
+
+  @override
+  String get macEnvExitGeneral => '一般の出口';
+
+  @override
+  String get macEnvExitGeneralHint =>
+      'AI 出口を取得できませんでした。AI サービスから見える出口と異なる場合があります';
+
+  @override
+  String get macEnvRestoredTitle => 'システム設定を元に戻しました';
+
+  @override
+  String get macEnvRestoredStopped => 'プロキシが停止したため、タイムゾーンと言語を変更前の設定に戻しました。';
+
+  @override
+  String get macEnvRestoredOff => 'AI 保護をオフにしたため、タイムゾーンと言語を変更前の設定に戻しました。';
+
+  @override
+  String get macEnvRestoredLeftover =>
+      '前回の終了時に元に戻せなかったため、タイムゾーンと言語を変更前の設定に戻しました。';
 
   @override
   String get macEnvRunDiagnostics => '総合診断を実行';
@@ -4378,19 +4433,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get macEnvExitMatchTitle => '出口 IP に環境を合わせる';
-
-  @override
   String get macEnvSyncToExit => '現在の出口 IP に同期';
-
-  @override
-  String macEnvSyncToExitConfirm(
-    String timezone,
-    String language,
-    String location,
-  ) {
-    return 'macOS のタイムゾーンを $timezone、言語を $language（出口 $location に一致）に設定し、自動タイムゾーンを一時停止しますか？';
-  }
 
   @override
   String get macEnvResolvingExit => '出口 IP のタイムゾーンを取得中…';

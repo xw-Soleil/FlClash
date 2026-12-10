@@ -220,6 +220,45 @@ void main() {
     expect(own[GuardCheckId.dns].actual, isNull);
   });
 
+  test('the system proxy carrying the traffic is protection enough; with '
+      'neither it nor TUN the guard says so', () {
+    final state = MacEnvironmentState(
+      snapshot: _system(),
+      detectedExitProfile: _newYork,
+      observation: _observed(),
+      dns: const ['192.168.1.1'],
+      prefs: const EnvironmentGuardPrefs(enabled: true),
+    );
+    const viaSystemProxy = GuardNetworkChecks(
+      tun: false,
+      ipv6Off: true,
+      systemProxy: true,
+    );
+    expect((viaSystemProxy.captured, viaSystemProxy.ok), (true, true));
+    final carried = _resolve(state, network: viaSystemProxy);
+    expect(carried.tone, AiGuardTone.protected);
+    expect(carried[GuardCheckId.tun].status, GuardCheckStatus.unknown);
+    expect(carried[GuardCheckId.dns].status, GuardCheckStatus.unknown);
+    expect(carried.issues, 0);
+
+    const neither = GuardNetworkChecks(tun: false, ipv6Off: true);
+    expect((neither.captured, neither.ok), (false, false));
+    final bypassed = _resolve(state, network: neither);
+    expect(bypassed.tone, AiGuardTone.attention);
+    expect(bypassed[GuardCheckId.tun].status, GuardCheckStatus.warning);
+    expect(bypassed[GuardCheckId.dns].status, GuardCheckStatus.warning);
+
+    const both = GuardNetworkChecks(
+      tun: true,
+      ipv6Off: true,
+      systemProxy: true,
+    );
+    expect(
+      _resolve(state, network: both)[GuardCheckId.tun].status,
+      GuardCheckStatus.ok,
+    );
+  });
+
   test('a resolver in the TUN block belongs to some proxy\'s TUN', () {
     const noTun = GuardNetworkChecks(tun: false, ipv6Off: true);
     MacEnvironmentState state(String resolver) => MacEnvironmentState(

@@ -4471,7 +4471,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get macEnvFollowProxyDesc =>
-      'Пока прокси работает, часовой пояс, язык и язык Chrome соответствуют выходу; при остановке прокси или выходе из приложения они восстанавливаются. Каждое изменение требует пароль администратора.';
+      'Пока прокси работает, часовой пояс, язык и язык Chrome соответствуют местоположению выходного IP для ИИ; перед каждым изменением появляется запрос. Настройки восстанавливаются при остановке прокси, выключении этого переключателя или выходе из приложения. Включение и выключение TUN или системного прокси не влияет на часовой пояс.';
 
   @override
   String get macEnvStatusOff => 'Автоподстройка выключена';
@@ -4505,6 +4505,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get macEnvDnsSystem => 'Используется системный DNS';
 
   @override
+  String get macEnvViaSystemProxy =>
+      'Трафик идёт через системный прокси, кроме приложений, которые его игнорируют';
+
+  @override
+  String get macEnvNotCaptured =>
+      'Системный прокси тоже выключен; через FlClash идут только приложения, где прокси задан вручную';
+
+  @override
   String get macEnvAdvanced => 'Дополнительно';
 
   @override
@@ -4519,6 +4527,56 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get macEnvAdminPrompt =>
       'FlClash требуется пароль администратора, чтобы изменить часовой пояс и настройки DNS системы.';
+
+  @override
+  String macEnvAdminPromptTimezone(Object timezone) {
+    return 'FlClash меняет часовой пояс системы на $timezone; требуется пароль администратора.';
+  }
+
+  @override
+  String get macEnvChangeTitle => 'Изменить часовой пояс и язык системы?';
+
+  @override
+  String get macEnvChangeHint =>
+      'Автоматическая установка часового пояса временно отключается. Для смены часового пояса нужен пароль администратора. Настройки восстанавливаются при остановке прокси, выключении защиты ИИ или выходе из приложения.';
+
+  @override
+  String get macEnvChangeNow => 'Изменить';
+
+  @override
+  String get macEnvChangeLater => 'Не сейчас';
+
+  @override
+  String macEnvBasis(Object value) {
+    return 'Основание: $value';
+  }
+
+  @override
+  String macEnvExitOfAi(Object service) {
+    return 'Выход $service';
+  }
+
+  @override
+  String get macEnvExitGeneral => 'Общий выход';
+
+  @override
+  String get macEnvExitGeneralHint =>
+      'Выход для ИИ не получен; сервисы ИИ могут видеть другой выход';
+
+  @override
+  String get macEnvRestoredTitle => 'Системные настройки восстановлены';
+
+  @override
+  String get macEnvRestoredStopped =>
+      'Прокси остановлен, поэтому часовой пояс и язык возвращены к прежним настройкам.';
+
+  @override
+  String get macEnvRestoredOff =>
+      'Защита ИИ выключена, поэтому часовой пояс и язык возвращены к прежним настройкам.';
+
+  @override
+  String get macEnvRestoredLeftover =>
+      'В прошлый раз настройки не были восстановлены при выходе; теперь часовой пояс и язык возвращены к прежним.';
 
   @override
   String get macEnvRunDiagnostics => 'Запустить диагностику';
@@ -4583,19 +4641,7 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get macEnvExitMatchTitle => 'Среда по выходному IP';
-
-  @override
   String get macEnvSyncToExit => 'Синхронизировать с выходным IP';
-
-  @override
-  String macEnvSyncToExitConfirm(
-    String timezone,
-    String language,
-    String location,
-  ) {
-    return 'Установить часовой пояс macOS $timezone и язык $language (выход $location), временно отключив авточасовой пояс?';
-  }
 
   @override
   String get macEnvResolvingExit => 'Определение часового пояса IP…';

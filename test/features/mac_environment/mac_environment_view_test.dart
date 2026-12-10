@@ -1,5 +1,6 @@
 import 'package:fl_clash/common/service_probe.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_models.dart';
+import 'package:fl_clash/features/mac_environment/mac_environment_prompts.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_provider.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_view.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_widgets.dart';
@@ -110,8 +111,10 @@ class _Actions extends MacEnvironmentNotifier {
   Future<void> applyRegion(EnvironmentRegion region) async =>
       calls.add(region.code);
   @override
-  Future<void> restore({String? exactKey}) async =>
-      calls.add(exactKey ?? 'restore');
+  Future<void> restore({
+    String? exactKey,
+    GuardRestoreCause cause = GuardRestoreCause.manual,
+  }) async => calls.add(exactKey ?? 'restore');
   @override
   Future<void> selectService(String service) async => calls.add(service);
   @override
@@ -326,13 +329,31 @@ void main() {
     await mount(tester, code: 'US');
     expect(find.text('Attention needed'), findsOneWidget);
     expect(find.textContaining('US (New York)'), findsOneWidget);
-    expect(find.text('Expected America/New_York'), findsOneWidget);
     expect(find.text('Expected en-US'), findsNWidgets(2));
     expect(find.text('Using system DNS'), findsOneWidget);
 
+    expect(find.text('Claude exit'), findsOneWidget);
+    expect(
+      find.text(
+        'Expected America/New_York · Based on: Claude exit 198.51.100.42',
+      ),
+      findsOneWidget,
+    );
+
     await tapText(tester, 'Sync to exit IP');
     expect(find.byType(AlertDialog), findsOneWidget);
-    await tester.tap(find.text('Confirm'));
+    expect(
+      find.text('Based on: Claude exit · 198.51.100.42 · US (New York)'),
+      findsOneWidget,
+    );
+    expect(find.text('Europe/London'), findsWidgets);
+    await tester.tap(find.text('Not Now'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(actions.calls, isNot(contains('sync:America/New_York')));
+
+    await tapText(tester, 'Sync to exit IP');
+    await tester.tap(find.text('Change'));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
     expect(actions.calls.last, 'sync:America/New_York');
