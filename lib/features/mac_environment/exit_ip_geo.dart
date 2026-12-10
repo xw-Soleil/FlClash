@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'mac_environment_models.dart';
 
@@ -110,6 +111,25 @@ class ExitIpGeoResolver {
     );
   }
 
+  Future<ExitIpGeo?> _ask(
+    Uri url,
+    String ip,
+    int port,
+    String? fallback,
+  ) async {
+    try {
+      final response = await _request(url, port, timeout).timeout(timeout);
+      if (response.status != HttpStatus.ok) return null;
+      return _parse(ip, url.host, response.body, fallback);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// One database can place a carrier's address at its head office, a time
+  /// zone away, so every source is asked and the zone most of them name wins;
+  /// the earlier source wins a tie. Only a zone two sources agree on is kept,
+  /// so a lone answer is asked again.
   Future<EnvironmentProfile?> resolve({
     required String ip,
     String? fallbackCountryCode,
@@ -125,32 +145,26 @@ class ExitIpGeoResolver {
         mixedPort != null &&
         mixedPort >= 1 &&
         mixedPort <= 65535) {
-      for (final url in [
-        Uri.https('api.ipquery.io', '/$ip', {'format': 'json'}),
-        Uri.https('ipwho.is', '/$ip'),
-        Uri.https('api.ip.sb', '/geoip/$ip'),
-        Uri.http('ip-api.com', '/json/$ip', {
-          'fields': 'status,countryCode,city,timezone',
-        }),
-      ]) {
-        try {
-          final response = await _request(
-            url,
-            mixedPort,
-            timeout,
-          ).timeout(timeout);
-          if (response.status != HttpStatus.ok) continue;
-          final result = _parse(ip, url.host, response.body, fallback);
-          if (result == null) continue;
-          geo = result;
-          if (_cache.length >= 64 && !_cache.containsKey(ip)) {
-            _cache.remove(_cache.keys.first);
-          }
-          _cache[ip] = result;
-          break;
-        } catch (_) {
-          continue;
-        }
+      final answers = (await [
+        for (final url in [
+          Uri.https('ipwho.is', '/$ip'),
+          Uri.https('api.ip.sb', '/geoip/$ip'),
+          Uri.http('ip-api.com', '/json/$ip', {
+            'fields': 'status,countryCode,city,timezone',
+          }),
+          Uri.https('api.ipquery.io', '/$ip', {'format': 'json'}),
+        ])
+          _ask(url, ip, mixedPort, fallback),
+      ].wait).nonNulls.toList();
+      final votes = <String?, int>{};
+      for (final answer in answers) {
+        votes.update(answer.timezone, (count) => count + 1, ifAbsent: () => 1);
+      }
+      final most = votes.values.fold(0, math.max);
+      geo = answers.where((a) => votes[a.timezone] == most).firstOrNull;
+      if (geo != null && most > 1) {
+        if (_cache.length >= 64) _cache.remove(_cache.keys.first);
+        _cache[ip] = geo;
       }
     }
     final country = geo?.countryCode ?? fallback;

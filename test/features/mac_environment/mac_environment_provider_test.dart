@@ -232,47 +232,56 @@ void main() {
     },
   );
 
-  test(
-    'node changes auto-match once per exit and stopping clears the suppression key',
-    () async {
-      traces.clear();
-      await actions.refresh();
-      expect(ips.tracked, isEmpty);
-      await actions.setEnabled(true);
-      expect(ips.tracked, {routedOutbound});
-      final runtime = container.read(runTimeProvider.notifier)..value = 1;
-      ips.publish(const IpInfo(ip: '192.0.2.8', countryCode: 'US'));
-      await until(
-        (s) => !s.busy && s.snapshot?.currentTimezone == 'America/New_York',
-      );
-      final writes = f.mac.writes.length;
-      f.mac.values['timezone'] = 'Etc/UTC';
-      await actions.refresh();
-      expect(f.mac.writes, hasLength(writes));
-      ips.publish(const IpInfo(ip: '192.0.2.10', countryCode: 'KR'));
-      await until(
-        (s) => !s.busy && s.snapshot?.currentTimezone == 'Asia/Seoul',
-      );
-      expect(f.mac.writes.where((k) => k == 'timezone'), hasLength(2));
-      expect(state().snapshot?.targetCountryCode, 'KR');
-      runtime.value = null;
-      expect(state().detectedExitProfile, isNull);
-      f.mac.values['timezone'] = 'Etc/UTC';
-      runtime.value = 2;
-      await actions.refresh();
-      await until(
-        (s) => !s.busy && s.snapshot?.currentTimezone == 'Asia/Seoul',
-      );
-      expect(f.mac.writes.where((k) => k == 'timezone'), hasLength(3));
-    },
-  );
+  test('a new AI exit is matched once and stopping clears the suppression '
+      'key', () async {
+    traces = {AiTraceTarget.claude: 'ip=192.0.2.8\nloc=US'};
+    await actions.refresh();
+    expect(ips.tracked, isEmpty);
+    await actions.setEnabled(true);
+    expect(ips.tracked, {routedOutbound});
+    final runtime = container.read(runTimeProvider.notifier)..value = 1;
+    await until(
+      (s) => !s.busy && s.snapshot?.currentTimezone == 'America/New_York',
+    );
+    expect(state().detectedExitProfile?.source, 'Claude');
+    final writes = f.mac.writes.length;
+    f.mac.values['timezone'] = 'Etc/UTC';
+    await actions.refresh();
+    expect(f.mac.writes, hasLength(writes));
+    traces = {AiTraceTarget.claude: 'ip=192.0.2.10\nloc=KR'};
+    await actions.refreshObservation();
+    await until((s) => !s.busy && s.snapshot?.currentTimezone == 'Asia/Seoul');
+    expect(f.mac.writes.where((k) => k == 'timezone'), hasLength(2));
+    expect(state().snapshot?.targetCountryCode, 'KR');
+    runtime.value = null;
+    expect(state().detectedExitProfile, isNull);
+    f.mac.values['timezone'] = 'Etc/UTC';
+    runtime.value = 2;
+    await actions.refresh();
+    await until((s) => !s.busy && s.snapshot?.currentTimezone == 'Asia/Seoul');
+    expect(f.mac.writes.where((k) => k == 'timezone'), hasLength(3));
+  });
+
+  test('an exit no AI service confirmed is shown but never applied', () async {
+    traces.clear();
+    await actions.refresh();
+    await actions.setEnabled(true);
+    container.read(runTimeProvider.notifier).value = 1;
+    ips.publish(const IpInfo(ip: '192.0.2.8', countryCode: 'US'));
+    await until((s) => s.detectedExitProfile?.exitIp == '192.0.2.8');
+    await container.pump();
+    expect(state().detectedExitProfile?.source, 'Outbound');
+    expect(state().detectedExitProfile?.timezone, 'America/New_York');
+    expect(f.mac.writes, isNot(contains('timezone')));
+    expect(state().snapshot?.currentTimezone, isNot('America/New_York'));
+  });
 
   test(
     'an older lookup cannot overwrite a newer exit or survive a stop',
     () async {
       final pending = <String, Completer<({int status, String body})>>{};
       requestGeo = (url, _, _) =>
-          (pending[url.pathSegments.last] = Completer()).future;
+          (pending[url.pathSegments.last] ??= Completer()).future;
       final runtime = container.read(runTimeProvider.notifier)..value = 1;
       ips.publish(const IpInfo(ip: '192.0.2.1', countryCode: 'US'));
       expect(state().resolvingExitGeo, true);

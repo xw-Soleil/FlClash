@@ -696,6 +696,7 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
     );
     final snapshot = state.snapshot;
     if (autoMatch &&
+        trace != null &&
         profile != null &&
         snapshot != null &&
         state.prefs.enabled &&

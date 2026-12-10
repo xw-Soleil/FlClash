@@ -12,90 +12,155 @@ void main() {
   const ip = '2001:db8::1';
   const zone = 'America/New_York';
   const location = {'country_code': 'US', 'timezone': zone, 'city': 'New York'};
-  const hosts = ['api.ipquery.io', 'ipwho.is', 'api.ip.sb', 'ip-api.com'];
+  const hosts = ['ipwho.is', 'api.ip.sb', 'ip-api.com', 'api.ipquery.io'];
+  const ipApi = {
+    'countryCode': 'US',
+    'timezone': zone,
+    'city': 'New York',
+    'status': 'success',
+  };
 
-  for (final (index, body) in [
-    (0, {'location': location}),
+  for (final (host, body) in [
+    ('api.ipquery.io', {'location': location}),
     (
-      1,
+      'ipwho.is',
       {
         ...location,
         'timezone': {'id': zone},
         'success': true,
       },
     ),
-    (1, location),
-    (2, location),
-    (
-      3,
-      {
-        'countryCode': 'US',
-        'timezone': zone,
-        'city': 'New York',
-        'status': 'success',
-      },
-    ),
+    ('ipwho.is', location),
+    ('api.ip.sb', location),
+    ('ip-api.com', ipApi),
   ]) {
-    test(
-      'resolves ${hosts[index]} with ${body['timezone']} and reuses the cached zone offline',
-      () async {
-        final urls = <Uri>[];
-        final ports = <int?>[];
-        final resolver = ExitIpGeoResolver(
-          request: (url, port, timeout) async {
-            urls.add(url);
-            ports.add(port);
-            return (
-              status: 200,
-              body: jsonEncode(
-                url.host == hosts[index]
-                    ? body
-                    : {
-                        'location': {'timezone': '../bad'},
-                        'timezone': '',
-                      },
-              ),
-            );
-          },
-        );
-        final profile = await resolver.resolve(
+    test('reads $host with ${body['timezone']}; a lone answer is used but '
+        'asked again', () async {
+      final urls = <Uri>[];
+      final ports = <int?>[];
+      final resolver = ExitIpGeoResolver(
+        request: (url, port, timeout) async {
+          urls.add(url);
+          ports.add(port);
+          return (
+            status: 200,
+            body: jsonEncode(
+              url.host == host
+                  ? body
+                  : {
+                      'location': {'timezone': '../bad'},
+                      'timezone': '',
+                    },
+            ),
+          );
+        },
+      );
+      Future<EnvironmentProfile?> online() => resolver.resolve(
+        ip: ip,
+        fallbackCountryCode: 'CA',
+        proxyRunning: true,
+        mixedPort: 8080,
+        source: 'Claude',
+      );
+      final profile = await online();
+      expect(urls.map((u) => u.host), hosts);
+      expect(urls.map((u) => u.pathSegments.last), everyElement(ip));
+      expect(ports, everyElement(8080));
+      expect(urls.last.queryParameters, {'format': 'json'});
+      expect(urls[2].queryParameters, {
+        'fields': 'status,countryCode,city,timezone',
+      });
+      expect(
+        profile,
+        EnvironmentProfile.fromExitGeo(
           ip: ip,
-          fallbackCountryCode: 'CA',
-          proxyRunning: true,
-          mixedPort: 8080,
+          countryCode: 'US',
+          timezone: zone,
+          city: 'New York',
           source: 'Claude',
+        ),
+      );
+      expect(
+        await resolver.resolve(ip: ip, proxyRunning: false, mixedPort: null),
+        isNull,
+      );
+      expect(await online(), profile);
+      expect(urls, hasLength(8));
+    });
+  }
+
+  test('the zone most sources name wins over the first answer and is '
+      'kept', () async {
+    Map<String, Object> at(String city, String timezone) => {
+      'country_code': 'US',
+      'timezone': timezone,
+      'city': city,
+    };
+    var calls = 0;
+    final resolver = ExitIpGeoResolver(
+      request: (url, _, _) async {
+        calls++;
+        return (
+          status: 200,
+          body: jsonEncode(switch (url.host) {
+            'api.ipquery.io' => {
+              'location': at('Richardson', 'America/Chicago'),
+            },
+            'ipwho.is' => {
+              ...at('Los Angeles', 'America/Los_Angeles'),
+              'success': true,
+            },
+            'api.ip.sb' => at('Irvine', 'America/Los_Angeles'),
+            _ => {
+              ...ipApi,
+              'city': 'Irvine',
+              'timezone': 'America/Los_Angeles',
+            },
+          }),
         );
-        expect(urls.map((u) => u.host), hosts.take(index + 1));
-        expect(urls.map((u) => u.pathSegments.last), everyElement(ip));
-        expect(ports, everyElement(8080));
-        expect(urls.first.queryParameters, {'format': 'json'});
-        if (index == 3) {
-          expect(urls.last.queryParameters, {
-            'fields': 'status,countryCode,city,timezone',
-          });
-        }
-        expect(
-          profile,
-          EnvironmentProfile.fromExitGeo(
-            ip: ip,
-            countryCode: 'US',
-            timezone: zone,
-            city: 'New York',
-            source: 'Claude',
-          ),
-        );
-        final cached = await resolver.resolve(
-          ip: ip,
-          proxyRunning: false,
-          mixedPort: null,
-          source: 'Outbound',
-        );
-        expect(cached?.timezone, zone);
-        expect(cached?.source, 'Outbound');
-        expect(urls, hasLength(index + 1));
       },
     );
-  }
+    final profile = await resolver.resolve(
+      ip: ip,
+      proxyRunning: true,
+      mixedPort: 1,
+    );
+    expect(profile?.timezone, 'America/Los_Angeles');
+    expect(profile?.city, 'Los Angeles');
+    final kept = await resolver.resolve(
+      ip: ip,
+      proxyRunning: false,
+      mixedPort: null,
+    );
+    expect(kept?.timezone, 'America/Los_Angeles');
+    await resolver.resolve(ip: ip, proxyRunning: true, mixedPort: 1);
+    expect(calls, 4);
+  });
+
+  test('sources that split evenly go to the earlier one and are asked '
+      'again', () async {
+    var calls = 0;
+    final resolver = ExitIpGeoResolver(
+      request: (url, _, _) async {
+        calls++;
+        return switch (url.host) {
+          'api.ip.sb' => (status: 200, body: jsonEncode(location)),
+          'api.ipquery.io' => (
+            status: 200,
+            body: jsonEncode({
+              'location': {...location, 'timezone': 'America/Chicago'},
+            }),
+          ),
+          _ => (status: 503, body: ''),
+        };
+      },
+    );
+    Future<EnvironmentProfile?> online() =>
+        resolver.resolve(ip: ip, proxyRunning: true, mixedPort: 1);
+    expect((await online())?.timezone, zone);
+    expect((await online())?.timezone, zone);
+    expect(calls, 8);
+  });
 
   test(
     'failed sources use the supplied country and remain retryable',
@@ -179,7 +244,12 @@ void main() {
           if (url.host == hosts.first) {
             return Completer<({int status, String body})>().future;
           }
-          return Future.value((status: 200, body: jsonEncode(location)));
+          return Future.value((
+            status: 200,
+            body: jsonEncode(
+              url.host == 'api.ipquery.io' ? {'location': location} : location,
+            ),
+          ));
         },
       );
       for (var i = 1; i <= 65; i++) {
@@ -205,7 +275,7 @@ void main() {
         ))?.timezone,
         zone,
       );
-      expect(calls, 130);
+      expect(calls, 260);
     },
   );
 
