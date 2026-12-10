@@ -1486,6 +1486,7 @@
   "macEnvChromeLanguage": "Chrome language",
   "macEnvExpected": "Expected {value}",
   "macEnvDnsByTun": "Handled by TUN",
+  "macEnvDnsByOtherTun": "Handled by another TUN",
   "macEnvDnsSystem": "Using system DNS",
   "macEnvAdvanced": "Advanced",
   "macEnvAdvancedDesc": "Manual region, Chrome language method, system DNS, diagnostics and emergency recovery",

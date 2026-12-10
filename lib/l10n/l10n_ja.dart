@@ -4296,6 +4296,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get macEnvDnsByTun => 'TUN が処理';
 
   @override
+  String get macEnvDnsByOtherTun => '別の TUN が処理';
+
+  @override
   String get macEnvDnsSystem => 'システム DNS を使用';
 
   @override

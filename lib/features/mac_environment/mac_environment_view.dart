@@ -186,6 +186,7 @@ class _EnvironmentBodyState extends ConsumerState<_EnvironmentBody> {
       state: state,
       exit: verification.exit,
       network: ref.watch(guardNetworkChecksProvider),
+      running: running,
     );
     ref.listen(macEnvironmentProvider.select((s) => s.notice), (_, notice) {
       if (notice != null) dialogs.showBanner(notice);

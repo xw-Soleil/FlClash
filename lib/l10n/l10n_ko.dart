@@ -4374,6 +4374,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get macEnvDnsByTun => 'TUN이 처리';
 
   @override
+  String get macEnvDnsByOtherTun => '다른 TUN이 처리';
+
+  @override
   String get macEnvDnsSystem => '시스템 DNS 사용';
 
   @override

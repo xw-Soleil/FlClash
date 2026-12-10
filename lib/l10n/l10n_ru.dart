@@ -4499,6 +4499,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get macEnvDnsByTun => 'Обрабатывает TUN';
 
   @override
+  String get macEnvDnsByOtherTun => 'Обрабатывает другой TUN';
+
+  @override
   String get macEnvDnsSystem => 'Используется системный DNS';
 
   @override

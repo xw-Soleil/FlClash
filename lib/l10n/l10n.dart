@@ -7914,6 +7914,12 @@ abstract class AppLocalizations {
   /// **'Handled by TUN'**
   String get macEnvDnsByTun;
 
+  /// No description provided for @macEnvDnsByOtherTun.
+  ///
+  /// In en, this message translates to:
+  /// **'Handled by another TUN'**
+  String get macEnvDnsByOtherTun;
+
   /// No description provided for @macEnvDnsSystem.
   ///
   /// In en, this message translates to:

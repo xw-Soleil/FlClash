@@ -4247,6 +4247,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get macEnvDnsByTun => '由虚拟网卡接管';
 
   @override
+  String get macEnvDnsByOtherTun => '由其他虚拟网卡接管';
+
+  @override
   String get macEnvDnsSystem => '使用系统 DNS';
 
   @override

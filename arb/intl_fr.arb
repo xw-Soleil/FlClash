@@ -1300,6 +1300,7 @@
   "macEnvChromeLanguage": "Langue de Chrome",
   "macEnvExpected": "Attendu : {value}",
   "macEnvDnsByTun": "Géré par TUN",
+  "macEnvDnsByOtherTun": "Géré par un autre TUN",
   "macEnvDnsSystem": "DNS du système utilisé",
   "macEnvAdvanced": "Avancé",
   "macEnvAdvancedDesc": "Région manuelle, méthode de langue de Chrome, DNS du système, diagnostics et récupération d’urgence",

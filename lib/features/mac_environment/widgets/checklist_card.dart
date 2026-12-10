@@ -68,16 +68,17 @@ class GuardChecklistCard extends StatelessWidget {
           GuardCheckId.chrome => _CheckRow(
             status: check.status,
             title: strings.macEnvChromeLanguage,
-            value: check.actual ?? strings.followSystem,
+            value: [
+              if (status.chromeFollowsSystem) strings.followSystem,
+              ?check.actual,
+            ].join(' · '),
             hint: expected(check),
           ),
           GuardCheckId.tun => _CheckRow(
             status: check.status,
             title: strings.tun,
-            value: check.status == GuardCheckStatus.ok
-                ? strings.enabled
-                : strings.disabled,
-            action: check.status == GuardCheckStatus.ok
+            value: status.network.tun ? strings.enabled : strings.disabled,
+            action: status.network.tun
                 ? null
                 : TonalButton(
                     size: TonalButtonSize.compact,
@@ -88,10 +89,8 @@ class GuardChecklistCard extends StatelessWidget {
           GuardCheckId.ipv6 => _CheckRow(
             status: check.status,
             title: 'IPv6',
-            value: check.status == GuardCheckStatus.ok
-                ? strings.disabled
-                : strings.enabled,
-            action: check.status == GuardCheckStatus.ok
+            value: status.network.ipv6Off ? strings.disabled : strings.enabled,
+            action: status.network.ipv6Off
                 ? null
                 : TonalButton(
                     size: TonalButtonSize.compact,
@@ -102,17 +101,20 @@ class GuardChecklistCard extends StatelessWidget {
           GuardCheckId.dns => _CheckRow(
             status: check.status,
             title: 'DNS',
-            value: check.status == GuardCheckStatus.ok
-                ? strings.macEnvDnsByTun
-                : strings.macEnvDnsSystem,
+            value: switch (status.dnsOwner) {
+              GuardDnsOwner.tun => strings.macEnvDnsByTun,
+              GuardDnsOwner.otherTun => strings.macEnvDnsByOtherTun,
+              GuardDnsOwner.system => strings.macEnvDnsSystem,
+            },
             hint: check.actual,
           ),
           GuardCheckId.conflicts => _CheckRow(
             status: check.status,
             title: strings.macEnvDiagConflicts,
             value: switch (check.actual) {
-              final apps? => strings.macEnvConflictsDesc(apps),
               null => strings.none,
+              final apps when running => strings.macEnvConflictsDesc(apps),
+              final apps => apps,
             },
           ),
           GuardCheckId.routes => _CheckRow(

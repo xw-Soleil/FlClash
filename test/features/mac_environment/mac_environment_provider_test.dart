@@ -295,6 +295,23 @@ void main() {
     },
   );
 
+  test(
+    'a load keeps the language each Chrome profile sets for itself',
+    () async {
+      await actions.refresh();
+      expect(state().chromeLanguages, isEmpty);
+
+      f.mac.values['chrome:Default'] = 'zh-CN,zh,en';
+      await actions.refresh();
+      expect(state().chromeLanguages, {'Default': 'zh-CN'});
+
+      f.mac.unreadable = 'chrome:Default';
+      await actions.refresh();
+      expect(state().chromeLanguages, isEmpty);
+      expect(state().error, isNull);
+    },
+  );
+
   test('geo detection in safe mode never applies a profile', () async {
     safeMode = true;
     await actions.refresh();

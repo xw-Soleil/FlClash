@@ -1300,6 +1300,7 @@
   "macEnvChromeLanguage": "Chrome 语言",
   "macEnvExpected": "应为 {value}",
   "macEnvDnsByTun": "由虚拟网卡接管",
+  "macEnvDnsByOtherTun": "由其他虚拟网卡接管",
   "macEnvDnsSystem": "使用系统 DNS",
   "macEnvAdvanced": "高级选项",
   "macEnvAdvancedDesc": "手动指定地区、Chrome 语言方式、系统 DNS、网络诊断与紧急恢复",

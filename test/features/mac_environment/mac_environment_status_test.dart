@@ -52,7 +52,13 @@ AiGuardStatus _resolve(
   MacEnvironmentState state, {
   IpInfo? exit = _exit,
   GuardNetworkChecks network = _safe,
-}) => resolveAiGuardStatus(state: state, exit: exit, network: network);
+  bool running = true,
+}) => resolveAiGuardStatus(
+  state: state,
+  exit: exit,
+  network: network,
+  running: running,
+);
 
 void main() {
   test('nothing applied and no exit detected is idle', () {
@@ -61,6 +67,7 @@ void main() {
         snapshot: _system(timezone: 'Asia/Shanghai', chromePolicy: null),
       ),
       exit: null,
+      running: false,
     );
 
     expect(status.tone, AiGuardTone.idle);
@@ -106,50 +113,58 @@ void main() {
     expect(status[GuardCheckId.timezone].expected, 'America/New_York');
     expect(status[GuardCheckId.language].expected, 'en-US');
     expect(status[GuardCheckId.chrome].expected, 'en-US');
-    expect(status[GuardCheckId.chrome].actual, isNull);
+    expect(status[GuardCheckId.chrome].actual, 'zh-Hans-CN');
+    expect(status.chromeFollowsSystem, isTrue);
     expect(status.issues, 3);
   });
 
-  test('the Chrome language is judged by the method in use', () {
-    const profileMode = EnvironmentGuardPrefs(
-      chromeLanguageMode: ChromeLanguageMode.profile,
-    );
-    final unpicked = _resolve(
+  test('Chrome with no language of its own follows the system', () {
+    final status = _resolve(
       MacEnvironmentState(
         snapshot: _system(chromePolicy: null),
         detectedExitProfile: _newYork,
-        prefs: profileMode,
       ),
+      running: false,
     );
-    expect(unpicked[GuardCheckId.chrome].status, GuardCheckStatus.unknown);
-    expect(unpicked.tone, AiGuardTone.protected);
+
+    expect(status[GuardCheckId.chrome].status, GuardCheckStatus.ok);
+    expect(status[GuardCheckId.chrome].actual, 'en-US');
+    expect(status.chromeFollowsSystem, isTrue);
+    expect(status.tone, AiGuardTone.protected);
+  });
+
+  test('a Chrome profile that sets its own language is judged by it', () {
+    MacEnvironmentState state({
+      ChromeLanguageMode mode = ChromeLanguageMode.policy,
+      String? picked,
+      Object? policy,
+    }) => MacEnvironmentState(
+      snapshot: _system(chromePolicy: policy),
+      detectedExitProfile: _newYork,
+      profile: picked,
+      chromeLanguages: const {'Default': 'en-US', 'Work': 'zh-CN'},
+      prefs: EnvironmentGuardPrefs(chromeLanguageMode: mode),
+    );
+
+    final any = _resolve(state());
+    expect(any[GuardCheckId.chrome].actual, 'zh-CN');
+    expect(any[GuardCheckId.chrome].expected, 'en-US');
+    expect(any.chromeFollowsSystem, isFalse);
+    expect(any.tone, AiGuardTone.attention);
 
     final picked = _resolve(
-      MacEnvironmentState(
-        snapshot: _system(
-          chromePolicy: null,
-          extra: const {'chrome:Default': 'en-US,en'},
-        ),
-        detectedExitProfile: _newYork,
-        profile: 'Default',
-        prefs: profileMode,
-      ),
+      state(mode: ChromeLanguageMode.profile, picked: 'Default'),
     );
     expect(picked[GuardCheckId.chrome].status, GuardCheckStatus.ok);
 
-    final stale = _resolve(
-      MacEnvironmentState(
-        snapshot: _system(
-          chromePolicy: null,
-          extra: const {'chrome:Default': 'zh-CN,zh'},
-        ),
-        detectedExitProfile: _newYork,
-        profile: 'Default',
-        prefs: profileMode,
-      ),
+    final other = _resolve(
+      state(mode: ChromeLanguageMode.profile, picked: 'Work'),
     );
-    expect(stale[GuardCheckId.chrome].expected, 'en-US');
-    expect(stale.tone, AiGuardTone.attention);
+    expect(other[GuardCheckId.chrome].expected, 'en-US');
+
+    final forced = _resolve(state(policy: const ['en-US', 'en']));
+    expect(forced[GuardCheckId.chrome].status, GuardCheckStatus.ok);
+    expect(forced[GuardCheckId.chrome].actual, 'en-US');
   });
 
   test('an exit outside the applied region is flagged before it is '
@@ -164,6 +179,7 @@ void main() {
         ),
       ),
       exit: const IpInfo(ip: '192.0.2.1', countryCode: 'JP'),
+      running: false,
     );
 
     expect(status.tone, AiGuardTone.attention);
@@ -172,7 +188,7 @@ void main() {
     expect(status[GuardCheckId.timezone].status, GuardCheckStatus.ok);
   });
 
-  test('an unprotected network only counts while the guard runs', () {
+  test('this app\'s TUN and IPv6 only count while its proxy runs', () {
     const open = GuardNetworkChecks(tun: false, ipv6Off: false);
     MacEnvironmentState state(bool enabled) => MacEnvironmentState(
       snapshot: _system(),
@@ -182,15 +198,55 @@ void main() {
       prefs: EnvironmentGuardPrefs(enabled: enabled),
     );
 
+    final stopped = _resolve(state(true), network: open, running: false);
+    expect(stopped.tone, AiGuardTone.protected);
+    expect(stopped[GuardCheckId.tun].status, GuardCheckStatus.unknown);
+    expect(stopped[GuardCheckId.ipv6].status, GuardCheckStatus.unknown);
+    expect(stopped[GuardCheckId.dns].status, GuardCheckStatus.unknown);
+    expect(stopped.network.tun, isFalse);
+    expect(stopped.issues, 0);
+
     final off = _resolve(state(false), network: open);
     expect(off.tone, AiGuardTone.protected);
     expect(off[GuardCheckId.tun].status, GuardCheckStatus.warning);
     expect(off[GuardCheckId.ipv6].status, GuardCheckStatus.warning);
     expect(off[GuardCheckId.dns].actual, '192.168.1.1');
+    expect(off.dnsOwner, GuardDnsOwner.system);
     expect(off.issues, 3);
 
     expect(_resolve(state(true), network: open).tone, AiGuardTone.attention);
-    expect(_resolve(state(true))[GuardCheckId.dns].actual, isNull);
+    final own = _resolve(state(true));
+    expect(own.dnsOwner, GuardDnsOwner.tun);
+    expect(own[GuardCheckId.dns].actual, isNull);
+  });
+
+  test('a resolver in the TUN block belongs to some proxy\'s TUN', () {
+    const noTun = GuardNetworkChecks(tun: false, ipv6Off: true);
+    MacEnvironmentState state(String resolver) => MacEnvironmentState(
+      snapshot: _system(),
+      detectedExitProfile: _newYork,
+      dns: [resolver],
+    );
+
+    for (final running in [false, true]) {
+      final status = _resolve(
+        state('198.18.0.2'),
+        network: noTun,
+        running: running,
+      );
+      expect(status.dnsOwner, GuardDnsOwner.otherTun);
+      expect(status[GuardCheckId.dns].status, GuardCheckStatus.ok);
+      expect(status[GuardCheckId.dns].actual, '198.18.0.2');
+    }
+    expect(
+      _resolve(state('198.19.255.1'), network: noTun).dnsOwner,
+      GuardDnsOwner.otherTun,
+    );
+    for (final resolver in ['198.180.0.2', '198.20.0.2', '8.8.8.8', '::1']) {
+      final status = _resolve(state(resolver), network: noTun);
+      expect(status.dnsOwner, GuardDnsOwner.system);
+      expect(status[GuardCheckId.dns].status, GuardCheckStatus.warning);
+    }
   });
 
   test('a drifting exit, a competing proxy and an error ask for attention', () {
@@ -206,11 +262,18 @@ void main() {
     expect(drift.tone, AiGuardTone.attention);
     expect(drift[GuardCheckId.exit].status, GuardCheckStatus.warning);
 
-    final conflict = _resolve(
-      base.copyWith(conflictProxyApps: const ['Clash Verge', 'Surge']),
+    final crowded = base.copyWith(
+      conflictProxyApps: const ['Clash Verge', 'Surge'],
     );
+    final conflict = _resolve(crowded);
     expect(conflict.tone, AiGuardTone.attention);
+    expect(conflict[GuardCheckId.conflicts].status, GuardCheckStatus.warning);
     expect(conflict[GuardCheckId.conflicts].actual, 'Clash Verge, Surge');
+
+    final elsewhere = _resolve(crowded, running: false);
+    expect(elsewhere.tone, AiGuardTone.protected);
+    expect(elsewhere[GuardCheckId.conflicts].status, GuardCheckStatus.unknown);
+    expect(elsewhere[GuardCheckId.conflicts].actual, 'Clash Verge, Surge');
 
     expect(
       _resolve(base.activity(error: 'Read failed')).tone,

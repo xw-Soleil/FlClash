@@ -1300,6 +1300,7 @@
   "macEnvChromeLanguage": "Chrome の言語",
   "macEnvExpected": "期待値: {value}",
   "macEnvDnsByTun": "TUN が処理",
+  "macEnvDnsByOtherTun": "別の TUN が処理",
   "macEnvDnsSystem": "システム DNS を使用",
   "macEnvAdvanced": "詳細オプション",
   "macEnvAdvancedDesc": "地域の手動指定、Chrome の言語設定方法、システム DNS、診断、緊急復旧",

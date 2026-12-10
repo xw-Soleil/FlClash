@@ -1300,6 +1300,7 @@
   "macEnvChromeLanguage": "Chrome 언어",
   "macEnvExpected": "예상 값: {value}",
   "macEnvDnsByTun": "TUN이 처리",
+  "macEnvDnsByOtherTun": "다른 TUN이 처리",
   "macEnvDnsSystem": "시스템 DNS 사용",
   "macEnvAdvanced": "고급 옵션",
   "macEnvAdvancedDesc": "지역 수동 지정, Chrome 언어 설정 방식, 시스템 DNS, 진단 및 긴급 복구",

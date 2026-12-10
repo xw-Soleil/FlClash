@@ -125,6 +125,7 @@ class MacEnvironmentState {
     this.diagnosing = false,
     this.runningAiApps = const [],
     this.conflictProxyApps = const [],
+    this.chromeLanguages = const {},
   });
   final EnvironmentSnapshot? snapshot;
   final List<String> services;
@@ -146,6 +147,10 @@ class MacEnvironmentState {
   final bool diagnosing;
   final List<String> runningAiApps;
   final List<String> conflictProxyApps;
+
+  /// The first language each Chrome profile sets for itself; a profile that
+  /// sets none follows the system and is left out.
+  final Map<String, String> chromeLanguages;
   bool get hasPendingRestore => snapshot?.journal.original.isNotEmpty ?? false;
 
   static const _keep = Object();
@@ -170,6 +175,7 @@ class MacEnvironmentState {
     bool? diagnosing,
     List<String>? runningAiApps,
     List<String>? conflictProxyApps,
+    Map<String, String>? chromeLanguages,
   }) => MacEnvironmentState(
     snapshot: snapshot ?? this.snapshot,
     services: services ?? this.services,
@@ -197,6 +203,7 @@ class MacEnvironmentState {
     diagnosing: diagnosing ?? this.diagnosing,
     runningAiApps: runningAiApps ?? this.runningAiApps,
     conflictProxyApps: conflictProxyApps ?? this.conflictProxyApps,
+    chromeLanguages: chromeLanguages ?? this.chromeLanguages,
   );
 
   MacEnvironmentState activity({
@@ -324,6 +331,18 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
     } catch (error) {
       errors.add(error.toString());
     }
+    final chromeLanguages = <String, String>{};
+    for (final name in profiles) {
+      try {
+        final own = (await adapter.read('chrome:$name') as String?)
+            ?.split(',')
+            .first
+            .trim();
+        if (own != null && own.isNotEmpty) chromeLanguages[name] = own;
+      } catch (_) {
+        continue;
+      }
+    }
     final wanted = service ?? state.selectedService;
     final selected = services.contains(wanted) ? wanted : services.firstOrNull;
     final wantedProfile = selectProfile ? profile : state.profile;
@@ -354,6 +373,7 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
       prefs: prefs,
       runningAiApps: apps,
       conflictProxyApps: conflicts,
+      chromeLanguages: chromeLanguages,
       results: const <DnsProbeResult>[],
       snapshot: snapshot,
       services: services,

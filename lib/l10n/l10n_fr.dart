@@ -4553,6 +4553,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get macEnvDnsByTun => 'Géré par TUN';
 
   @override
+  String get macEnvDnsByOtherTun => 'Géré par un autre TUN';
+
+  @override
   String get macEnvDnsSystem => 'DNS du système utilisé';
 
   @override

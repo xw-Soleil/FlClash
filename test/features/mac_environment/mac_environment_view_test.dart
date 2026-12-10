@@ -19,6 +19,8 @@ class _Actions extends MacEnvironmentNotifier {
   bool directLeak = false;
   bool ipDrift = false;
   bool withConflicts = false;
+  bool tunResolver = false;
+  List<String>? chromePolicy = const ['en-GB', 'en'];
   EnvironmentProfile? detectedProfile;
   bool resolvingGeo = false;
   final report = const EnvironmentRecoveryReport([
@@ -40,7 +42,7 @@ class _Actions extends MacEnvironmentNotifier {
               'autoTimezone': false,
               'languages': ['en-GB'],
               'locale': 'en_GB',
-              'chromePolicy': ['en-GB', 'en'],
+              'chromePolicy': chromePolicy,
             },
             {},
           ),
@@ -48,7 +50,7 @@ class _Actions extends MacEnvironmentNotifier {
           selectedService: 'Wi-Fi',
           profiles: ['Default'],
           profile: 'Default',
-          dns: ['::1'],
+          dns: [tunResolver ? '198.18.0.2' : '::1'],
           results: const [
             DnsProbeResult('', [], error: 'DNS timeout'),
             DnsProbeResult('::1', ['192.0.2.2']),
@@ -221,6 +223,7 @@ void main() {
     WidgetTester tester, {
     bool mac = true,
     bool safe = false,
+    bool running = false,
     String code = 'JP',
     Size size = const Size(1060, 900),
   }) async {
@@ -231,6 +234,7 @@ void main() {
       TestApp(
         overrides: [
           safeModeProvider.overrideWithValue(safe),
+          if (running) runTimeProvider.overrideWithBuild((_, _) => 1),
           macEnvironmentProvider.overrideWith(() => actions),
           environmentVerificationProvider.overrideWithValue((
             exit: IpInfo(ip: '192.0.2.1', countryCode: code),
@@ -294,7 +298,7 @@ void main() {
     expect(find.text('JP · 192.0.2.1'), findsOneWidget);
     expect(find.text('Expected GB'), findsOneWidget);
     expect(find.text('198.51.100.10'), findsOneWidget);
-    expect(find.textContaining('Clash Verge'), findsOneWidget);
+    expect(find.text('Clash Verge'), findsOneWidget);
     expect(find.textContaining('claude.ai'), findsWidgets);
     expect(find.text('88 ms'), findsOneWidget);
     expect(find.text('Check failed'), findsOneWidget);
@@ -347,6 +351,52 @@ void main() {
 
     await tapText(tester, 'Restore applied settings');
     expect(actions.calls.last, 'restore');
+  });
+
+  const london = EnvironmentProfile(
+    countryCode: 'GB',
+    timezone: 'Europe/London',
+    language: 'en-GB',
+    exitIp: '198.51.100.10',
+  );
+
+  testWidgets('with the proxy stopped the network rows stay neutral, and a '
+      'resolver in the TUN block is named as another TUN', (tester) async {
+    actions
+      ..withConflicts = true
+      ..tunResolver = true
+      ..detectedProfile = london;
+    await mount(tester, code: 'GB');
+    expect(find.text('Protected & consistent'), findsOneWidget);
+    expect(find.textContaining('to review'), findsNothing);
+    expect(find.text('Handled by another TUN'), findsOneWidget);
+    expect(find.text('198.18.0.2'), findsOneWidget);
+    expect(find.text('Clash Verge'), findsOneWidget);
+    expect(find.text('Turn on'), findsOneWidget);
+  });
+
+  testWidgets('while the proxy runs, another proxy app and an idle TUN ask '
+      'for attention', (tester) async {
+    actions
+      ..withConflicts = true
+      ..tunResolver = true
+      ..detectedProfile = london;
+    await mount(tester, code: 'GB', running: true);
+    expect(find.text('Attention needed'), findsOneWidget);
+    expect(find.textContaining('may conflict with FlClash'), findsOneWidget);
+    expect(find.text('Handled by another TUN'), findsOneWidget);
+    expect(find.textContaining('to review'), findsOneWidget);
+  });
+
+  testWidgets('Chrome without a forced language reads as following the '
+      'system', (tester) async {
+    actions
+      ..chromePolicy = null
+      ..detectedProfile = london;
+    await mount(tester, code: 'GB');
+    expect(find.text('Follow system · en-GB'), findsOneWidget);
+    expect(find.text('Protected & consistent'), findsOneWidget);
+    expect(find.text('Sync to exit IP'), findsNothing);
   });
 
   testWidgets('a matched exit reads as protected and hides the sync', (

@@ -49,6 +49,7 @@ class AiGuardCard extends ConsumerWidget {
         outboundIpProbeProvider.select((s) => s.valueOf(routedOutbound)),
       ),
       network: ref.watch(guardNetworkChecksProvider),
+      running: running,
     );
     final enabled = state.prefs.enabled;
     final (headline, color) = switch (status.tone) {
