@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:fl_clash/common/ai_guard_config.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/mitm_module.dart';
 import 'package:fl_clash/enum/enum.dart';
@@ -428,7 +429,14 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
             fallback: data.defaultExitTarget ?? lastMatchTarget(rules),
           ),
         );
-  rawConfig['rules'] = [...mitmRules, ...rules];
+  if (data.aiGuard) {
+    applyAiGuardConfig(rawConfig);
+  }
+  rawConfig['rules'] = [
+    if (data.aiGuard) ...aiGuardRules(),
+    ...mitmRules,
+    ...rules,
+  ];
   final yaml = await _encodeYaml(Map<String, dynamic>.from(rawConfig));
   return (yaml: yaml, md5: yaml.toMd5(), counts: configCountsOf(rawConfig));
 }

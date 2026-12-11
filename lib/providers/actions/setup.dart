@@ -7,6 +7,7 @@ typedef _SetupInputs = (
   PatchClashConfig,
   NetworkProps,
   SetupParams,
+  bool,
 );
 
 typedef BuiltProfile = ({
@@ -329,6 +330,12 @@ class SetupAction extends _$SetupAction {
   }
 
   Future<void> _setListening(bool running) async {
+    if (running &&
+        _aiGuard &&
+        ref.read(authorizedTunEnableProvider) !=
+            TunAuthorizationState.authorized) {
+      throw MessageException(currentAppLocalizations.macEnvTunRequired);
+    }
     final vpnOptions = await ref.read(vpnOptionsProvider.future);
     try {
       await setCoreRunning(running);
@@ -401,7 +408,7 @@ class SetupAction extends _$SetupAction {
   Future<void> updateConfig() async {
     await globalState.safeRun(() async {
       final patchConfig = ref.read(patchClashConfigProvider);
-      final shouldContinueSetup = await requestAdmin(patchConfig.tun.enable);
+      final shouldContinueSetup = await requestAdmin(_wantsTun(patchConfig));
       if (!shouldContinueSetup) {
         await _restartCoreAfterAuthorization();
         return;
@@ -444,6 +451,10 @@ class SetupAction extends _$SetupAction {
   }
 
   void changeMode(Mode mode) {
+    if (_aiGuard && mode != Mode.rule) {
+      dialogs.showBanner(currentAppLocalizations.macEnvModeLocked);
+      return;
+    }
     ref
         .read(patchClashConfigProvider.notifier)
         .update((state) => state.copyWith(mode: mode));
@@ -491,6 +502,7 @@ class SetupAction extends _$SetupAction {
           _effectivePatchConfig(ref.read(patchClashConfigProvider)),
           ref.read(networkSettingProvider),
           _appliedParams,
+          _aiGuard,
         );
   }
 
@@ -548,7 +560,7 @@ class SetupAction extends _$SetupAction {
   /// the apply inside the restart must not hand off to the restart it runs in.
   /// Returns whether it was granted now.
   Future<bool> _authorizeTunBeforeRestart() async {
-    return !await requestAdmin(ref.read(patchClashConfigProvider).tun.enable);
+    return !await requestAdmin(_wantsTun(ref.read(patchClashConfigProvider)));
   }
 
   void _forgetTunAuthorization() {
@@ -648,6 +660,7 @@ class SetupAction extends _$SetupAction {
             : lastMatchTarget(profileBase.base.matchRules),
         safeMode: ref.read(safeModeProvider),
         mitmModules: setupState.mitmModules,
+        aiGuard: _aiGuard,
       ),
     );
     if (profileBase == null) {
@@ -745,6 +758,11 @@ class SetupAction extends _$SetupAction {
     return '';
   }
 
+  bool get _aiGuard => ref.read(aiGuardActiveProvider);
+
+  bool _wantsTun(PatchClashConfig patchConfig) =>
+      patchConfig.tun.enable || _aiGuard;
+
   PatchClashConfig _effectivePatchConfig(PatchClashConfig patchConfig) {
     if (ref.read(safeModeProvider)) {
       return patchConfig.copyWith(
@@ -755,13 +773,21 @@ class SetupAction extends _$SetupAction {
     final authorized =
         ref.read(authorizedTunEnableProvider) ==
         TunAuthorizationState.authorized;
-    return patchConfig.copyWith(
-      tun: patchConfig.tun.copyWith(
-        enable: patchConfig.tun.enable && authorized,
-      ),
-      externalController: patchConfig.secret.isEmpty
+    final config = _aiGuard
+        ? patchConfig.copyWith(
+            mode: Mode.rule,
+            ipv6: false,
+            generalOverrideKeys: {
+              ...patchConfig.generalOverrideKeys,
+              GeneralOverrideKey.ipv6,
+            },
+          )
+        : patchConfig;
+    return config.copyWith(
+      tun: config.tun.copyWith(enable: _wantsTun(config) && authorized),
+      externalController: config.secret.isEmpty
           ? ExternalControllerStatus.close
-          : patchConfig.externalController,
+          : config.externalController,
     );
   }
 
@@ -796,6 +822,16 @@ class SetupAction extends _$SetupAction {
         return true;
       case AuthorizeCode.error:
         authorizationNotifier.value = TunAuthorizationState.none;
+        if (_aiGuard) {
+          dialogs.showBanner(
+            currentAppLocalizations.macEnvTunRequired,
+            level: BannerLevel.error,
+          );
+          if (ref.read(isStartProvider)) {
+            unawaited(globalState.safeRun(() => setRunning(false)));
+          }
+          return true;
+        }
         ref
             .read(patchClashConfigProvider.notifier)
             .update((state) => state.copyWith.tun(enable: false));
@@ -843,7 +879,7 @@ class SetupAction extends _$SetupAction {
     }
     commonPrint.log('setup ===> ${profile?.realLabel}');
     final patchConfig = ref.read(patchClashConfigProvider);
-    final shouldContinueSetup = await requestAdmin(patchConfig.tun.enable);
+    final shouldContinueSetup = await requestAdmin(_wantsTun(patchConfig));
     if (!shouldContinueSetup) {
       return _SetupTaskResult.handoffToCoreRestart;
     }
@@ -864,6 +900,7 @@ class SetupAction extends _$SetupAction {
         realPatchConfig,
         networkSetting,
         _appliedParams,
+        _aiGuard,
       ),
       _ => null,
     };

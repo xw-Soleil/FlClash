@@ -4667,4 +4667,54 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get macEnvManualPresetDesc =>
       'Предпочтительнее синхронизация по выходному IP выше; используйте пресеты только для ручного выбора.';
+
+  @override
+  String get macEnvTunRequired =>
+      'Защите ИИ нужен TUN. Включить его не удалось (авторизация не завершена), поэтому прокси не запускается.';
+
+  @override
+  String get macEnvModeLocked =>
+      'Пока защита ИИ включена, режим исходящего трафика остаётся «Правила».';
+
+  @override
+  String get macEnvTunLocked =>
+      'Пока включена защита ИИ, TUN остаётся включённым. Чтобы выключить его, сначала выключите защиту ИИ.';
+
+  @override
+  String get macEnvKeptByGuard => 'Закреплено, пока включена защита ИИ';
+
+  @override
+  String get macEnvAiExit => 'Выход ИИ';
+
+  @override
+  String get macEnvAiExitBlocked => 'Прокси не выбран, трафик ИИ заблокирован';
+
+  @override
+  String get macEnvAiExitDesc =>
+      'Домены ИИ и приложения Claude идут только через эту группу, никогда напрямую';
+
+  @override
+  String get macEnvAiExitPick => 'Выбрать прокси';
+
+  @override
+  String get macEnvDnsGuarded =>
+      'fake-ip · сниффинг включён · домены ИИ разрешаются через выход ИИ';
+
+  @override
+  String get macEnvStatusCutOff => 'Claude отключён от сети';
+
+  @override
+  String get macEnvCoreLost => 'Ядро неожиданно завершилось';
+
+  @override
+  String get macEnvCutOffDesc =>
+      'Чтобы Claude не вышел в сеть напрямую, Claude desktop и Claude Code закрываются при каждом запуске, пока прокси снова не заработает.';
+
+  @override
+  String macEnvCutOffKilled(Object apps) {
+    return '$apps принудительно закрыты. Пока прокси не заработает, они закрываются при каждом запуске.';
+  }
+
+  @override
+  String get macEnvRestartProxy => 'Перезапустить прокси';
 }

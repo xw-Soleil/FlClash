@@ -55,6 +55,49 @@ AiGuardStatus _resolve(
 }) => resolveAiGuardStatus(state: state, network: network, running: running);
 
 void main() {
+  test('under the guard the AI exit has a row that blocks until a proxy is '
+      'picked, and a Core lost under it reads red', () {
+    const guarded = GuardNetworkChecks(tun: true, ipv6Off: true, guarded: true);
+    final state = MacEnvironmentState(
+      snapshot: _system(),
+      prefs: const EnvironmentGuardPrefs(enabled: true),
+    );
+    expect(
+      _resolve(state).checks.map((check) => check.id),
+      isNot(contains(GuardCheckId.aiExit)),
+    );
+    var status = _resolve(state, network: guarded);
+    expect(status[GuardCheckId.aiExit].status, GuardCheckStatus.error);
+    expect(status.tone, AiGuardTone.attention);
+    status = _resolve(
+      state,
+      network: const GuardNetworkChecks(
+        tun: true,
+        ipv6Off: true,
+        guarded: true,
+        aiExit: 'us-1',
+      ),
+    );
+    expect(
+      (status[GuardCheckId.aiExit].status, status[GuardCheckId.aiExit].actual),
+      (GuardCheckStatus.ok, 'us-1'),
+    );
+    expect(
+      _resolve(
+        state,
+        network: guarded,
+        running: false,
+      )[GuardCheckId.aiExit].status,
+      GuardCheckStatus.unknown,
+    );
+    status = _resolve(
+      state.copyWith(cutOff: const ['Claude']),
+      network: guarded,
+      running: false,
+    );
+    expect((status.tone, status.cutOff), (AiGuardTone.leak, true));
+  });
+
   test('nothing applied and no exit detected is idle', () {
     final status = _resolve(
       MacEnvironmentState(

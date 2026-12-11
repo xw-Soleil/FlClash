@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:fl_clash/common/ai_guard_config.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/service_probe.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/mac_environment/ai_exit_observer.dart';
+import 'package:fl_clash/features/mac_environment/ai_guard_exit.dart';
 import 'package:fl_clash/features/mac_environment/exit_ip_geo.dart';
 import 'package:fl_clash/features/mac_environment/mac_diagnostics_service.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_controller.dart';
@@ -15,6 +17,7 @@ import 'package:fl_clash/providers/outbound_ip.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/providers/routed_probe.dart';
 import 'package:fl_clash/providers/service_status.dart';
+import 'package:fl_clash/state.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -48,6 +51,7 @@ final macEnvironmentProvider =
     );
 
 final guardNetworkChecksProvider = Provider<GuardNetworkChecks>((ref) {
+  final guarded = ref.watch(aiGuardActiveProvider);
   final (tun, ipv6Off) = ref.watch(
     patchClashConfigProvider.select(
       (config) => (
@@ -58,11 +62,13 @@ final guardNetworkChecksProvider = Provider<GuardNetworkChecks>((ref) {
     ),
   );
   return GuardNetworkChecks(
-    tun: tun,
-    ipv6Off: ipv6Off,
+    tun: tun || guarded,
+    ipv6Off: ipv6Off || guarded,
     systemProxy: ref.watch(
       networkSettingProvider.select((setting) => setting.systemProxy),
     ),
+    guarded: guarded,
+    aiExit: guarded ? aiGuardExitOf(ref.watch(groupsProvider)) : null,
   );
 });
 
@@ -128,6 +134,7 @@ class MacEnvironmentState {
     this.runningAiApps = const [],
     this.conflictProxyApps = const [],
     this.chromeLanguages = const {},
+    this.cutOff,
   });
   final EnvironmentSnapshot? snapshot;
   final List<String> services;
@@ -153,6 +160,10 @@ class MacEnvironmentState {
   /// The first language each Chrome profile sets for itself; a profile that
   /// sets none follows the system and is left out.
   final Map<String, String> chromeLanguages;
+
+  /// Set while the Core is down under the guard and Claude is kept closed,
+  /// with which of Claude desktop and Claude Code were killed so far.
+  final List<String>? cutOff;
   bool get hasPendingRestore => snapshot?.journal.original.isNotEmpty ?? false;
 
   static const _keep = Object();
@@ -178,6 +189,7 @@ class MacEnvironmentState {
     List<String>? runningAiApps,
     List<String>? conflictProxyApps,
     Map<String, String>? chromeLanguages,
+    Object? cutOff = _keep,
   }) => MacEnvironmentState(
     snapshot: snapshot ?? this.snapshot,
     services: services ?? this.services,
@@ -206,6 +218,7 @@ class MacEnvironmentState {
     runningAiApps: runningAiApps ?? this.runningAiApps,
     conflictProxyApps: conflictProxyApps ?? this.conflictProxyApps,
     chromeLanguages: chromeLanguages ?? this.chromeLanguages,
+    cutOff: identical(cutOff, _keep) ? this.cutOff : cutOff as List<String>?,
   );
 
   MacEnvironmentState activity({
@@ -232,8 +245,19 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
   EnvironmentProfile? _appliedProfile;
   Timer? _observeTimer;
   Timer? _restoreTimer;
+  Timer? _cutOffTimer;
+  DateTime? _autoRestartedAt;
+  final _seeded = <int>{};
   var _started = false;
   var _exiting = false;
+
+  /// How often Claude is looked for and killed while the Core is down.
+  @visibleForTesting
+  Duration cutOffInterval = const Duration(seconds: 2);
+
+  /// A Core that dies again this soon after the guard restarted it stays down.
+  @visibleForTesting
+  Duration autoRestartWindow = const Duration(minutes: 1);
 
   @visibleForTesting
   Duration observeInterval = const Duration(seconds: 120);
@@ -263,13 +287,16 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
       probe?.unwatch(routedOutbound);
       _observeTimer?.cancel();
       _restoreTimer?.cancel();
+      _cutOffTimer?.cancel();
     });
+    ref.listen(groupsProvider, (_, groups) => _seedAiExit(groups));
     ref.listen(runTimeProvider.select((value) => value != null), (
       previous,
       running,
     ) {
       _syncObserveTimer();
       if (running) {
+        _endCutOff();
         _restoreTimer?.cancel();
         if (state.prefs.enabled) unawaited(refreshObservation());
         return;
@@ -368,6 +395,7 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
       scan(adapter.detectConflictProxyApps),
     ).wait;
     _syncOutboundWatch(prefs.enabled);
+    _publishActive(prefs);
     state = state.copyWith(
       prefs: prefs,
       runningAiApps: apps,
@@ -479,6 +507,7 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
     _exiting = true;
     _observeTimer?.cancel();
     _restoreTimer?.cancel();
+    _endCutOff();
     if (owed) await (await _controller).restoreOnExit();
   }
 
@@ -600,8 +629,110 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
   Future<void> _savePrefs(EnvironmentGuardPrefs prefs) => _run(() async {
     await (await _controller).savePrefs(prefs);
     _syncOutboundWatch(prefs.enabled);
+    _publishActive(prefs);
     state = state.copyWith(prefs: prefs);
   });
+
+  void _publishActive(EnvironmentGuardPrefs prefs) {
+    ref.read(aiGuardActiveProvider.notifier).value =
+        system.isMacOS && prefs.enabled && !ref.read(safeModeProvider);
+  }
+
+  /// Reads the switch before the proxy first starts, so a launch that starts
+  /// it runs the guard's rules and TUN from the first connection.
+  Future<void> preloadPrefs() async {
+    try {
+      final prefs = await (await _controller).readPrefs();
+      _publishActive(prefs);
+      state = state.copyWith(prefs: prefs);
+    } catch (error) {
+      commonPrint.log(
+        'AI guard settings unavailable: ${compactError(error)}',
+        logLevel: LogLevel.warning,
+      );
+    }
+  }
+
+  /// The guard's group starts on the proxy the profile's own AI group
+  /// reaches, once per profile, and only while nothing is picked in it.
+  void _seedAiExit(List<Group> groups) {
+    final profile = ref.read(currentProfileProvider);
+    if (profile == null ||
+        !ref.read(aiGuardActiveProvider) ||
+        profile.selectedMap.containsKey(aiGuardGroupName) ||
+        _seeded.contains(profile.id)) {
+      return;
+    }
+    final seed = aiGuardExitSeed(groups);
+    if (seed == null) return;
+    _seeded.add(profile.id);
+    unawaited(
+      ref
+          .read(proxiesActionProvider.notifier)
+          .changeProxy(groupName: aiGuardGroupName, proxyName: seed),
+    );
+  }
+
+  void openAiExitGroup() {
+    ref
+        .read(proxiesActionProvider.notifier)
+        .updateCurrentGroupName(aiGuardGroupName);
+    ref.read(currentPageLabelProvider.notifier).toPage(PageLabel.proxies);
+  }
+
+  /// With the TUN gone, Claude would reach out directly: it is killed now
+  /// and again whenever it comes back, until the proxy runs again. The Core
+  /// is restarted once; one that dies again within [autoRestartWindow] is
+  /// left for the user.
+  Future<void> onCoreCrashed() async {
+    if (_exiting ||
+        !ref.read(aiGuardActiveProvider) ||
+        !ref.read(setupActionProvider.notifier).wantsRunning) {
+      return;
+    }
+    state = state.copyWith(cutOff: state.cutOff ?? const <String>[]);
+    _cutOffTimer?.cancel();
+    _cutOffTimer = Timer.periodic(
+      cutOffInterval,
+      (_) => unawaited(_killClaude()),
+    );
+    await _killClaude();
+    final last = _autoRestartedAt;
+    final now = DateTime.now();
+    if (state.cutOff != null &&
+        (last == null || now.difference(last) > autoRestartWindow)) {
+      _autoRestartedAt = now;
+      unawaited(
+        globalState.safeRun(ref.read(coreActionProvider.notifier).restartCore),
+      );
+    }
+  }
+
+  Future<void> _killClaude() async {
+    if (state.cutOff == null) return;
+    try {
+      final killed = await (await _controller).adapter.killClaudeApps();
+      final known = state.cutOff;
+      if (known == null || killed.every(known.contains)) return;
+      state = state.copyWith(cutOff: {...known, ...killed}.toList());
+    } catch (error) {
+      commonPrint.log(
+        'Killing Claude failed: ${compactError(error)}',
+        logLevel: LogLevel.error,
+      );
+    }
+  }
+
+  void _endCutOff() {
+    _cutOffTimer?.cancel();
+    _cutOffTimer = null;
+    if (state.cutOff != null) state = state.copyWith(cutOff: null);
+  }
+
+  void restartProxy() {
+    if (_running) return;
+    ref.read(commonActionProvider.notifier).toggleRunning();
+  }
 
   Future<void> setEnabled(bool value) async {
     await _savePrefs(state.prefs.copyWith(enabled: value));
@@ -609,6 +740,7 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
     _lastAutoSyncedKey = null;
     _syncObserveTimer();
     if (!value) {
+      _endCutOff();
       _restoreTimer?.cancel();
       if (state.hasPendingRestore && !ref.read(safeModeProvider)) {
         await restore(cause: GuardRestoreCause.guardOff);

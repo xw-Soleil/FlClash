@@ -1150,6 +1150,99 @@ void main() {
     });
   });
 
+  group('AI guard', () {
+    void guard() => container.read(aiGuardActiveProvider.notifier).value = true;
+
+    test('the Core gets the TUN, rule mode and IPv6 off while the user '
+        'settings stay as they were', () async {
+      final core = _MockCoreHandlerInterface();
+      when(() => core.updateConfig(any())).thenAnswer((_) async {});
+      final scopedAction = TestSetupAction();
+      final scoped = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(TestProfiles.new),
+          setupActionProvider.overrideWith(() => scopedAction),
+          coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+        ],
+      );
+      addTearDown(scoped.dispose);
+      scoped.read(setupActionProvider.notifier);
+      scoped.read(aiGuardActiveProvider.notifier).value = true;
+      scoped
+          .read(patchClashConfigProvider.notifier)
+          .update(
+            (state) => state.copyWith(
+              mode: Mode.global,
+              ipv6: true,
+              generalOverrideKeys: {GeneralOverrideKey.ipv6},
+            ),
+          );
+      scopedAction.authorizeResult = AuthorizeCode.none;
+
+      await scopedAction.updateConfig();
+
+      final params =
+          verify(() => core.updateConfig(captureAny())).captured.single
+              as UpdateParams;
+      expect(
+        (params.tun.enable, params.mode, params.ipv6),
+        (true, Mode.rule, false),
+      );
+      expect(scopedAction.authorizeCalls, 1);
+      final own = scoped.read(patchClashConfigProvider);
+      expect((own.tun.enable, own.mode, own.ipv6), (false, Mode.global, true));
+    });
+
+    test('the proxy does not start without an authorized TUN', () async {
+      loadAppLocalizations(const Locale('en'));
+      markInitialized();
+      guard();
+
+      await expectLater(
+        container.read(setupActionProvider.notifier).setRunning(true),
+        throwsA(isA<MessageException>()),
+      );
+      expect(action.coreRunningCalls, isEmpty);
+      expect(container.read(isStartProvider), isFalse);
+
+      container.read(authorizedTunEnableProvider.notifier).value =
+          TunAuthorizationState.authorized;
+      expect(
+        await container.read(setupActionProvider.notifier).setRunning(true),
+        isTrue,
+      );
+      expect(action.coreRunningCalls, [true]);
+    });
+
+    test('a refused authorization leaves the TUN setting alone and stops '
+        'the run', () async {
+      loadAppLocalizations(const Locale('en'));
+      markInitialized();
+      guard();
+      container.read(authorizedTunEnableProvider.notifier).value =
+          TunAuthorizationState.authorized;
+      await container.read(setupActionProvider.notifier).setRunning(true);
+      container.read(authorizedTunEnableProvider.notifier).value =
+          TunAuthorizationState.none;
+      action.authorizeResult = AuthorizeCode.error;
+
+      expect(await action.requestAdmin(true), isTrue);
+
+      expect(container.read(patchClashConfigProvider).tun.enable, isFalse);
+      await pumpEventQueue();
+      expect(container.read(isStartProvider), isFalse);
+      expect(action.coreRunningCalls, [true, false]);
+    });
+
+    test('the mode stays on rule', () {
+      loadAppLocalizations(const Locale('en'));
+      guard();
+      container.read(setupActionProvider.notifier).changeMode(Mode.global);
+
+      expect(container.read(patchClashConfigProvider).mode, Mode.rule);
+    });
+  });
+
   group('changeMode', () {
     test('records the requested mode', () {
       container.read(setupActionProvider.notifier).changeMode(Mode.direct);

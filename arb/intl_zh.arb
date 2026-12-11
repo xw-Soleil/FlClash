@@ -1346,5 +1346,19 @@
   "macEnvResolvingExit": "正在检测 AI 出口…",
   "macEnvNoExitHint": "启动代理后，会按 AI 出口所在地询问是否更改时区和语言；直连或出口在中国大陆时不做更改。",
   "macEnvManualPreset": "手动指定地区（备选）",
-  "macEnvManualPresetDesc": "推荐优先使用上方「按出口 IP 同步」；仅在需要手动覆盖特定地区时使用"
+  "macEnvManualPresetDesc": "推荐优先使用上方「按出口 IP 同步」；仅在需要手动覆盖特定地区时使用",
+  "macEnvTunRequired": "AI 防护需要虚拟网卡。虚拟网卡没能打开（授权没有完成），代理不会启动。",
+  "macEnvModeLocked": "AI 防护开启时，出站模式固定为「规则」。",
+  "macEnvTunLocked": "AI 防护开启时，虚拟网卡保持开启。要关闭，请先关闭 AI 防护。",
+  "macEnvKeptByGuard": "AI 防护开启时固定",
+  "macEnvAiExit": "AI 出口",
+  "macEnvAiExitBlocked": "未选择节点，AI 流量已拦截",
+  "macEnvAiExitDesc": "AI 域名和 Claude 程序只走这个分组，不会直连",
+  "macEnvAiExitPick": "选择节点",
+  "macEnvDnsGuarded": "fake-ip · 已开启嗅探 · AI 域名经 AI 出口解析",
+  "macEnvStatusCutOff": "已切断 Claude 的网络",
+  "macEnvCoreLost": "内核意外退出",
+  "macEnvCutOffDesc": "为防止 Claude 直连，代理恢复运行之前，Claude 桌面版和 Claude Code 一打开就会被关掉。",
+  "macEnvCutOffKilled": "已强制退出 {apps}。代理恢复运行之前，它们一打开就会被关掉。",
+  "macEnvRestartProxy": "重新启动代理"
 }

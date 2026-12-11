@@ -107,6 +107,26 @@ void main() {
     expect(startRadiusOf(tester, Mode.direct), greaterThan(innerRadius));
   });
 
+  testWidgets('with the AI guard on the card stays on rule', (tester) async {
+    container
+      ..listen(patchClashConfigProvider, (_, _) {})
+      ..read(aiGuardActiveProvider.notifier).value = true
+      ..read(
+        patchClashConfigProvider.notifier,
+      ).update((state) => state.copyWith(mode: Mode.global));
+    await pump(tester, const OutboundModeCard());
+    final colorScheme = Theme.of(
+      tester.element(find.byType(OutboundModeCard)),
+    ).colorScheme;
+    expect(decorationOf(tester, Mode.rule).color, colorScheme.primary);
+
+    await tester.tap(buttonOf(Mode.direct));
+    await tester.pumpAndSettle();
+
+    expect(container.read(patchClashConfigProvider).mode, Mode.global);
+    expect(decorationOf(tester, Mode.rule).color, colorScheme.primary);
+  });
+
   testWidgets('the modes keep their fills with glass on', (tester) async {
     await pump(
       tester,

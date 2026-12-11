@@ -4460,4 +4460,51 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get macEnvManualPresetDesc =>
       '通常は上の「現在の出口 IP に同期」を使用してください。手動上書き時のみ利用します。';
+
+  @override
+  String get macEnvTunRequired =>
+      'AI 保護には TUN が必要です。TUN を有効にできなかった（認証が完了しなかった）ため、プロキシは起動しません。';
+
+  @override
+  String get macEnvModeLocked => 'AI 保護がオンの間、アウトバウンドモードは「ルール」に固定されます。';
+
+  @override
+  String get macEnvTunLocked =>
+      'AI 保護がオンの間、TUN はオンのままです。オフにするには、先に AI 保護をオフにしてください。';
+
+  @override
+  String get macEnvKeptByGuard => 'AI 保護がオンの間は固定';
+
+  @override
+  String get macEnvAiExit => 'AI 出口';
+
+  @override
+  String get macEnvAiExitBlocked => 'ノード未選択のため AI 通信をブロック中';
+
+  @override
+  String get macEnvAiExitDesc => 'AI のドメインと Claude アプリはこのグループだけを通り、直接接続しません';
+
+  @override
+  String get macEnvAiExitPick => 'ノードを選択';
+
+  @override
+  String get macEnvDnsGuarded => 'fake-ip · スニッフィング有効 · AI ドメインは AI 出口経由で解決';
+
+  @override
+  String get macEnvStatusCutOff => 'Claude の通信を遮断しました';
+
+  @override
+  String get macEnvCoreLost => 'コアが予期せず終了しました';
+
+  @override
+  String get macEnvCutOffDesc =>
+      'Claude の直接接続を防ぐため、プロキシが再び動くまで Claude デスクトップと Claude Code は起動するたびに終了されます。';
+
+  @override
+  String macEnvCutOffKilled(Object apps) {
+    return '$apps を強制終了しました。プロキシが再び動くまで、起動するたびに終了されます。';
+  }
+
+  @override
+  String get macEnvRestartProxy => 'プロキシを再起動';
 }

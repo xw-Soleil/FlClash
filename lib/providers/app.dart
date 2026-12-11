@@ -38,6 +38,14 @@ class AuthorizedTunEnable extends _$AuthorizedTunEnable
   }
 }
 
+/// Set by the AI guard on macOS: the TUN and rule mode stay on, AI traffic
+/// keeps to the guard's group, and the proxy does not run without the TUN.
+@Riverpod(keepAlive: true)
+class AiGuardActive extends _$AiGuardActive with AutoDisposeNotifierMixin {
+  @override
+  bool build() => false;
+}
+
 @Riverpod(keepAlive: true)
 class UpdateDownloadState extends _$UpdateDownloadState
     with AutoDisposeNotifierMixin {

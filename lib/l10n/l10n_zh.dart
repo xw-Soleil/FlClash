@@ -4405,4 +4405,49 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get macEnvManualPresetDesc => '推荐优先使用上方「按出口 IP 同步」；仅在需要手动覆盖特定地区时使用';
+
+  @override
+  String get macEnvTunRequired => 'AI 防护需要虚拟网卡。虚拟网卡没能打开（授权没有完成），代理不会启动。';
+
+  @override
+  String get macEnvModeLocked => 'AI 防护开启时，出站模式固定为「规则」。';
+
+  @override
+  String get macEnvTunLocked => 'AI 防护开启时，虚拟网卡保持开启。要关闭，请先关闭 AI 防护。';
+
+  @override
+  String get macEnvKeptByGuard => 'AI 防护开启时固定';
+
+  @override
+  String get macEnvAiExit => 'AI 出口';
+
+  @override
+  String get macEnvAiExitBlocked => '未选择节点，AI 流量已拦截';
+
+  @override
+  String get macEnvAiExitDesc => 'AI 域名和 Claude 程序只走这个分组，不会直连';
+
+  @override
+  String get macEnvAiExitPick => '选择节点';
+
+  @override
+  String get macEnvDnsGuarded => 'fake-ip · 已开启嗅探 · AI 域名经 AI 出口解析';
+
+  @override
+  String get macEnvStatusCutOff => '已切断 Claude 的网络';
+
+  @override
+  String get macEnvCoreLost => '内核意外退出';
+
+  @override
+  String get macEnvCutOffDesc =>
+      '为防止 Claude 直连，代理恢复运行之前，Claude 桌面版和 Claude Code 一打开就会被关掉。';
+
+  @override
+  String macEnvCutOffKilled(Object apps) {
+    return '已强制退出 $apps。代理恢复运行之前，它们一打开就会被关掉。';
+  }
+
+  @override
+  String get macEnvRestartProxy => '重新启动代理';
 }

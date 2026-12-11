@@ -4538,4 +4538,51 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get macEnvManualPresetDesc =>
       '일반적으로는 위의 출구 IP 동기화를 권장하며, 수동으로 덮어쓸 때만 사용하세요.';
+
+  @override
+  String get macEnvTunRequired =>
+      'AI 보호에는 TUN이 필요합니다. TUN을 켜지 못해(인증이 끝나지 않음) 프록시를 시작하지 않습니다.';
+
+  @override
+  String get macEnvModeLocked => 'AI 보호가 켜져 있는 동안 아웃바운드 모드는 \"규칙\"으로 고정됩니다.';
+
+  @override
+  String get macEnvTunLocked =>
+      'AI 보호가 켜져 있는 동안 TUN은 계속 켜져 있습니다. 끄려면 먼저 AI 보호를 끄세요.';
+
+  @override
+  String get macEnvKeptByGuard => 'AI 보호가 켜져 있는 동안 고정';
+
+  @override
+  String get macEnvAiExit => 'AI 출구';
+
+  @override
+  String get macEnvAiExitBlocked => '노드를 선택하지 않아 AI 트래픽을 차단 중';
+
+  @override
+  String get macEnvAiExitDesc => 'AI 도메인과 Claude 앱은 이 그룹으로만 나가며 직접 연결하지 않습니다';
+
+  @override
+  String get macEnvAiExitPick => '노드 선택';
+
+  @override
+  String get macEnvDnsGuarded => 'fake-ip · 스니핑 켜짐 · AI 도메인은 AI 출구로 조회';
+
+  @override
+  String get macEnvStatusCutOff => 'Claude 연결을 차단했습니다';
+
+  @override
+  String get macEnvCoreLost => '코어가 예기치 않게 종료되었습니다';
+
+  @override
+  String get macEnvCutOffDesc =>
+      'Claude가 직접 연결하지 않도록 프록시가 다시 동작할 때까지 Claude 데스크톱과 Claude Code는 열릴 때마다 종료됩니다.';
+
+  @override
+  String macEnvCutOffKilled(Object apps) {
+    return '$apps을(를) 강제 종료했습니다. 프록시가 다시 동작할 때까지 열릴 때마다 종료됩니다.';
+  }
+
+  @override
+  String get macEnvRestartProxy => '프록시 다시 시작';
 }

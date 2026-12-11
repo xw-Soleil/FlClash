@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/features/mac_environment/mac_environment_provider.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/app.dart';
@@ -205,6 +206,9 @@ class _CoreContainerState extends ConsumerState<CoreManager>
     ref.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
     ref.read(coreStopReasonProvider.notifier).value = message;
     ref.read(setupActionProvider.notifier).onCoreLost();
+    if (ref.read(aiGuardActiveProvider)) {
+      unawaited(ref.read(macEnvironmentProvider.notifier).onCoreCrashed());
+    }
     if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
       dialogs.showBanner(message, level: BannerLevel.error);
     }

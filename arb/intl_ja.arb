@@ -1346,5 +1346,19 @@
   "macEnvResolvingExit": "AI 出口を確認中…",
   "macEnvNoExitHint": "プロキシを開始すると、AI 出口の所在地に合わせてタイムゾーンと言語を変更するか確認します。直接接続や出口が中国本土の場合は変更しません。",
   "macEnvManualPreset": "手動で地域を指定（任意）",
-  "macEnvManualPresetDesc": "通常は上の「現在の出口 IP に同期」を使用してください。手動上書き時のみ利用します。"
+  "macEnvManualPresetDesc": "通常は上の「現在の出口 IP に同期」を使用してください。手動上書き時のみ利用します。",
+  "macEnvTunRequired": "AI 保護には TUN が必要です。TUN を有効にできなかった（認証が完了しなかった）ため、プロキシは起動しません。",
+  "macEnvModeLocked": "AI 保護がオンの間、アウトバウンドモードは「ルール」に固定されます。",
+  "macEnvTunLocked": "AI 保護がオンの間、TUN はオンのままです。オフにするには、先に AI 保護をオフにしてください。",
+  "macEnvKeptByGuard": "AI 保護がオンの間は固定",
+  "macEnvAiExit": "AI 出口",
+  "macEnvAiExitBlocked": "ノード未選択のため AI 通信をブロック中",
+  "macEnvAiExitDesc": "AI のドメインと Claude アプリはこのグループだけを通り、直接接続しません",
+  "macEnvAiExitPick": "ノードを選択",
+  "macEnvDnsGuarded": "fake-ip · スニッフィング有効 · AI ドメインは AI 出口経由で解決",
+  "macEnvStatusCutOff": "Claude の通信を遮断しました",
+  "macEnvCoreLost": "コアが予期せず終了しました",
+  "macEnvCutOffDesc": "Claude の直接接続を防ぐため、プロキシが再び動くまで Claude デスクトップと Claude Code は起動するたびに終了されます。",
+  "macEnvCutOffKilled": "{apps} を強制終了しました。プロキシが再び動くまで、起動するたびに終了されます。",
+  "macEnvRestartProxy": "プロキシを再起動"
 }

@@ -153,6 +153,27 @@ void main() {
     expect(find.byType(LiquidGlass), findsNothing);
   });
 
+  testWidgets('with the AI guard on the TUN reads on and cannot be turned '
+      'off here', (tester) async {
+    container
+      ..listen(patchClashConfigProvider, (_, _) {})
+      ..read(aiGuardActiveProvider.notifier).value = true;
+    await pumpCard(tester, const NetworkTakeoverCard());
+    final tun = switchOf(_rowCases[1]);
+
+    expect(tester.widget<DashboardSwitch>(tun).value, isTrue);
+    expect(find.text('Fixed while the AI guard is on'), findsOneWidget);
+    await tester.tap(tun);
+    await tester.tap(find.text('TUN').last);
+    await tester.pumpAndSettle();
+    expect(container.read(patchClashConfigProvider).tun.enable, isFalse);
+    expect(tester.widget<DashboardSwitch>(tun).onChanged, isNotNull);
+    expect(
+      tester.widget<DashboardSwitch>(switchOf(_rowCases[0])).onChanged,
+      isNotNull,
+    );
+  });
+
   testWidgets('a row says what it is set to', (tester) async {
     await pumpCard(tester, const NetworkTakeoverCard());
 

@@ -98,16 +98,19 @@ final class SetupPatchProvider
     extends
         $FunctionalProvider<
           ({
+            bool aiGuard,
             bool appendSystemDns,
             bool bypassPrivateRoute,
             PatchClashConfig patchConfig,
           }),
           ({
+            bool aiGuard,
             bool appendSystemDns,
             bool bypassPrivateRoute,
             PatchClashConfig patchConfig,
           }),
           ({
+            bool aiGuard,
             bool appendSystemDns,
             bool bypassPrivateRoute,
             PatchClashConfig patchConfig,
@@ -116,6 +119,7 @@ final class SetupPatchProvider
     with
         $Provider<
           ({
+            bool aiGuard,
             bool appendSystemDns,
             bool bypassPrivateRoute,
             PatchClashConfig patchConfig,
@@ -139,6 +143,7 @@ final class SetupPatchProvider
   @override
   $ProviderElement<
     ({
+      bool aiGuard,
       bool appendSystemDns,
       bool bypassPrivateRoute,
       PatchClashConfig patchConfig,
@@ -148,6 +153,7 @@ final class SetupPatchProvider
 
   @override
   ({
+    bool aiGuard,
     bool appendSystemDns,
     bool bypassPrivateRoute,
     PatchClashConfig patchConfig,
@@ -159,6 +165,7 @@ final class SetupPatchProvider
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(
     ({
+      bool aiGuard,
       bool appendSystemDns,
       bool bypassPrivateRoute,
       PatchClashConfig patchConfig,
@@ -170,6 +177,7 @@ final class SetupPatchProvider
       providerOverride:
           $SyncValueProvider<
             ({
+              bool aiGuard,
               bool appendSystemDns,
               bool bypassPrivateRoute,
               PatchClashConfig patchConfig,
@@ -179,7 +187,7 @@ final class SetupPatchProvider
   }
 }
 
-String _$setupPatchHash() => r'd09fb41d40ced4cd47c9131fe55e983e35128724';
+String _$setupPatchHash() => r'4c9eb1d49abf32befc0a81268b73f32602a02603';
 
 @ProviderFor(trayState)
 final trayStateProvider = TrayStateProvider._();

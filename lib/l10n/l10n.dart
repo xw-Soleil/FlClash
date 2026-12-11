@@ -8195,6 +8195,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Prefer syncing to your exit IP above; use these presets only for manual overrides'**
   String get macEnvManualPresetDesc;
+
+  /// No description provided for @macEnvTunRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'The AI guard needs the TUN. It could not be turned on (authorization did not finish), so the proxy does not start.'**
+  String get macEnvTunRequired;
+
+  /// No description provided for @macEnvModeLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'While the AI guard is on, the outbound mode stays on Rule.'**
+  String get macEnvModeLocked;
+
+  /// No description provided for @macEnvTunLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'While the AI guard is on, the TUN stays on. Turn off the AI guard first.'**
+  String get macEnvTunLocked;
+
+  /// No description provided for @macEnvKeptByGuard.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed while the AI guard is on'**
+  String get macEnvKeptByGuard;
+
+  /// No description provided for @macEnvAiExit.
+  ///
+  /// In en, this message translates to:
+  /// **'AI exit'**
+  String get macEnvAiExit;
+
+  /// No description provided for @macEnvAiExitBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'No proxy picked; AI traffic is blocked'**
+  String get macEnvAiExitBlocked;
+
+  /// No description provided for @macEnvAiExitDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'AI domains and the Claude apps go only through this group, never directly'**
+  String get macEnvAiExitDesc;
+
+  /// No description provided for @macEnvAiExitPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick proxy'**
+  String get macEnvAiExitPick;
+
+  /// No description provided for @macEnvDnsGuarded.
+  ///
+  /// In en, this message translates to:
+  /// **'fake-ip · sniffing on · AI domains resolved through the AI exit'**
+  String get macEnvDnsGuarded;
+
+  /// No description provided for @macEnvStatusCutOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Claude is cut off'**
+  String get macEnvStatusCutOff;
+
+  /// No description provided for @macEnvCoreLost.
+  ///
+  /// In en, this message translates to:
+  /// **'The core quit unexpectedly'**
+  String get macEnvCoreLost;
+
+  /// No description provided for @macEnvCutOffDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'To keep Claude from going out directly, Claude desktop and Claude Code are closed whenever they start, until the proxy runs again.'**
+  String get macEnvCutOffDesc;
+
+  /// No description provided for @macEnvCutOffKilled.
+  ///
+  /// In en, this message translates to:
+  /// **'{apps} were force quit. Until the proxy runs again, they are closed whenever they start.'**
+  String macEnvCutOffKilled(Object apps);
+
+  /// No description provided for @macEnvRestartProxy.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart proxy'**
+  String get macEnvRestartProxy;
 }
 
 class _AppLocalizationsDelegate

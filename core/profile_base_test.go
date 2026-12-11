@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/metacubex/mihomo/adapter/outboundgroup"
 	"github.com/metacubex/mihomo/adapter/provider"
 	"github.com/metacubex/mihomo/config"
 	"github.com/metacubex/mihomo/constant"
@@ -193,6 +194,77 @@ func TestLoadConfigWithBasePutsTheAddedRulesFirstAndTheOverlayOverTheRest(t *tes
 	}
 	if len(cfg.SubRules["sub"]) != 1 {
 		t.Errorf("sub-rules = %v, want the profile's", cfg.SubRules)
+	}
+}
+
+const guardProfile = `proxies:
+  - {name: a, type: socks5, server: 127.0.0.1, port: 1080}
+  - {name: home, type: direct}
+proxy-groups:
+  - {name: g, type: select, proxies: [a, DIRECT]}
+rules:
+  - MATCH,g
+`
+
+// The AI guard's group joins the profile's and leaves out every outbound that
+// connects directly, and the guard's resolvers reach out through it.
+func TestLoadConfigWithBaseAddsTheGuardGroupAfterTheProfiles(t *testing.T) {
+	const guard = "\U0001F6E1\uFE0F AI 出口"
+	path := writeBaseProfile(t, guardProfile)
+	base, err := handleGetProfileBase(PathParams{Path: path})
+	if err != nil {
+		t.Fatalf("handleGetProfileBase = %v", err)
+	}
+	overlay := overlayOf(t, base, []string{
+		"DOMAIN-SUFFIX,claude.ai," + guard,
+		`PROCESS-PATH-REGEX,/Claude\.app/Contents/,` + guard,
+		"PROCESS-NAME,claude," + guard,
+	}, map[string]any{
+		"proxy-groups": []map[string]any{{
+			"name":           guard,
+			"type":           "select",
+			"proxies":        []string{"REJECT"},
+			"include-all":    true,
+			"exclude-type":   "Direct|Compatible|Pass|Dns",
+			"empty-fallback": "REJECT",
+		}},
+		"dns": map[string]any{
+			"enable":        true,
+			"enhanced-mode": "fake-ip",
+			"nameserver":    []string{"223.5.5.5"},
+			"nameserver-policy": map[string]any{
+				"+.claude.ai,+.anthropic.com": []string{
+					"https://1.1.1.1/dns-query#%F0%9F%9B%A1%EF%B8%8F%20AI%20%E5%87%BA%E5%8F%A3",
+				},
+			},
+		},
+	})
+
+	cfg, err := loadConfigWithBase(&SetupBase{Path: path, Overlay: overlay}, filepath.Join(t.TempDir(), "config.yaml"))
+
+	if err != nil {
+		t.Fatalf("loadConfigWithBase = %v", err)
+	}
+	if cfg.Proxies["g"] == nil {
+		t.Fatalf("the profile's group is missing")
+	}
+	group, ok := cfg.Proxies[guard].Adapter().(outboundgroup.ProxyGroup)
+	if !ok {
+		t.Fatalf("%s is not a group", guard)
+	}
+	var members []string
+	for _, proxy := range group.Proxies() {
+		members = append(members, proxy.Name())
+	}
+	if want := []string{"REJECT", "a"}; !reflect.DeepEqual(members, want) {
+		t.Errorf("members = %v, want %v", members, want)
+	}
+	if got := ruleStrings(cfg); len(got) != 4 || !strings.HasSuffix(got[1], ","+guard) {
+		t.Errorf("rules = %v, want the guard's three before the profile's", got)
+	}
+	policy := cfg.DNS.NameServerPolicy
+	if len(policy) != 2 || policy[0].NameServers[0].ProxyName != guard {
+		t.Errorf("nameserver-policy = %+v, want both domains through %s", policy, guard)
 	}
 }
 

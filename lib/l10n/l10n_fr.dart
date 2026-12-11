@@ -4721,4 +4721,55 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get macEnvManualPresetDesc =>
       'Préférez la synchronisation sur l\'IP de sortie ci-dessus ; utilisez ces préréglages pour forcer manuellement.';
+
+  @override
+  String get macEnvTunRequired =>
+      'La protection IA a besoin du TUN. Il n’a pas pu être activé (autorisation non terminée), le proxy ne démarre donc pas.';
+
+  @override
+  String get macEnvModeLocked =>
+      'Tant que la protection IA est active, le mode sortant reste sur Règles.';
+
+  @override
+  String get macEnvTunLocked =>
+      'Tant que la protection IA est active, le TUN reste activé. Désactivez d’abord la protection IA.';
+
+  @override
+  String get macEnvKeptByGuard => 'Fixé tant que la protection IA est active';
+
+  @override
+  String get macEnvAiExit => 'Sortie IA';
+
+  @override
+  String get macEnvAiExitBlocked =>
+      'Aucun proxy choisi ; le trafic IA est bloqué';
+
+  @override
+  String get macEnvAiExitDesc =>
+      'Les domaines IA et les apps Claude ne passent que par ce groupe, jamais en direct';
+
+  @override
+  String get macEnvAiExitPick => 'Choisir le proxy';
+
+  @override
+  String get macEnvDnsGuarded =>
+      'fake-ip · détection active · domaines IA résolus via la sortie IA';
+
+  @override
+  String get macEnvStatusCutOff => 'Claude est coupé du réseau';
+
+  @override
+  String get macEnvCoreLost => 'Le cœur s’est arrêté de façon inattendue';
+
+  @override
+  String get macEnvCutOffDesc =>
+      'Pour éviter que Claude ne sorte en direct, Claude desktop et Claude Code sont fermés à chaque lancement tant que le proxy ne tourne pas.';
+
+  @override
+  String macEnvCutOffKilled(Object apps) {
+    return '$apps ont été forcés à quitter. Tant que le proxy ne tourne pas, ils sont fermés à chaque lancement.';
+  }
+
+  @override
+  String get macEnvRestartProxy => 'Redémarrer le proxy';
 }

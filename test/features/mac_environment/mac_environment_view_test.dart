@@ -21,6 +21,7 @@ class _Actions extends MacEnvironmentNotifier {
   bool withConflicts = false;
   bool tunResolver = false;
   bool clean = false;
+  List<String>? cutOff;
   List<String>? chromePolicy = const ['en-GB', 'en'];
   EnvironmentProfile? detectedProfile;
   bool resolvingGeo = false;
@@ -58,6 +59,7 @@ class _Actions extends MacEnvironmentNotifier {
           ],
           detectedExitProfile: detectedProfile,
           resolvingExitGeo: resolvingGeo,
+          cutOff: cutOff,
           runningAiApps: const ['Claude', 'Google Chrome'],
           conflictProxyApps: withConflicts ? const ['Clash Verge'] : const [],
           observation: AiExitObservation(
@@ -147,6 +149,10 @@ class _Actions extends MacEnvironmentNotifier {
   @override
   void enableTun() => calls.add('tun');
   @override
+  void restartProxy() => calls.add('restart');
+  @override
+  void openAiExitGroup() => calls.add('pick');
+  @override
   void disableIpv6() => calls.add('ipv6');
   @override
   Future<void> openBrowser() async => calls.add('browser');
@@ -235,6 +241,7 @@ void main() {
     bool running = false,
     String code = 'JP',
     Size size = const Size(1060, 900),
+    GuardNetworkChecks? network,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
@@ -245,6 +252,8 @@ void main() {
           safeModeProvider.overrideWithValue(safe),
           if (running) runTimeProvider.overrideWithBuild((_, _) => 1),
           macEnvironmentProvider.overrideWith(() => actions),
+          if (network != null)
+            guardNetworkChecksProvider.overrideWithValue(network),
           environmentVerificationProvider.overrideWithValue((
             services: const {
               ServiceTarget.claude: ProbeEntry(
@@ -292,6 +301,36 @@ void main() {
       expect(actions.calls, isEmpty);
     },
   );
+
+  testWidgets('a Core lost under the guard puts the cut-off on top with a '
+      'restart, and the AI exit row blocks until a proxy is picked', (
+    tester,
+  ) async {
+    actions
+      ..clean = true
+      ..cutOff = const ['Claude', 'Claude Code'];
+    await mount(
+      tester,
+      running: true,
+      network: const GuardNetworkChecks(
+        tun: true,
+        ipv6Off: true,
+        guarded: true,
+      ),
+    );
+    expect(find.text('The core quit unexpectedly'), findsOneWidget);
+    expect(find.text('Claude is cut off'), findsOneWidget);
+    expect(
+      find.textContaining('Claude、Claude Code were force quit'),
+      findsOneWidget,
+    );
+    await tapText(tester, 'Restart proxy');
+    await reveal(tester, 'No proxy picked; AI traffic is blocked');
+    expect(find.text('AI exit'), findsOneWidget);
+    expect(find.text('Fixed while the AI guard is on'), findsNWidgets(2));
+    await tapText(tester, 'Pick proxy');
+    expect(actions.calls, containsAllInOrder(['restart', 'pick']));
+  });
 
   testWidgets('one page shows the status, the checklist and the AI exits, with '
       'a direct leak on top', (tester) async {

@@ -142,9 +142,16 @@ func mergeProfileBase(base *SetupBase) (*yaml.Node, error) {
 		return nil, err
 	}
 	for _, key := range profileBaseSections {
-		if value := mappingValue(profile, key); value != nil {
-			setMappingValue(root, key, value)
+		value := mappingValue(profile, key)
+		if value == nil {
+			continue
 		}
+		if key == "proxy-groups" {
+			if value, err = appendGroups(value, mappingValue(root, key)); err != nil {
+				return nil, err
+			}
+		}
+		setMappingValue(root, key, value)
 	}
 	rules, err := appendRules(mappingValue(root, "rules"), mappingValue(profile, "rules"))
 	if err != nil {
@@ -235,6 +242,23 @@ func appendRules(added, profile *yaml.Node) (*yaml.Node, error) {
 	}
 	content := make([]*yaml.Node, 0, len(added.Content)+len(profile.Content))
 	content = append(append(content, added.Content...), profile.Content...)
+	return &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq", Content: content}, nil
+}
+
+// The overlay's groups, such as the AI guard's, follow the profile's.
+func appendGroups(profile, added *yaml.Node) (*yaml.Node, error) {
+	profile, added = resolveAlias(profile), resolveAlias(added)
+	if added == nil || isNull(added) || (added.Kind == yaml.SequenceNode && len(added.Content) == 0) {
+		return profile, nil
+	}
+	if isNull(profile) {
+		return added, nil
+	}
+	if added.Kind != yaml.SequenceNode || profile.Kind != yaml.SequenceNode {
+		return nil, fmt.Errorf("line %d: proxy-groups must be a list", profile.Line)
+	}
+	content := make([]*yaml.Node, 0, len(profile.Content)+len(added.Content))
+	content = append(append(content, profile.Content...), added.Content...)
 	return &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq", Content: content}, nil
 }
 

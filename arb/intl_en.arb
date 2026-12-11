@@ -1532,5 +1532,19 @@
   "macEnvResolvingExit": "Checking the AI exit…",
   "macEnvNoExitHint": "Once the proxy runs, you are asked whether the time zone and language should follow where the AI exit is. Nothing changes for a direct connection or an exit in mainland China.",
   "macEnvManualPreset": "Manual region override",
-  "macEnvManualPresetDesc": "Prefer syncing to your exit IP above; use these presets only for manual overrides"
+  "macEnvManualPresetDesc": "Prefer syncing to your exit IP above; use these presets only for manual overrides",
+  "macEnvTunRequired": "The AI guard needs the TUN. It could not be turned on (authorization did not finish), so the proxy does not start.",
+  "macEnvModeLocked": "While the AI guard is on, the outbound mode stays on Rule.",
+  "macEnvTunLocked": "While the AI guard is on, the TUN stays on. Turn off the AI guard first.",
+  "macEnvKeptByGuard": "Fixed while the AI guard is on",
+  "macEnvAiExit": "AI exit",
+  "macEnvAiExitBlocked": "No proxy picked; AI traffic is blocked",
+  "macEnvAiExitDesc": "AI domains and the Claude apps go only through this group, never directly",
+  "macEnvAiExitPick": "Pick proxy",
+  "macEnvDnsGuarded": "fake-ip · sniffing on · AI domains resolved through the AI exit",
+  "macEnvStatusCutOff": "Claude is cut off",
+  "macEnvCoreLost": "The core quit unexpectedly",
+  "macEnvCutOffDesc": "To keep Claude from going out directly, Claude desktop and Claude Code are closed whenever they start, until the proxy runs again.",
+  "macEnvCutOffKilled": "{apps} were force quit. Until the proxy runs again, they are closed whenever they start.",
+  "macEnvRestartProxy": "Restart proxy"
 }

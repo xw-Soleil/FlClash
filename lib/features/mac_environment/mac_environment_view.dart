@@ -246,6 +246,12 @@ class _EnvironmentBodyState extends ConsumerState<_EnvironmentBody> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 16,
                 children: [
+                  if (state.cutOff case final killed?)
+                    GuardCutOffCard(
+                      killed: killed,
+                      writable: writable,
+                      onRestart: actions.restartProxy,
+                    ),
                   GuardStatusCard(
                     state: state,
                     status: status,
@@ -265,6 +271,7 @@ class _EnvironmentBodyState extends ConsumerState<_EnvironmentBody> {
                     writable: writable,
                     onEnableTun: actions.enableTun,
                     onDisableIpv6: actions.disableIpv6,
+                    onPickAiExit: actions.openAiExitGroup,
                   ),
                   LayoutBuilder(
                     builder: (context, constraints) =>

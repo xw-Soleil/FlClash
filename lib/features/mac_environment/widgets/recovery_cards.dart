@@ -65,6 +65,58 @@ class RunningAiGuardCard extends StatelessWidget {
   }
 }
 
+/// Shown while the Core is down under the guard and Claude is kept closed.
+class GuardCutOffCard extends StatelessWidget {
+  const GuardCutOffCard({
+    super.key,
+    required this.killed,
+    required this.writable,
+    required this.onRestart,
+  });
+
+  final List<String> killed;
+  final bool writable;
+  final VoidCallback onRestart;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.appLocalizations;
+    final colors = context.colorScheme;
+    return _ElevatedCard(
+      side: BorderSide(color: colors.error.withValues(alpha: 0.45), width: 1.5),
+      tint: colors.error.withValues(alpha: 0.03),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 14,
+        children: [
+          _SectionHeader(
+            glyph: AppGlyphs.error,
+            title: strings.macEnvCoreLost,
+            subtitle: killed.isEmpty
+                ? strings.macEnvCutOffDesc
+                : strings.macEnvCutOffKilled(killed.join('、')),
+            iconFill: colors.errorContainer,
+            iconColor: colors.onErrorContainer,
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FilledButton.icon(
+              style: ButtonStyle.from(
+                backgroundColor: colors.error,
+                foregroundColor: colors.onError,
+                shape: AppShape.full,
+              ),
+              onPressed: writable ? onRestart : null,
+              icon: const GlyphIcon(AppGlyphs.refresh, size: 18, fill: 1),
+              label: Text(strings.macEnvRestartProxy),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class EmergencyRecoveryCard extends StatelessWidget {
   const EmergencyRecoveryCard({
     super.key,

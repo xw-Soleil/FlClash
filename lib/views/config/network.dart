@@ -5,6 +5,7 @@ import 'package:fl_clash/common/mitm_network.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/mitm.dart';
 import 'package:fl_clash/views/config/override.dart';
@@ -81,12 +82,17 @@ class TUNItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, ref) {
+    final guarded = ref.watch(aiGuardActiveProvider);
     return ConfigToggleItem(
       title: (l) => l.tun,
-      selector: patchClashConfigProvider.select((state) => state.tun.enable),
-      onChanged: _tunWriter(
-        (state, value) => state.copyWith.tun(enable: value),
-      ),
+      subtitle: guarded ? (l) => l.macEnvKeptByGuard : null,
+      selector: guarded
+          ? aiGuardActiveProvider
+          : patchClashConfigProvider.select((state) => state.tun.enable),
+      onChanged: guarded
+          ? (_, _) =>
+                dialogs.showBanner(currentAppLocalizations.macEnvTunLocked)
+          : _tunWriter((state, value) => state.copyWith.tun(enable: value)),
     );
   }
 }

@@ -46,6 +46,14 @@ class MemoryMac extends MacSettingsAdapter {
   bool denyRecovery = false;
   @override
   Future<List<String>> detectConflictProxyApps() async => conflicts;
+  List<String> claudeRunning = const [];
+  var claudeKills = 0;
+  @override
+  Future<List<String>> killClaudeApps() async {
+    claudeKills++;
+    return claudeRunning;
+  }
+
   @override
   Future<List<String>> terminateAiDesktopApps(List<String> apps) async {
     if (denyRecovery) throw StateError('quit denied');

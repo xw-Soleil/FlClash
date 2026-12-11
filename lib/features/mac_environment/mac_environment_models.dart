@@ -335,10 +335,18 @@ class GuardNetworkChecks {
     required this.tun,
     required this.ipv6Off,
     this.systemProxy = false,
+    this.guarded = false,
+    this.aiExit,
   });
   final bool tun;
   final bool ipv6Off;
   final bool systemProxy;
+
+  /// The guard's rules are in force: the TUN, rule mode and the AI exit group.
+  final bool guarded;
+
+  /// The proxy picked in the AI exit group; null while it blocks AI traffic.
+  final String? aiExit;
 
   /// Something hands the machine's traffic to the proxy. The system proxy
   /// counts, though an app is free to ignore it where TUN leaves no choice.

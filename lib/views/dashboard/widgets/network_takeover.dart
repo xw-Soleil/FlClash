@@ -47,6 +47,9 @@ _RowMetrics _tileMetricsOf(DashboardDensity density) => density.isCompact
 
 enum TakeoverSwitch { systemProxy, tun }
 
+void _explainLock() =>
+    dialogs.showBanner(currentAppLocalizations.macEnvTunLocked);
+
 class _TakeoverRow extends ConsumerWidget {
   const _TakeoverRow({
     required this.kind,
@@ -65,11 +68,13 @@ class _TakeoverRow extends ConsumerWidget {
     final appLocalizations = context.appLocalizations;
     final systemProxy = kind == TakeoverSwitch.systemProxy;
     final title = _titleOf(context, kind);
+    final locked = !systemProxy && ref.watch(aiGuardActiveProvider);
     final value = systemProxy
         ? ref.watch(networkSettingProvider.select((state) => state.systemProxy))
-        : ref.watch(
-            patchClashConfigProvider.select((state) => state.tun.enable),
-          );
+        : locked ||
+              ref.watch(
+                patchClashConfigProvider.select((state) => state.tun.enable),
+              );
     final on = systemProxy
         ? appLocalizations.portValue(
             ref.watch(
@@ -88,7 +93,9 @@ class _TakeoverRow extends ConsumerWidget {
       glyph: systemProxy ? AppGlyphs.shuffle : AppGlyphs.vpn,
       title: title,
       subtitle: metrics.subtitle
-          ? value
+          ? locked
+                ? appLocalizations.macEnvKeptByGuard
+                : value
                 ? on
                 : appLocalizations.disabled
           : null,
@@ -100,8 +107,8 @@ class _TakeoverRow extends ConsumerWidget {
       radius: metrics.radius,
       color: color,
       showIcon: showIcon,
-      onTap: () => change(!value),
-      onChanged: change,
+      onTap: locked ? _explainLock : () => change(!value),
+      onChanged: locked ? (_) => _explainLock() : change,
     );
   }
 }

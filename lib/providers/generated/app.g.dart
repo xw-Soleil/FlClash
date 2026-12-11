@@ -181,6 +181,68 @@ abstract class _$AuthorizedTunEnable extends $Notifier<TunAuthorizationState> {
   }
 }
 
+/// Set by the AI guard on macOS: the TUN and rule mode stay on, AI traffic
+/// keeps to the guard's group, and the proxy does not run without the TUN.
+
+@ProviderFor(AiGuardActive)
+final aiGuardActiveProvider = AiGuardActiveProvider._();
+
+/// Set by the AI guard on macOS: the TUN and rule mode stay on, AI traffic
+/// keeps to the guard's group, and the proxy does not run without the TUN.
+final class AiGuardActiveProvider
+    extends $NotifierProvider<AiGuardActive, bool> {
+  /// Set by the AI guard on macOS: the TUN and rule mode stay on, AI traffic
+  /// keeps to the guard's group, and the proxy does not run without the TUN.
+  AiGuardActiveProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'aiGuardActiveProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$aiGuardActiveHash();
+
+  @$internal
+  @override
+  AiGuardActive create() => AiGuardActive();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(bool value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
+  }
+}
+
+String _$aiGuardActiveHash() => r'b5989a7c4e4f873f73368a58d6a898967dcba0c8';
+
+/// Set by the AI guard on macOS: the TUN and rule mode stay on, AI traffic
+/// keeps to the guard's group, and the proxy does not run without the TUN.
+
+abstract class _$AiGuardActive extends $Notifier<bool> {
+  bool build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<bool, bool>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<bool, bool>,
+              bool,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
 @ProviderFor(UpdateDownloadState)
 final updateDownloadStateProvider = UpdateDownloadStateProvider._();
 

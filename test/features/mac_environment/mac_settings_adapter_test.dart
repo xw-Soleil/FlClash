@@ -571,6 +571,67 @@ void main() {
     },
   );
 
+  test('Claude desktop, its helpers and every kind of Claude Code are found '
+      'by path; other programs that only mention them are not', () {
+    const paths = '''
+  101 /Applications/Claude.app/Contents/MacOS/Claude
+  102 /Applications/Claude.app/Contents/Frameworks/Claude Helper (Renderer).app/Contents/MacOS/Claude Helper (Renderer)
+  103 /Users/me/Library/Application Support/Claude/claude-code/2.1.0/claude.app/Contents/MacOS/claude
+  104 /opt/homebrew/bin/claude
+  105 /Users/me/.local/share/claude/versions/2.1.3
+  106 /usr/bin/codesign
+  107 /opt/homebrew/bin/node
+  108 /bin/zsh
+  109 /Applications/FlClash.app/Contents/MacOS/FlClash
+''';
+    const commands = '''
+  106 /usr/bin/codesign -v /Applications/Claude.app/Contents/MacOS/Claude
+  107 node /opt/homebrew/lib/node_modules/@anthropic-ai/claude-code/cli.js
+  108 /bin/zsh -c grep @anthropic-ai/claude-code/cli.js
+''';
+    expect(claudeProcesses(paths, commands, except: 109), {
+      101: claudeDesktopLabel,
+      102: claudeDesktopLabel,
+      103: claudeCodeLabel,
+      104: claudeCodeLabel,
+      105: claudeCodeLabel,
+      107: claudeCodeLabel,
+    });
+    expect(claudeProcesses(paths, commands, except: 104), isNot(contains(104)));
+  });
+
+  test('Claude is killed at once with no request to quit, and nothing runs '
+      'when it is not there or the host is not a Mac', () async {
+    final killed = <List<String>>[];
+    var running =
+        '  201 /Applications/Claude.app/Contents/MacOS/Claude\n'
+        '  202 /opt/homebrew/bin/claude';
+    final adapter = ProcessMacSettingsAdapter(
+      isMacOS: true,
+      runner: (cmd, args, {input}) async {
+        if (cmd == '/bin/kill') killed.add(args);
+        final body = cmd == '/bin/ps' && args.last == 'pid=,comm='
+            ? running
+            : '';
+        return ProcessResult(1, 0, body, '');
+      },
+    );
+    expect(await adapter.killClaudeApps(), [
+      claudeDesktopLabel,
+      claudeCodeLabel,
+    ]);
+    expect(killed, [
+      ['-9', '201', '202'],
+    ]);
+    running = '  300 /bin/zsh';
+    expect(await adapter.killClaudeApps(), isEmpty);
+    expect(killed, hasLength(1));
+    expect(
+      await ProcessMacSettingsAdapter(isMacOS: false).killClaudeApps(),
+      isEmpty,
+    );
+  });
+
   test(
     'termination is opt-in, desktop-only and falls back to exact process matching',
     () async {

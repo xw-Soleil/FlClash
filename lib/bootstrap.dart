@@ -181,6 +181,9 @@ class Bootstrap {
         _container.read(patchClashConfigProvider).mixedPort,
       );
     }
+    if (system.isMacOS) {
+      await _container.read(macEnvironmentProvider.notifier).preloadPrefs();
+    }
     await _container.read(coreActionProvider.notifier).startCore();
     if (!_bootDecision.isDegraded) {
       await _container.read(setupActionProvider.notifier).initStatus();

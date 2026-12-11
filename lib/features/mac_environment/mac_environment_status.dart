@@ -17,6 +17,7 @@ enum GuardCheckId {
   dns,
   conflicts,
   routes,
+  aiExit,
 }
 
 enum GuardCheckStatus { ok, warning, error, unknown }
@@ -43,6 +44,7 @@ class AiGuardStatus {
     required this.network,
     required this.dnsOwner,
     required this.chromeFollowsSystem,
+    this.cutOff = false,
   });
 
   final AiGuardTone tone;
@@ -52,6 +54,9 @@ class AiGuardStatus {
   final GuardNetworkChecks network;
   final GuardDnsOwner dnsOwner;
   final bool chromeFollowsSystem;
+
+  /// The Core died under the guard and Claude is kept closed.
+  final bool cutOff;
 
   GuardCheck operator [](GuardCheckId id) =>
       checks.firstWhere((check) => check.id == id);
@@ -67,6 +72,7 @@ class AiGuardStatus {
   String headline(AppLocalizations strings) => switch (tone) {
     AiGuardTone.protected => strings.macEnvStatusProtected,
     AiGuardTone.attention => strings.macEnvStatusAttention,
+    AiGuardTone.leak when cutOff => strings.macEnvStatusCutOff,
     AiGuardTone.leak => strings.macEnvStatusLeak,
     AiGuardTone.idle when !enabled => strings.macEnvStatusOff,
     AiGuardTone.idle => exitText(strings),
@@ -188,6 +194,16 @@ AiGuardStatus resolveAiGuardStatus({
           ? whileRunning(network.tun)
           : GuardCheckStatus.unknown,
     ),
+    if (network.guarded)
+      GuardCheck(
+        GuardCheckId.aiExit,
+        !running
+            ? GuardCheckStatus.unknown
+            : network.aiExit != null
+            ? GuardCheckStatus.ok
+            : GuardCheckStatus.error,
+        actual: network.aiExit,
+      ),
     GuardCheck(GuardCheckId.ipv6, whileRunning(network.ipv6Off)),
     GuardCheck(
       GuardCheckId.dns,
@@ -219,8 +235,12 @@ AiGuardStatus resolveAiGuardStatus({
   final traceFailed =
       running &&
       (observation?.traces.values.any((trace) => !trace.ok) ?? false);
-  final unprotected = state.prefs.enabled && running && !network.ok;
-  final tone = sample?.hasDirectLeak ?? false
+  final unprotected =
+      state.prefs.enabled &&
+      running &&
+      (!network.ok || (network.guarded && network.aiExit == null));
+  final cutOff = state.cutOff != null;
+  final tone = cutOff || (sample?.hasDirectLeak ?? false)
       ? AiGuardTone.leak
       : state.error != null ||
             drift ||
@@ -240,5 +260,6 @@ AiGuardStatus resolveAiGuardStatus({
     network: network,
     dnsOwner: dnsOwner,
     chromeFollowsSystem: ownChrome == null,
+    cutOff: cutOff,
   );
 }

@@ -1,16 +1,19 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:fl_clash/common/ai_guard_config.dart';
 import 'package:fl_clash/common/exception.dart';
 import 'package:fl_clash/common/service_probe.dart';
 import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/core/interface.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/mac_environment/ai_exit_observer.dart';
 import 'package:fl_clash/features/mac_environment/browser_language_verifier.dart';
 import 'package:fl_clash/features/mac_environment/exit_ip_geo.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_models.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_prompts.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_provider.dart';
+import 'package:fl_clash/features/mac_environment/mac_settings_adapter.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/outbound_ip.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -69,6 +72,28 @@ class _Setup extends SetupAction {
   }
 }
 
+class _CoreAction extends CoreAction {
+  var restarts = 0;
+  @override
+  void build() {}
+  @override
+  Future<bool> restartCore() async {
+    restarts++;
+    return true;
+  }
+}
+
+class _Proxies extends ProxiesAction {
+  final picks = <(String, String)>[];
+  @override
+  void build() {}
+  @override
+  Future<void> changeProxy({
+    required String groupName,
+    required String proxyName,
+  }) async => picks.add((groupName, proxyName));
+}
+
 class _Ips extends OutboundIpProbe {
   _Ips([this.initial = const IpInfo(ip: '192.0.2.20', countryCode: 'GB')]);
   final IpInfo? initial;
@@ -123,6 +148,8 @@ void main() {
   late Fixture f;
   late ProviderContainer container;
   late _Setup setup;
+  late _CoreAction core;
+  late _Proxies proxies;
   late MacEnvironmentNotifier actions;
   late AiExitObserver observer;
   late _Ips ips;
@@ -183,6 +210,8 @@ void main() {
   setUp(() {
     f = Fixture();
     setup = _Setup();
+    core = _CoreAction();
+    proxies = _Proxies();
     opened = [];
     safeMode = false;
     ips = _Ips(null);
@@ -220,6 +249,8 @@ void main() {
           (_) async => f.controller,
         ),
         setupActionProvider.overrideWith(() => setup),
+        coreActionProvider.overrideWith(() => core),
+        proxiesActionProvider.overrideWith(() => proxies),
         guardPromptsProvider.overrideWithValue(prompts),
         aiExitObserverProvider.overrideWithValue(observer),
         coreHandlerProvider.overrideWithValue(CoreController.scoped(_Core())),
@@ -531,6 +562,104 @@ void main() {
     await actions.refreshObservation();
     await idle();
     expect(f.mac.writes, hasLength(writes));
+  });
+
+  test('a Core that dies under the guard gets Claude killed now and again '
+      'until the proxy runs, and is restarted once per window', () async {
+    actions
+      ..cutOffInterval = const Duration(milliseconds: 5)
+      ..autoRestartWindow = const Duration(minutes: 5);
+    traces = {};
+    f.mac.claudeRunning = [claudeDesktopLabel, claudeCodeLabel];
+    await actions.refresh();
+    await actions.onCoreCrashed();
+    expect((state().cutOff, f.mac.claudeKills), (null, 0));
+    await actions.setEnabled(true);
+    expect(container.read(aiGuardActiveProvider), true);
+    container.read(runTimeProvider.notifier).value = 1;
+    await actions.onCoreCrashed();
+    expect(state().cutOff, isNull, reason: 'no run was lost');
+    setup.wants = true;
+    container.read(runTimeProvider.notifier).value = null;
+    await actions.onCoreCrashed();
+    expect(state().cutOff, [claudeDesktopLabel, claudeCodeLabel]);
+    expect(core.restarts, 1);
+    await eventually(() => f.mac.claudeKills >= 3);
+    await actions.onCoreCrashed();
+    expect(core.restarts, 1);
+    expect(f.mac.writes, isEmpty);
+    expect(prompts.restores, isEmpty);
+    container.read(runTimeProvider.notifier).value = 2;
+    expect(state().cutOff, isNull);
+    final kills = f.mac.claudeKills;
+    await idle();
+    expect(f.mac.claudeKills, kills);
+    container.read(runTimeProvider.notifier).value = null;
+    await actions.onCoreCrashed();
+    expect(state().cutOff, isNotNull);
+    await actions.setEnabled(false);
+    expect(state().cutOff, isNull);
+    expect(container.read(aiGuardActiveProvider), false);
+  });
+
+  test('the guard group starts on the pick of the profile AI group once, and '
+      'never over a pick of its own', () async {
+    final groups = [
+      const Group(
+        name: '🤖 AI 服务',
+        type: GroupType.Selector,
+        now: 'us-1',
+        all: [Proxy(name: 'us-1', type: 'Socks5')],
+      ),
+      const Group(
+        name: aiGuardGroupName,
+        type: GroupType.Selector,
+        now: 'REJECT',
+        all: [
+          Proxy(name: 'REJECT', type: 'Reject'),
+          Proxy(name: 'us-1', type: 'Socks5'),
+        ],
+      ),
+    ];
+    var profile = const Profile(id: 7, autoUpdateDuration: Duration.zero);
+    final scoped = ProviderContainer(
+      overrides: [
+        safeModeProvider.overrideWithValue(false),
+        outboundIpProbeProvider.overrideWith(() => _Ips(null)),
+        macEnvironmentControllerProvider.overrideWith(
+          (_) async => f.controller,
+        ),
+        setupActionProvider.overrideWith(_Setup.new),
+        proxiesActionProvider.overrideWith(() => proxies),
+        currentProfileProvider.overrideWith((_) => profile),
+        guardPromptsProvider.overrideWithValue(prompts),
+        aiExitObserverProvider.overrideWithValue(observer),
+        coreHandlerProvider.overrideWithValue(CoreController.scoped(_Core())),
+      ],
+    );
+    addTearDown(scoped.dispose);
+    scoped.listen(patchClashConfigProvider, (_, _) {});
+    final guard = scoped.read(macEnvironmentProvider.notifier);
+    void publish(List<Group> next) =>
+        scoped.read(groupsProvider.notifier).value = next;
+    publish(groups);
+    expect(proxies.picks, isEmpty, reason: 'the guard is off');
+    await guard.refresh();
+    await guard.setEnabled(true);
+    publish([...groups]);
+    expect(proxies.picks, [(aiGuardGroupName, 'us-1')]);
+    publish([...groups]);
+    expect(proxies.picks, hasLength(1));
+    expect(scoped.read(guardNetworkChecksProvider).aiExit, isNull);
+    publish([groups.first, groups.last.copyWith(now: 'us-1')]);
+    expect(scoped.read(guardNetworkChecksProvider).aiExit, 'us-1');
+    profile = profile.copyWith(
+      id: 8,
+      selectedMap: {aiGuardGroupName: 'REJECT'},
+    );
+    scoped.invalidate(currentProfileProvider);
+    publish([...groups]);
+    expect(proxies.picks, hasLength(1), reason: 'a pick of its own stays');
   });
 
   test('a restore goes to the pinned local zone, not to the zone another '

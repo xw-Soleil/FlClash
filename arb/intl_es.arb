@@ -1346,5 +1346,19 @@
   "macEnvResolvingExit": "Comprobando la salida de IA…",
   "macEnvNoExitHint": "Cuando el proxy esté activo, se te preguntará si la zona horaria y el idioma deben seguir la ubicación de la salida de IA. Nada cambia con una conexión directa o una salida en China continental.",
   "macEnvManualPreset": "Selección manual de región",
-  "macEnvManualPresetDesc": "Usa preferentemente la sincronización por IP de salida; estos ajustes son solo para anulación manual."
+  "macEnvManualPresetDesc": "Usa preferentemente la sincronización por IP de salida; estos ajustes son solo para anulación manual.",
+  "macEnvTunRequired": "La protección de IA necesita el TUN. No se pudo activar (la autorización no terminó), así que el proxy no se inicia.",
+  "macEnvModeLocked": "Mientras la protección de IA está activa, el modo de salida se mantiene en Reglas.",
+  "macEnvTunLocked": "Mientras la protección de IA está activada, el TUN permanece activado. Desactiva primero la protección de IA.",
+  "macEnvKeptByGuard": "Fijo mientras la protección de IA está activa",
+  "macEnvAiExit": "Salida de IA",
+  "macEnvAiExitBlocked": "Ningún proxy elegido; el tráfico de IA está bloqueado",
+  "macEnvAiExitDesc": "Los dominios de IA y las apps de Claude solo pasan por este grupo, nunca en directo",
+  "macEnvAiExitPick": "Elegir proxy",
+  "macEnvDnsGuarded": "fake-ip · detección activa · dominios de IA resueltos por la salida de IA",
+  "macEnvStatusCutOff": "Claude está desconectado",
+  "macEnvCoreLost": "El núcleo se cerró inesperadamente",
+  "macEnvCutOffDesc": "Para que Claude no salga en directo, Claude desktop y Claude Code se cierran cada vez que se abren hasta que el proxy vuelva a funcionar.",
+  "macEnvCutOffKilled": "Se forzó el cierre de {apps}. Hasta que el proxy vuelva a funcionar, se cierran cada vez que se abren.",
+  "macEnvRestartProxy": "Reiniciar proxy"
 }

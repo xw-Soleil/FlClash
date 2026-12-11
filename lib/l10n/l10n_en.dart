@@ -4670,4 +4670,54 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get macEnvManualPresetDesc =>
       'Prefer syncing to your exit IP above; use these presets only for manual overrides';
+
+  @override
+  String get macEnvTunRequired =>
+      'The AI guard needs the TUN. It could not be turned on (authorization did not finish), so the proxy does not start.';
+
+  @override
+  String get macEnvModeLocked =>
+      'While the AI guard is on, the outbound mode stays on Rule.';
+
+  @override
+  String get macEnvTunLocked =>
+      'While the AI guard is on, the TUN stays on. Turn off the AI guard first.';
+
+  @override
+  String get macEnvKeptByGuard => 'Fixed while the AI guard is on';
+
+  @override
+  String get macEnvAiExit => 'AI exit';
+
+  @override
+  String get macEnvAiExitBlocked => 'No proxy picked; AI traffic is blocked';
+
+  @override
+  String get macEnvAiExitDesc =>
+      'AI domains and the Claude apps go only through this group, never directly';
+
+  @override
+  String get macEnvAiExitPick => 'Pick proxy';
+
+  @override
+  String get macEnvDnsGuarded =>
+      'fake-ip · sniffing on · AI domains resolved through the AI exit';
+
+  @override
+  String get macEnvStatusCutOff => 'Claude is cut off';
+
+  @override
+  String get macEnvCoreLost => 'The core quit unexpectedly';
+
+  @override
+  String get macEnvCutOffDesc =>
+      'To keep Claude from going out directly, Claude desktop and Claude Code are closed whenever they start, until the proxy runs again.';
+
+  @override
+  String macEnvCutOffKilled(Object apps) {
+    return '$apps were force quit. Until the proxy runs again, they are closed whenever they start.';
+  }
+
+  @override
+  String get macEnvRestartProxy => 'Restart proxy';
 }

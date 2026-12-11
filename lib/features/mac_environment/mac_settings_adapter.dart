@@ -102,11 +102,49 @@ abstract class MacSettingsAdapter {
   Future<List<String>> detectRunningAiApps();
   Future<List<String>> detectConflictProxyApps();
   Future<List<String>> terminateAiDesktopApps(List<String> apps);
+
+  /// Kills Claude desktop and Claude Code at once, without asking them to
+  /// quit; returns which of the two were running.
+  Future<List<String>> killClaudeApps() async => const [];
   Future<void> clearSystemProxies(List<String> services);
   Future<List<DnsProbeResult>> testDnsResolution(
     List<String> servers, {
     String host = 'example.com',
   });
+}
+
+const claudeDesktopLabel = 'Claude';
+const claudeCodeLabel = 'Claude Code';
+
+/// Claude desktop with its helpers, and Claude Code whether bundled with it,
+/// installed on its own or run by node, by pid. [paths] is `ps -o pid=,comm=`,
+/// one full executable path per line, and [commands] is `ps -o pid=,args=`.
+Map<int, String> claudeProcesses(String paths, String commands, {int? except}) {
+  final line = RegExp(r'^\s*(\d+)\s+(.+)$');
+  final node = RegExp(r'^(\S*/)?node\s+\S*@anthropic-ai/claude-code/');
+  final found = <int, String>{};
+  for (final (text, byPath) in [(paths, true), (commands, false)]) {
+    for (final entry in LineSplitter.split(text)) {
+      final match = line.firstMatch(entry);
+      if (match == null) continue;
+      final pid = int.parse(match[1]!);
+      final value = match[2]!.trim();
+      if (pid == except || found.containsKey(pid)) continue;
+      final label = !byPath
+          ? node.hasMatch(value)
+                ? claudeCodeLabel
+                : null
+          : value.contains('/Application Support/Claude/') ||
+                value.contains('/.local/share/claude/') ||
+                p.basename(value) == 'claude'
+          ? claudeCodeLabel
+          : value.contains('/Claude.app/Contents/')
+          ? claudeDesktopLabel
+          : null;
+      if (label != null) found[pid] = label;
+    }
+  }
+  return found;
 }
 
 bool validChromeProfile(String name) =>
@@ -573,6 +611,19 @@ class ProcessMacSettingsAdapter extends MacSettingsAdapter {
       stopped.add(name);
     }
     return stopped;
+  }
+
+  @override
+  Future<List<String>> killClaudeApps() async {
+    if (!isMacOS) return const [];
+    final (paths, commands) = await (
+      _run('/bin/ps', ['-axww', '-o', 'pid=,comm=']),
+      _run('/bin/ps', ['-axww', '-o', 'pid=,args=']),
+    ).wait;
+    final found = claudeProcesses(paths, commands, except: pid);
+    if (found.isEmpty) return const [];
+    await runner('/bin/kill', ['-9', for (final id in found.keys) '$id']);
+    return {...found.values}.toList();
   }
 
   @override

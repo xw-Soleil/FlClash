@@ -9,6 +9,7 @@ class GuardChecklistCard extends StatelessWidget {
     required this.writable,
     required this.onEnableTun,
     required this.onDisableIpv6,
+    required this.onPickAiExit,
   });
 
   final MacEnvironmentState state;
@@ -17,6 +18,7 @@ class GuardChecklistCard extends StatelessWidget {
   final bool writable;
   final VoidCallback onEnableTun;
   final VoidCallback onDisableIpv6;
+  final VoidCallback onPickAiExit;
 
   @override
   Widget build(BuildContext context) {
@@ -34,6 +36,7 @@ class GuardChecklistCard extends StatelessWidget {
       final value? => strings.macEnvExpected(value),
       null => null,
     };
+    final guarded = status.network.guarded;
     final exitText = status.exit == GuardExitState.resolving
         ? strings.servicePending
         : status.exitText(strings);
@@ -83,7 +86,9 @@ class GuardChecklistCard extends StatelessWidget {
             status: check.status,
             title: strings.tun,
             value: status.network.tun ? strings.enabled : strings.disabled,
-            hint: status.network.tun || !running
+            hint: guarded
+                ? strings.macEnvKeptByGuard
+                : status.network.tun || !running
                 ? null
                 : status.network.systemProxy
                 ? strings.macEnvViaSystemProxy
@@ -96,10 +101,22 @@ class GuardChecklistCard extends StatelessWidget {
                     onPressed: writable ? onEnableTun : null,
                   ),
           ),
+          GuardCheckId.aiExit => _CheckRow(
+            status: check.status,
+            title: strings.macEnvAiExit,
+            value: check.actual ?? strings.macEnvAiExitBlocked,
+            hint: strings.macEnvAiExitDesc,
+            action: TonalButton(
+              size: TonalButtonSize.compact,
+              label: strings.macEnvAiExitPick,
+              onPressed: onPickAiExit,
+            ),
+          ),
           GuardCheckId.ipv6 => _CheckRow(
             status: check.status,
             title: 'IPv6',
             value: status.network.ipv6Off ? strings.disabled : strings.enabled,
+            hint: guarded ? strings.macEnvKeptByGuard : null,
             action: status.network.ipv6Off
                 ? null
                 : TonalButton(
@@ -116,7 +133,9 @@ class GuardChecklistCard extends StatelessWidget {
               GuardDnsOwner.otherTun => strings.macEnvDnsByOtherTun,
               GuardDnsOwner.system => strings.macEnvDnsSystem,
             },
-            hint: check.actual,
+            hint:
+                check.actual ??
+                (guarded && running ? strings.macEnvDnsGuarded : null),
           ),
           GuardCheckId.conflicts => _CheckRow(
             status: check.status,
