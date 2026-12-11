@@ -34,6 +34,9 @@ class GuardChecklistCard extends StatelessWidget {
       final value? => strings.macEnvExpected(value),
       null => null,
     };
+    final exitText = status.exit == GuardExitState.resolving
+        ? strings.servicePending
+        : status.exitText(strings);
 
     final rows = [
       for (final check in status.checks)
@@ -41,14 +44,10 @@ class GuardChecklistCard extends StatelessWidget {
           GuardCheckId.exit => _CheckRow(
             status: check.status,
             title: strings.outboundIp,
-            value: check.actual ?? pending,
-            hint:
-                expected(check) ??
-                (check.status == GuardCheckStatus.warning
-                    ? strings.macEnvIpDrift
-                    : exit == null || exit.fromAiTrace
-                    ? exitLabel
-                    : '$exitLabel · ${strings.macEnvExitGeneralHint}'),
+            value: check.actual ?? exitText,
+            hint: check.status == GuardCheckStatus.warning
+                ? strings.macEnvIpDrift
+                : exitLabel,
           ),
           GuardCheckId.timezone => _CheckRow(
             status: check.status,

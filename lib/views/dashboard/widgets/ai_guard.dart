@@ -1,12 +1,10 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/common/service_probe.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_provider.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_status.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_view.dart';
-import 'package:fl_clash/providers/outbound_ip.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/dashboard/layout.dart';
@@ -45,25 +43,16 @@ class AiGuardCard extends ConsumerWidget {
     final writable = !ref.watch(safeModeProvider);
     final status = resolveAiGuardStatus(
       state: state,
-      exit: ref.watch(
-        outboundIpProbeProvider.select((s) => s.valueOf(routedOutbound)),
-      ),
       network: ref.watch(guardNetworkChecksProvider),
       running: running,
     );
     final enabled = state.prefs.enabled;
-    final (headline, color) = switch (status.tone) {
-      AiGuardTone.protected => (strings.macEnvStatusProtected, colors.ok),
-      AiGuardTone.attention => (strings.macEnvStatusAttention, colors.warn),
-      AiGuardTone.leak => (strings.macEnvStatusLeak, colorScheme.error),
-      AiGuardTone.idle => (
-        !enabled
-            ? strings.macEnvStatusOff
-            : running
-            ? strings.macEnvResolvingExit
-            : strings.macEnvProxyInactive,
-        colorScheme.onSurfaceVariant,
-      ),
+    final headline = status.headline(strings);
+    final color = switch (status.tone) {
+      AiGuardTone.protected => colors.ok,
+      AiGuardTone.attention => colors.warn,
+      AiGuardTone.leak => colorScheme.error,
+      AiGuardTone.idle => colorScheme.onSurfaceVariant,
     };
     final figure = mobile
         ? (style: AppTextStyle.title1, top: 12.0)

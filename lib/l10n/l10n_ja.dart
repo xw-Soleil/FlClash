@@ -4268,7 +4268,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get macEnvFollowProxyDesc =>
-      'プロキシの実行中は、タイムゾーン、言語、Chrome の言語を AI 出口 IP の所在地に合わせ、変更前に確認します。プロキシの停止時、このスイッチをオフにした時、アプリの終了時に元に戻します。TUN やシステムプロキシのオン／オフはタイムゾーンに影響しません。';
+      'プロキシの実行中で AI 出口が海外にある場合、タイムゾーン、言語、Chrome の言語を出口の所在地に合わせ、変更前に確認します。プロキシの停止時、このスイッチをオフにした時、アプリの終了時に元に戻します。直接接続や出口が中国本土の場合は変更しません。TUN やシステムプロキシのオン／オフもタイムゾーンに影響しません。';
 
   @override
   String get macEnvStatusOff => '自動設定はオフです';
@@ -4332,8 +4332,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get macEnvChangeTitle => 'システムのタイムゾーンと言語を変更しますか？';
 
   @override
-  String get macEnvChangeHint =>
-      '「自動タイムゾーン設定」を一時的にオフにします。タイムゾーンの変更には管理者パスワードが必要です。プロキシの停止時、AI 保護をオフにした時、アプリの終了時に自動で元に戻します。';
+  String macEnvChangeHint(Object timezone) {
+    return '「自動タイムゾーン設定」を一時的にオフにします。タイムゾーンの変更には管理者パスワードが必要です。プロキシの停止時、AI 保護をオフにした時、アプリの終了時に、タイムゾーンを $timezone に、言語を変更前の設定に戻します。';
+  }
 
   @override
   String get macEnvChangeNow => '変更';
@@ -4352,24 +4353,35 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get macEnvExitGeneral => '一般の出口';
-
-  @override
-  String get macEnvExitGeneralHint =>
-      'AI 出口を取得できませんでした。AI サービスから見える出口と異なる場合があります';
-
-  @override
   String get macEnvRestoredTitle => 'システム設定を元に戻しました';
 
   @override
-  String get macEnvRestoredStopped => 'プロキシが停止したため、タイムゾーンと言語を変更前の設定に戻しました。';
+  String get macEnvRestoredStopped =>
+      'プロキシが停止したため、タイムゾーンをローカルのタイムゾーンに、言語を変更前の設定に戻しました。';
 
   @override
-  String get macEnvRestoredOff => 'AI 保護をオフにしたため、タイムゾーンと言語を変更前の設定に戻しました。';
+  String get macEnvRestoredOff =>
+      'AI 保護をオフにしたため、タイムゾーンをローカルのタイムゾーンに、言語を変更前の設定に戻しました。';
 
   @override
-  String get macEnvRestoredLeftover =>
-      '前回の終了時に元に戻せなかったため、タイムゾーンと言語を変更前の設定に戻しました。';
+  String get macEnvNoAiExit => '海外の AI 出口が見つかりません';
+
+  @override
+  String get macEnvNoAiExitHint =>
+      '海外の AI 出口を取得できませんでした（AI の通信が直接接続、出口が中国本土、または確認に失敗）。何も変更しません。';
+
+  @override
+  String get macEnvHomeZone => 'ローカルのタイムゾーン';
+
+  @override
+  String get macEnvHomeZoneDesc =>
+      'プロキシの停止時、AI 保護をオフにした時、アプリの終了時に、タイムゾーンをここに戻します。最初の変更時に自動で記録され、手動で変更できます。';
+
+  @override
+  String get macEnvHomeZoneHint => '例：Asia/Shanghai';
+
+  @override
+  String get macEnvStillApplied => '前回変更した設定がまだ元に戻されていません';
 
   @override
   String get macEnvRunDiagnostics => '総合診断を実行';
@@ -4436,10 +4448,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get macEnvSyncToExit => '現在の出口 IP に同期';
 
   @override
-  String get macEnvResolvingExit => '出口 IP のタイムゾーンを取得中…';
+  String get macEnvResolvingExit => 'AI 出口を確認中…';
 
   @override
-  String get macEnvNoExitHint => 'プロキシを開始してノードを選択すると、出口 IP のタイムゾーンと言語を自動判定します。';
+  String get macEnvNoExitHint =>
+      'プロキシを開始すると、AI 出口の所在地に合わせてタイムゾーンと言語を変更するか確認します。直接接続や出口が中国本土の場合は変更しません。';
 
   @override
   String get macEnvManualPreset => '手動で地域を指定（任意）';

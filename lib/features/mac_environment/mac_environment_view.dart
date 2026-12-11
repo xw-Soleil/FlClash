@@ -79,10 +79,12 @@ class _EnvironmentBodyState extends ConsumerState<_EnvironmentBody> {
     String? chromeProfile,
   ) async {
     final strings = context.appLocalizations;
+    final state = ref.read(macEnvironmentProvider);
     final confirmed = await showGuardChangeDialog(
       context: context,
       exit: profile,
-      change: guardChangeTo(ref.read(macEnvironmentProvider).snapshot, profile),
+      change: guardChangeTo(state.snapshot, profile),
+      home: state.prefs.homeTimezone,
       detail: mode == ChromeLanguageMode.policy
           ? (strings.macEnvChromeMode, strings.macEnvChromePolicy)
           : chromeProfile == null
@@ -115,6 +117,28 @@ class _EnvironmentBodyState extends ConsumerState<_EnvironmentBody> {
     );
     if (confirmed == true && mounted) {
       await actions.applyRegion(region);
+    }
+  }
+
+  Future<void> _editHome(String? zone) async {
+    final strings = context.appLocalizations;
+    final raw = await dialogs.showCommonDialog<String>(
+      context: context,
+      child: InputDialog(
+        title: strings.macEnvHomeZone,
+        value: zone ?? '',
+        hintText: strings.macEnvHomeZoneHint,
+        validator: (value) {
+          final text = value?.trim() ?? '';
+          return text.contains('/') && validTimezone(text)
+              ? null
+              : strings.macEnvInvalid(text);
+        },
+      ),
+    );
+    final picked = raw?.trim();
+    if (picked != null && picked != zone && mounted) {
+      await actions.setHomeTimezone(picked);
     }
   }
 
@@ -178,7 +202,6 @@ class _EnvironmentBodyState extends ConsumerState<_EnvironmentBody> {
     final writable = !ref.watch(safeModeProvider);
     final status = resolveAiGuardStatus(
       state: state,
-      exit: verification.exit,
       network: ref.watch(guardNetworkChecksProvider),
       running: running,
     );
@@ -226,10 +249,10 @@ class _EnvironmentBodyState extends ConsumerState<_EnvironmentBody> {
                   GuardStatusCard(
                     state: state,
                     status: status,
-                    running: running,
                     writable: writable,
                     onToggleEnabled: (value) =>
                         unawaited(actions.setEnabled(value)),
+                    onEditHome: (zone) => unawaited(_editHome(zone)),
                     onSyncToExit: syncToExit,
                     onRestoreAll: () => unawaited(actions.restore()),
                     onOpenBrowser: () => unawaited(actions.openBrowser()),

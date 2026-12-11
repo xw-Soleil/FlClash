@@ -32,10 +32,16 @@ class _Prompts extends GuardPrompts {
   var agree = true;
   Completer<bool>? hold;
   final asked = <(EnvironmentProfile, GuardChange)>[];
+  final homes = <String?>[];
   final restores = <(GuardRestoreCause, GuardChange, List<String>)>[];
   @override
-  Future<bool> confirmChange(EnvironmentProfile exit, GuardChange change) {
+  Future<bool> confirmChange(
+    EnvironmentProfile exit,
+    GuardChange change, {
+    String? home,
+  }) {
     asked.add((exit, change));
+    homes.add(home);
     return hold?.future ?? Future.value(agree);
   }
 
@@ -164,6 +170,16 @@ void main() {
     }
   }
 
+  Future<void> eventually(bool Function() done) async {
+    final limit = DateTime.now().add(const Duration(seconds: 5));
+    while (!done()) {
+      if (DateTime.now().isAfter(limit)) fail('timed out');
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+    }
+  }
+
+  Future<void> idle() => Future<void>.delayed(const Duration(milliseconds: 40));
+
   setUp(() {
     f = Fixture();
     setup = _Setup();
@@ -245,9 +261,12 @@ void main() {
       expect(state().detectedExitProfile?.source, 'ChatGPT');
       traces.clear();
       await actions.refreshObservation();
-      expect(state().detectedExitProfile?.timezone, 'Asia/Seoul');
+      expect(state().detectedExitProfile, isNull);
       await actions.openBrowser();
       expect(verifier.opened, first);
+      traces = {AiTraceTarget.chatgpt: 'ip=192.0.2.10\nloc=KR'};
+      await actions.refreshObservation();
+      expect(state().detectedExitProfile?.timezone, 'Asia/Seoul');
       await actions.runDiagnostics();
       expect(
         state().diagnostics!.checks.last.detail,
@@ -286,18 +305,47 @@ void main() {
     expect(f.mac.writes.where((k) => k == 'timezone'), hasLength(3));
   });
 
-  test('an exit no AI service confirmed is shown but never applied', () async {
+  test('only an AI exit abroad counts: the general exit and a mainland AI '
+      'exit are neither shown nor followed', () async {
     traces.clear();
     await actions.refresh();
     await actions.setEnabled(true);
     container.read(runTimeProvider.notifier).value = 1;
     ips.publish(const IpInfo(ip: '192.0.2.8', countryCode: 'US'));
-    await until((s) => s.detectedExitProfile?.exitIp == '192.0.2.8');
-    await container.pump();
-    expect(state().detectedExitProfile?.source, 'Outbound');
-    expect(state().detectedExitProfile?.timezone, 'America/New_York');
-    expect(f.mac.writes, isNot(contains('timezone')));
-    expect(state().snapshot?.currentTimezone, isNot('America/New_York'));
+    await until((s) => s.observation != null && !s.observing);
+    await idle();
+    expect(state().detectedExitProfile, isNull);
+
+    traces = {AiTraceTarget.claude: 'ip=192.0.2.30\nloc=CN'};
+    await actions.refreshObservation();
+    await idle();
+    expect(state().detectedExitProfile, isNull);
+
+    final located = requestGeo;
+    requestGeo = (url, _, _) async => (
+      status: 200,
+      body: jsonEncode({
+        'location': {'country_code': 'CN', 'timezone': 'Asia/Shanghai'},
+      }),
+    );
+    traces = {AiTraceTarget.claude: 'ip=192.0.2.31\nloc=US'};
+    await actions.refreshObservation();
+    await idle();
+    expect(state().detectedExitProfile, isNull);
+    expect(state().resolvingExitGeo, false);
+    expect(prompts.asked, isEmpty);
+    expect(f.mac.writes, isEmpty);
+
+    requestGeo = located;
+    traces = {
+      AiTraceTarget.claude: 'ip=192.0.2.30\nloc=CN',
+      AiTraceTarget.chatgpt: 'ip=192.0.2.8\nloc=US',
+    };
+    await actions.refreshObservation();
+    await until(
+      (s) => !s.busy && s.snapshot?.currentTimezone == 'America/New_York',
+    );
+    expect(prompts.asked.single.$1.source, 'ChatGPT');
   });
 
   test('the guard asks before it changes anything; a refusal holds for the '
@@ -307,10 +355,10 @@ void main() {
     await actions.refresh();
     await actions.setEnabled(true);
     final runtime = container.read(runTimeProvider.notifier)..value = 1;
-    await until((s) => s.detectedExitProfile != null);
-    await container.pump();
+    await eventually(() => prompts.asked.isNotEmpty);
     final (exit, change) = prompts.asked.single;
     expect((exit.source, exit.exitIp), ('Claude', '192.0.2.8'));
+    expect(prompts.homes.single, 'Europe/Paris');
     expect(change, (
       fromTimezone: 'Europe/Paris',
       toTimezone: 'America/New_York',
@@ -318,8 +366,9 @@ void main() {
       toLanguage: 'en-US',
     ));
     expect(f.mac.writes, isNot(contains('timezone')));
+    expect((await f.controller.readPrefs()).homeTimezone, isNull);
     await actions.refreshObservation();
-    await container.pump();
+    await idle();
     expect(prompts.asked, hasLength(1));
 
     prompts.agree = true;
@@ -329,6 +378,7 @@ void main() {
       (s) => !s.busy && s.snapshot?.currentTimezone == 'America/New_York',
     );
     expect(prompts.asked, hasLength(2));
+    expect(state().prefs.homeTimezone, 'Europe/Paris');
   });
 
   test('an answer that comes after the proxy stopped changes nothing; one '
@@ -338,18 +388,15 @@ void main() {
     await actions.refresh();
     await actions.setEnabled(true);
     final runtime = container.read(runTimeProvider.notifier)..value = 1;
-    await until((s) => s.detectedExitProfile != null);
-    await container.pump();
-    expect(prompts.asked, hasLength(1));
+    await eventually(() => prompts.asked.isNotEmpty);
     traces = {AiTraceTarget.claude: 'ip=192.0.2.10\nloc=KR'};
     await actions.refreshObservation();
-    await container.pump();
+    await idle();
     expect(state().detectedExitProfile?.timezone, 'Asia/Seoul');
     expect(prompts.asked, hasLength(1));
     runtime.value = null;
     hold.complete(true);
-    await container.pump();
-    await Future<void>.delayed(Duration.zero);
+    await idle();
     expect(f.mac.writes, isNot(contains('timezone')));
     expect(f.mac.values['timezone'], 'Europe/Paris');
   });
@@ -361,9 +408,15 @@ void main() {
       requestGeo = (url, _, _) =>
           (pending[url.pathSegments.last] ??= Completer()).future;
       final runtime = container.read(runTimeProvider.notifier)..value = 1;
-      ips.publish(const IpInfo(ip: '192.0.2.1', countryCode: 'US'));
+      Future<void> exitAt(String ip) async {
+        traces = {AiTraceTarget.claude: 'ip=$ip\nloc=CA'};
+        unawaited(actions.refreshObservation());
+        await eventually(() => pending.containsKey(ip));
+      }
+
+      await exitAt('192.0.2.1');
       expect(state().resolvingExitGeo, true);
-      ips.publish(const IpInfo(ip: '192.0.2.2', countryCode: 'CA'));
+      await exitAt('192.0.2.2');
       const result = (
         status: 200,
         body: '{"location":{"timezone":"America/Toronto"}}',
@@ -371,12 +424,12 @@ void main() {
       pending['192.0.2.2']!.complete(result);
       await until((s) => !s.resolvingExitGeo);
       pending['192.0.2.1']!.complete(result);
-      await container.pump();
+      await idle();
       expect(state().detectedExitProfile?.exitIp, '192.0.2.2');
-      ips.publish(const IpInfo(ip: '192.0.2.3', countryCode: 'CA'));
+      await exitAt('192.0.2.3');
       runtime.value = null;
       pending['192.0.2.3']!.complete(result);
-      await container.pump();
+      await idle();
       expect(state().resolvingExitGeo, false);
       expect(state().detectedExitProfile, isNull);
     },
@@ -472,36 +525,61 @@ void main() {
       fromLanguage: 'en-US',
       toLanguage: 'fr',
     ));
+    expect((await f.controller.readPrefs()).homeTimezone, 'Europe/Paris');
     expect(ips.tracked, isEmpty);
     final writes = f.mac.writes.length;
     await actions.refreshObservation();
-    await container.pump();
+    await idle();
     expect(f.mac.writes, hasLength(writes));
   });
 
-  test(
-    'start puts back what an earlier run left applied, unless the proxy runs '
-    'or is about to',
-    () async {
-      await f.controller.applyRegion(EnvironmentRegion.jp);
-      await f.controller.savePrefs(const EnvironmentGuardPrefs(enabled: true));
-      setup.wants = true;
-      await actions.start();
-      expect(state().prefs.enabled, true);
-      expect(f.mac.values['timezone'], 'Asia/Tokyo');
-      setup.wants = false;
-      await actions.start();
-      expect(f.mac.values['timezone'], 'Asia/Tokyo');
+  test('a restore goes to the pinned local zone, not to the zone another '
+      'app had set before the guard changed it', () async {
+    await actions.refresh();
+    await actions.setHomeTimezone('Asia/Shanghai');
+    expect((await f.controller.readPrefs()).homeTimezone, 'Asia/Shanghai');
+    f.mac.values['timezone'] = 'America/Los_Angeles';
+    await actions.setEnabled(true);
+    container.read(runTimeProvider.notifier).value = 1;
+    await until(
+      (s) => !s.busy && s.snapshot?.currentTimezone == 'America/New_York',
+    );
+    expect(prompts.asked.single.$2.fromTimezone, 'America/Los_Angeles');
+    expect(prompts.homes.single, 'Asia/Shanghai');
+    await actions.setEnabled(false);
+    expect(f.mac.values['timezone'], 'Asia/Shanghai');
+    expect(prompts.restores.single.$2.toTimezone, 'Asia/Shanghai');
+    expect(state().prefs.homeTimezone, 'Asia/Shanghai');
 
-      final next = launch();
-      await next.read(macEnvironmentProvider.notifier).start();
-      expect(next.read(macEnvironmentProvider).hasPendingRestore, false);
-      expect(f.mac.values['timezone'], 'Europe/Paris');
-      expect(f.journal.existsSync(), false);
-      expect(prompts.restores.single.$1, GuardRestoreCause.leftover);
-      expect(prompts.restores.single.$2.fromTimezone, 'Asia/Tokyo');
-    },
-  );
+    f.mac.missingZones.add('Mars/Base');
+    await actions.setHomeTimezone('Mars/Base');
+    expect(state().error, contains('Mars/Base'));
+    expect(state().prefs.homeTimezone, 'Asia/Shanghai');
+  });
+
+  test('start changes nothing: what an earlier run left applied stays, and '
+      'what its exit prompt has since put back leaves the journal', () async {
+    await f.controller.applyRegion(EnvironmentRegion.jp);
+    await f.controller.savePrefs(const EnvironmentGuardPrefs(enabled: true));
+    await actions.start();
+    expect(state().prefs.enabled, true);
+    expect(state().prefs.homeTimezone, 'Europe/Paris');
+    expect(state().hasPendingRestore, true);
+    expect(f.mac.values['timezone'], 'Asia/Tokyo');
+    expect(f.mac.writes.where((key) => key == 'timezone'), hasLength(1));
+
+    await actions.restoreOnExit();
+    expect(f.mac.detached.single.keys, ['timezone', 'autoTimezone']);
+    expect(f.journal.existsSync(), true);
+    f.mac.values.addAll(f.mac.detached.single);
+    final writes = f.mac.writes.length;
+    final next = launch();
+    await next.read(macEnvironmentProvider.notifier).start();
+    expect(next.read(macEnvironmentProvider).hasPendingRestore, false);
+    expect(f.journal.existsSync(), false);
+    expect(f.mac.writes, hasLength(writes));
+    expect(prompts.restores, isEmpty);
+  });
 
   test('a stop puts the environment back after the delay; a restart inside it '
       'keeps the environment', () async {
@@ -925,7 +1003,6 @@ void main() {
         (_, _) {},
       );
       final result = subscription.read();
-      expect(result.exit?.countryCode, 'GB');
       expect(
         result.services[ServiceTarget.gemini]?.value?.status,
         ServiceProbeStatus.restricted,

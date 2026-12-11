@@ -1,7 +1,8 @@
 import 'package:fl_clash/features/mac_environment/mac_environment_models.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_provider.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_status.dart';
-import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/l10n/l10n.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _newYork = EnvironmentProfile(
@@ -13,7 +14,6 @@ const _newYork = EnvironmentProfile(
   exitIp: '198.51.100.42',
 );
 const _safe = GuardNetworkChecks(tun: true, ipv6Off: true);
-const _exit = IpInfo(ip: '198.51.100.42', countryCode: 'US');
 
 EnvironmentSnapshot _system({
   String timezone = 'America/New_York',
@@ -50,15 +50,9 @@ AiExitObservation _observed({
 
 AiGuardStatus _resolve(
   MacEnvironmentState state, {
-  IpInfo? exit = _exit,
   GuardNetworkChecks network = _safe,
   bool running = true,
-}) => resolveAiGuardStatus(
-  state: state,
-  exit: exit,
-  network: network,
-  running: running,
-);
+}) => resolveAiGuardStatus(state: state, network: network, running: running);
 
 void main() {
   test('nothing applied and no exit detected is idle', () {
@@ -66,11 +60,11 @@ void main() {
       MacEnvironmentState(
         snapshot: _system(timezone: 'Asia/Shanghai', chromePolicy: null),
       ),
-      exit: null,
       running: false,
     );
 
     expect(status.tone, AiGuardTone.idle);
+    expect(status.exit, GuardExitState.stopped);
     expect(status[GuardCheckId.exit].status, GuardCheckStatus.unknown);
     expect(status[GuardCheckId.timezone].status, GuardCheckStatus.unknown);
     expect(status[GuardCheckId.timezone].actual, 'Asia/Shanghai');
@@ -167,25 +161,61 @@ void main() {
     expect(forced[GuardCheckId.chrome].actual, 'en-US');
   });
 
-  test('an exit outside the applied region is flagged before it is '
-      'located', () {
-    final status = _resolve(
-      MacEnvironmentState(
-        snapshot: _system(
-          timezone: 'Europe/London',
-          language: 'en-GB',
-          chromePolicy: const ['en-GB', 'en'],
-          journal: EnvironmentJournal(region: 'UK'),
+  test('without an AI exit abroad nothing is compared, whatever was applied '
+      'before, and the headline says why', () {
+    final strings = lookupAppLocalizations(const Locale('en'));
+    final applied = MacEnvironmentState(
+      snapshot: _system(
+        timezone: 'Asia/Shanghai',
+        language: 'zh-Hans-CN',
+        chromePolicy: null,
+        journal: EnvironmentJournal(
+          original: const {'timezone': 'Asia/Shanghai'},
+          target: const {'timezone': 'Europe/London'},
+          region: 'UK',
         ),
       ),
-      exit: const IpInfo(ip: '192.0.2.1', countryCode: 'JP'),
-      running: false,
+      observation: _observed(),
+      prefs: const EnvironmentGuardPrefs(enabled: true),
     );
 
-    expect(status.tone, AiGuardTone.attention);
-    expect(status[GuardCheckId.exit].status, GuardCheckStatus.warning);
-    expect(status[GuardCheckId.exit].expected, 'GB');
-    expect(status[GuardCheckId.timezone].status, GuardCheckStatus.ok);
+    final none = _resolve(applied);
+    expect(none.tone, AiGuardTone.idle);
+    expect(none.exit, GuardExitState.none);
+    expect(none.issues, 0);
+    for (final id in [
+      GuardCheckId.exit,
+      GuardCheckId.timezone,
+      GuardCheckId.language,
+      GuardCheckId.chrome,
+    ]) {
+      expect(none[id].status, GuardCheckStatus.unknown);
+      expect(none[id].expected, isNull);
+    }
+    expect(none[GuardCheckId.timezone].actual, 'Asia/Shanghai');
+    expect(none.headline(strings), 'No AI exit abroad');
+
+    final resolving = _resolve(applied.copyWith(observing: true));
+    expect(resolving.exit, GuardExitState.resolving);
+    expect(resolving.headline(strings), 'Checking the AI exit…');
+    expect(
+      _resolve(applied.copyWith(observation: null)).exit,
+      GuardExitState.resolving,
+    );
+
+    final stopped = _resolve(applied, running: false);
+    expect(stopped.exit, GuardExitState.stopped);
+    expect(stopped.headline(strings), 'Proxy off');
+
+    final off = _resolve(
+      applied.copyWith(prefs: const EnvironmentGuardPrefs()),
+      running: false,
+    );
+    expect(off.headline(strings), 'Auto-match is off');
+
+    final found = _resolve(applied.copyWith(detectedExitProfile: _newYork));
+    expect(found.exit, GuardExitState.found);
+    expect(found.headline(strings), strings.macEnvStatusAttention);
   });
 
   test('this app\'s TUN and IPv6 only count while its proxy runs', () {

@@ -7869,7 +7869,7 @@ abstract class AppLocalizations {
   /// No description provided for @macEnvFollowProxyDesc.
   ///
   /// In en, this message translates to:
-  /// **'While the proxy runs, the time zone, language and Chrome language follow the location of the AI exit IP, and you are asked before each change. They are restored when the proxy stops, this switch is turned off or the app quits. Turning TUN or the system proxy on or off does not affect the time zone.'**
+  /// **'While the proxy runs and the AI exit is abroad, the time zone, language and Chrome language follow where that exit is, and you are asked before each change. They are restored when the proxy stops, this switch is turned off or the app quits. Nothing changes for a direct connection or an exit in mainland China, nor when TUN or the system proxy is turned on or off.'**
   String get macEnvFollowProxyDesc;
 
   /// No description provided for @macEnvStatusOff.
@@ -7977,8 +7977,8 @@ abstract class AppLocalizations {
   /// No description provided for @macEnvChangeHint.
   ///
   /// In en, this message translates to:
-  /// **'Setting the time zone automatically is paused meanwhile. Changing the time zone asks for an administrator password. Everything is restored when the proxy stops, AI Protection is turned off or the app quits.'**
-  String get macEnvChangeHint;
+  /// **'Setting the time zone automatically is paused meanwhile, and changing the time zone asks for an administrator password. When the proxy stops, AI Protection is turned off or the app quits, the time zone goes back to {timezone} and the language to what it was.'**
+  String macEnvChangeHint(Object timezone);
 
   /// No description provided for @macEnvChangeNow.
   ///
@@ -8004,18 +8004,6 @@ abstract class AppLocalizations {
   /// **'{service} exit'**
   String macEnvExitOfAi(Object service);
 
-  /// No description provided for @macEnvExitGeneral.
-  ///
-  /// In en, this message translates to:
-  /// **'General exit'**
-  String get macEnvExitGeneral;
-
-  /// No description provided for @macEnvExitGeneralHint.
-  ///
-  /// In en, this message translates to:
-  /// **'No AI exit found; AI services may see a different exit'**
-  String get macEnvExitGeneralHint;
-
   /// No description provided for @macEnvRestoredTitle.
   ///
   /// In en, this message translates to:
@@ -8025,20 +8013,50 @@ abstract class AppLocalizations {
   /// No description provided for @macEnvRestoredStopped.
   ///
   /// In en, this message translates to:
-  /// **'The proxy stopped, so the time zone and language are back to what they were before the change.'**
+  /// **'The proxy stopped, so the time zone is back to your local one and the language to what it was.'**
   String get macEnvRestoredStopped;
 
   /// No description provided for @macEnvRestoredOff.
   ///
   /// In en, this message translates to:
-  /// **'AI Protection is off, so the time zone and language are back to what they were before the change.'**
+  /// **'AI Protection is off, so the time zone is back to your local one and the language to what it was.'**
   String get macEnvRestoredOff;
 
-  /// No description provided for @macEnvRestoredLeftover.
+  /// No description provided for @macEnvNoAiExit.
   ///
   /// In en, this message translates to:
-  /// **'The last session quit before restoring, so the time zone and language have now been put back.'**
-  String get macEnvRestoredLeftover;
+  /// **'No AI exit abroad'**
+  String get macEnvNoAiExit;
+
+  /// No description provided for @macEnvNoAiExitHint.
+  ///
+  /// In en, this message translates to:
+  /// **'No AI exit abroad was found (AI traffic went direct, the exit is in mainland China, or the check failed), so nothing is changed.'**
+  String get macEnvNoAiExitHint;
+
+  /// No description provided for @macEnvHomeZone.
+  ///
+  /// In en, this message translates to:
+  /// **'Local time zone'**
+  String get macEnvHomeZone;
+
+  /// No description provided for @macEnvHomeZoneDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Where the time zone goes back to when the proxy stops, AI Protection is turned off or the app quits. Recorded at the first change; edit it if it is wrong.'**
+  String get macEnvHomeZoneDesc;
+
+  /// No description provided for @macEnvHomeZoneHint.
+  ///
+  /// In en, this message translates to:
+  /// **'For example Asia/Shanghai'**
+  String get macEnvHomeZoneHint;
+
+  /// No description provided for @macEnvStillApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings changed earlier are still in place'**
+  String get macEnvStillApplied;
 
   /// No description provided for @macEnvRunDiagnostics.
   ///
@@ -8157,13 +8175,13 @@ abstract class AppLocalizations {
   /// No description provided for @macEnvResolvingExit.
   ///
   /// In en, this message translates to:
-  /// **'Resolving exit IP time zone…'**
+  /// **'Checking the AI exit…'**
   String get macEnvResolvingExit;
 
   /// No description provided for @macEnvNoExitHint.
   ///
   /// In en, this message translates to:
-  /// **'Start the proxy and pick a node to detect its exit IP time zone and language.'**
+  /// **'Once the proxy runs, you are asked whether the time zone and language should follow where the AI exit is. Nothing changes for a direct connection or an exit in mainland China.'**
   String get macEnvNoExitHint;
 
   /// No description provided for @macEnvManualPreset.

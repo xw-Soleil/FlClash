@@ -1,8 +1,11 @@
 import 'package:fl_clash/features/mac_environment/mac_environment_models.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_provider.dart';
-import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/l10n/l10n.dart';
 
 enum AiGuardTone { protected, attention, leak, idle }
+
+/// Whether there is an AI exit abroad to compare the system against.
+enum GuardExitState { stopped, resolving, none, found }
 
 enum GuardCheckId {
   exit,
@@ -34,6 +37,8 @@ class GuardCheck {
 class AiGuardStatus {
   const AiGuardStatus({
     required this.tone,
+    required this.exit,
+    required this.enabled,
     required this.checks,
     required this.network,
     required this.dnsOwner,
@@ -41,6 +46,8 @@ class AiGuardStatus {
   });
 
   final AiGuardTone tone;
+  final GuardExitState exit;
+  final bool enabled;
   final List<GuardCheck> checks;
   final GuardNetworkChecks network;
   final GuardDnsOwner dnsOwner;
@@ -56,6 +63,21 @@ class AiGuardStatus {
             check.status == GuardCheckStatus.error,
       )
       .length;
+
+  String headline(AppLocalizations strings) => switch (tone) {
+    AiGuardTone.protected => strings.macEnvStatusProtected,
+    AiGuardTone.attention => strings.macEnvStatusAttention,
+    AiGuardTone.leak => strings.macEnvStatusLeak,
+    AiGuardTone.idle when !enabled => strings.macEnvStatusOff,
+    AiGuardTone.idle => exitText(strings),
+  };
+
+  /// What stands in for the exit while there is none.
+  String exitText(AppLocalizations strings) => switch (exit) {
+    GuardExitState.stopped => strings.macEnvProxyInactive,
+    GuardExitState.resolving => strings.macEnvResolvingExit,
+    GuardExitState.none || GuardExitState.found => strings.macEnvNoAiExit,
+  };
 }
 
 GuardCheck _compare(GuardCheckId id, String? expected, String? actual) {
@@ -100,12 +122,12 @@ String? _ownChromeLanguage(MacEnvironmentState state, String? expected) {
       own.firstOrNull;
 }
 
-/// What the system should match is the exit the proxy shows now, or failing
-/// that the environment last applied. [running] is this app's own proxy: its
-/// TUN, IPv6 and competing proxies only matter while it carries the traffic.
+/// The system is compared with the AI exit abroad and with nothing else:
+/// without one, direct traffic included, no row claims a difference.
+/// [running] is this app's own proxy: its TUN, IPv6 and competing proxies
+/// only matter while it carries the traffic.
 AiGuardStatus resolveAiGuardStatus({
   required MacEnvironmentState state,
-  required IpInfo? exit,
   required GuardNetworkChecks network,
   required bool running,
 }) {
@@ -114,18 +136,17 @@ AiGuardStatus resolveAiGuardStatus({
   final detected = state.detectedExitProfile;
   final observation = state.observation;
   final drift = observation?.hasIpDrift ?? false;
-  final exitValue = detected?.exitIp != null
-      ? '${detected!.countryCode} · ${detected.exitIp}'
-      : exit == null
-      ? null
-      : '${exit.countryCode} · ${exit.ip}';
-  final language = detected?.language ?? snapshot?.targetLanguage;
+  final exit = detected != null
+      ? GuardExitState.found
+      : !running
+      ? GuardExitState.stopped
+      : observation == null || state.observing || state.resolvingExitGeo
+      ? GuardExitState.resolving
+      : GuardExitState.none;
+  final language = detected?.language;
   final forcedChrome = (values['chromePolicy'] as List?)?.firstOrNull
       ?.toString();
   final ownChrome = forcedChrome ?? _ownChromeLanguage(state, language);
-  final wrongCountry =
-      detected == null &&
-      snapshot?.exitCheck(exit?.countryCode).matches == false;
   final dnsOwner = running && network.tun
       ? GuardDnsOwner.tun
       : (state.dns ?? const []).any(_isTunResolver)
@@ -141,17 +162,18 @@ AiGuardStatus resolveAiGuardStatus({
   final checks = [
     GuardCheck(
       GuardCheckId.exit,
-      exitValue == null
+      detected == null
           ? GuardCheckStatus.unknown
-          : drift || wrongCountry
+          : drift
           ? GuardCheckStatus.warning
           : GuardCheckStatus.ok,
-      actual: exitValue,
-      expected: wrongCountry ? snapshot?.targetCountryCode : null,
+      actual: detected == null
+          ? null
+          : [detected.countryCode, ?detected.exitIp].join(' · '),
     ),
     _compare(
       GuardCheckId.timezone,
-      detected?.timezone ?? snapshot?.targetTimezone,
+      detected?.timezone,
       snapshot?.currentTimezone,
     ),
     _compare(GuardCheckId.language, language, snapshot?.currentLanguage),
@@ -191,7 +213,6 @@ AiGuardStatus resolveAiGuardStatus({
     ),
   ];
 
-  final timezone = checks[1];
   final unmatched = checks
       .sublist(1, 4)
       .any((check) => check.status == GuardCheckStatus.warning);
@@ -205,16 +226,16 @@ AiGuardStatus resolveAiGuardStatus({
             drift ||
             (running && conflicts.isNotEmpty) ||
             unmatched ||
-            wrongCountry ||
             traceFailed ||
             unprotected
       ? AiGuardTone.attention
-      : timezone.status == GuardCheckStatus.ok ||
-            snapshot?.targetTimezone != null
+      : detected != null
       ? AiGuardTone.protected
       : AiGuardTone.idle;
   return AiGuardStatus(
     tone: tone,
+    exit: exit,
+    enabled: state.prefs.enabled,
     checks: checks,
     network: network,
     dnsOwner: dnsOwner,

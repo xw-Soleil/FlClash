@@ -4219,7 +4219,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get macEnvFollowProxyDesc =>
-      '代理运行时，按 AI 出口 IP 所在地设置时区、语言和 Chrome 语言，更改前会先询问；停止代理、关闭此开关或退出应用时还原。打开或关闭 TUN、系统代理不影响时区。';
+      '代理运行且 AI 出口在境外时，按出口所在地更改时区、语言和 Chrome 语言，更改前会先询问；停止代理、关闭此开关或退出应用时还原。直连或出口在中国大陆时不做更改，打开或关闭 TUN、系统代理也不影响时区。';
 
   @override
   String get macEnvStatusOff => '自动匹配已关闭';
@@ -4281,8 +4281,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get macEnvChangeTitle => '更改系统时区和语言？';
 
   @override
-  String get macEnvChangeHint =>
-      '将暂时关闭“自动设置时区”。更改时区需要输入管理员密码；停止代理、关闭 AI 防护或退出应用时自动还原。';
+  String macEnvChangeHint(Object timezone) {
+    return '将暂时关闭“自动设置时区”，更改时区需要输入管理员密码。停止代理、关闭 AI 防护或退出应用时，时区还原为 $timezone，语言还原为更改前的设置。';
+  }
 
   @override
   String get macEnvChangeNow => '更改';
@@ -4301,22 +4302,33 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get macEnvExitGeneral => '通用出口';
-
-  @override
-  String get macEnvExitGeneralHint => '未取得 AI 出口，可能与 AI 服务实际看到的出口不同';
-
-  @override
   String get macEnvRestoredTitle => '已还原系统设置';
 
   @override
-  String get macEnvRestoredStopped => '代理已停止，时区和语言已还原为更改前的设置。';
+  String get macEnvRestoredStopped => '代理已停止，时区已还原为本地时区，语言已还原为更改前的设置。';
 
   @override
-  String get macEnvRestoredOff => 'AI 防护已关闭，时区和语言已还原为更改前的设置。';
+  String get macEnvRestoredOff => 'AI 防护已关闭，时区已还原为本地时区，语言已还原为更改前的设置。';
 
   @override
-  String get macEnvRestoredLeftover => '上次退出时未能还原，现已将时区和语言还原为更改前的设置。';
+  String get macEnvNoAiExit => '未检测到境外 AI 出口';
+
+  @override
+  String get macEnvNoAiExitHint =>
+      '没有取得境外的 AI 出口（AI 流量走了直连、出口在中国大陆，或检测失败），不做任何更改。';
+
+  @override
+  String get macEnvHomeZone => '本地时区';
+
+  @override
+  String get macEnvHomeZoneDesc =>
+      '停止代理、关闭 AI 防护或退出应用时，时区还原到这里。首次更改时区时自动记录，可手动修改。';
+
+  @override
+  String get macEnvHomeZoneHint => '例如 Asia/Shanghai';
+
+  @override
+  String get macEnvStillApplied => '上次更改的设置尚未还原';
 
   @override
   String get macEnvRunDiagnostics => '开始全面诊断';
@@ -4382,10 +4394,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get macEnvSyncToExit => '按当前出口 IP 同步';
 
   @override
-  String get macEnvResolvingExit => '正在解析出口 IP 时区…';
+  String get macEnvResolvingExit => '正在检测 AI 出口…';
 
   @override
-  String get macEnvNoExitHint => '请先启动代理并选择节点，程序将自动识别出口 IP 对应的精确时区与语言。';
+  String get macEnvNoExitHint =>
+      '启动代理后，会按 AI 出口所在地询问是否更改时区和语言；直连或出口在中国大陆时不做更改。';
 
   @override
   String get macEnvManualPreset => '手动指定地区（备选）';

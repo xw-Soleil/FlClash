@@ -5,9 +5,9 @@ class GuardStatusCard extends StatelessWidget {
     super.key,
     required this.state,
     required this.status,
-    required this.running,
     required this.writable,
     required this.onToggleEnabled,
+    required this.onEditHome,
     required this.onSyncToExit,
     required this.onRestoreAll,
     required this.onOpenBrowser,
@@ -16,9 +16,9 @@ class GuardStatusCard extends StatelessWidget {
 
   final MacEnvironmentState state;
   final AiGuardStatus status;
-  final bool running;
   final bool writable;
   final ValueChanged<bool> onToggleEnabled;
+  final ValueChanged<String?> onEditHome;
   final ValueChanged<EnvironmentProfile> onSyncToExit;
   final VoidCallback onRestoreAll;
   final VoidCallback onOpenBrowser;
@@ -30,39 +30,24 @@ class GuardStatusCard extends StatelessWidget {
     final colors = context.colorScheme;
     final tone = status.tone;
     final (badgeFill, badgeFg, accent) = _toneColors(colors, tone);
-    final snapshot = state.snapshot;
     final detected = state.detectedExitProfile;
-    final region = snapshot?.targetRegion;
-    final (glyph, headline) = switch (tone) {
-      AiGuardTone.protected => (
-        AppGlyphs.verified,
-        strings.macEnvStatusProtected,
-      ),
-      AiGuardTone.attention => (
-        AppGlyphs.warning,
-        strings.macEnvStatusAttention,
-      ),
-      AiGuardTone.leak => (AppGlyphs.error, strings.macEnvStatusLeak),
-      AiGuardTone.idle => (
-        AppGlyphs.lock,
-        !state.prefs.enabled
-            ? strings.macEnvStatusOff
-            : running
-            ? strings.macEnvResolvingExit
-            : strings.macEnvProxyInactive,
-      ),
+    final home = state.prefs.homeTimezone ?? state.snapshot?.currentTimezone;
+    final glyph = switch (tone) {
+      AiGuardTone.protected => AppGlyphs.verified,
+      AiGuardTone.attention => AppGlyphs.warning,
+      AiGuardTone.leak => AppGlyphs.error,
+      AiGuardTone.idle => AppGlyphs.lock,
     };
-    final place = detected != null
-        ? '${formatProfileLocation(detected)} · ${detected.timezone}'
-        : region != null
-        ? '${region.label(strings)} (${region.code})'
-        : switch (snapshot?.targetCountryCode) {
-            final code? => [code, ?snapshot?.targetTimezone].join(' · '),
-            null => null,
-          };
     final checkedAt = state.observation?.checkedAt;
     final subtitle = [
-      place ?? strings.macEnvNoExitHint,
+      if (detected != null)
+        '${formatProfileLocation(detected)} · ${detected.timezone}'
+      else if (state.hasPendingRestore)
+        strings.macEnvStillApplied
+      else if (status.exit == GuardExitState.stopped)
+        strings.macEnvNoExitHint
+      else if (status.exit == GuardExitState.none)
+        strings.macEnvNoAiExitHint,
       if (checkedAt != null) strings.macEnvCheckedAt(_formatClock(checkedAt)),
     ].join(' · ');
     final differs = [
@@ -101,27 +86,39 @@ class GuardStatusCard extends StatelessWidget {
                   spacing: 3,
                   children: [
                     Text(
-                      headline,
+                      status.headline(strings),
                       style: AppTextStyle.title3.of(context, emphasized: true),
                     ),
-                    Text(
-                      subtitle,
-                      style: AppTextStyle.footnote
-                          .of(context)
-                          .toTabular
-                          .copyWith(color: colors.onSurfaceVariant),
-                    ),
+                    if (subtitle.isNotEmpty)
+                      Text(
+                        subtitle,
+                        style: AppTextStyle.footnote
+                            .of(context)
+                            .toTabular
+                            .copyWith(color: colors.onSurfaceVariant),
+                      ),
                   ],
                 ),
               ),
             ],
           ),
           _Block(
-            child: _SwitchRow(
-              title: strings.macEnvFollowProxy,
-              subtitle: strings.macEnvFollowProxyDesc,
-              value: state.prefs.enabled,
-              onChanged: idle ? null : onToggleEnabled,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [
+                _SwitchRow(
+                  title: strings.macEnvFollowProxy,
+                  subtitle: strings.macEnvFollowProxyDesc,
+                  value: state.prefs.enabled,
+                  onChanged: idle ? null : onToggleEnabled,
+                ),
+                const Divider(),
+                _HomeZoneRow(
+                  zone: home,
+                  onEdit: idle ? null : () => onEditHome(home),
+                ),
+              ],
             ),
           ),
           if (state.error case final error?)
@@ -166,6 +163,63 @@ class GuardStatusCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _HomeZoneRow extends StatelessWidget {
+  const _HomeZoneRow({required this.zone, required this.onEdit});
+
+  final String? zone;
+  final VoidCallback? onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.appLocalizations;
+    final colors = context.colorScheme;
+    return Row(
+      spacing: 12,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 2,
+            children: [
+              Wrap(
+                spacing: 10,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    strings.macEnvHomeZone,
+                    style: AppTextStyle.subheadline.of(
+                      context,
+                      emphasized: true,
+                    ),
+                  ),
+                  Text(
+                    zone ?? strings.unknown,
+                    style: AppTextStyle.subheadline
+                        .of(context)
+                        .toTabular
+                        .copyWith(color: colors.primary),
+                  ),
+                ],
+              ),
+              Text(
+                strings.macEnvHomeZoneDesc,
+                style: AppTextStyle.caption1
+                    .of(context)
+                    .copyWith(color: colors.onSurfaceVariant),
+              ),
+            ],
+          ),
+        ),
+        TonalButton(
+          size: TonalButtonSize.compact,
+          label: strings.edit,
+          onPressed: onEdit,
+        ),
+      ],
     );
   }
 }

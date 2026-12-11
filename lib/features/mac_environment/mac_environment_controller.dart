@@ -65,6 +65,27 @@ class MacEnvironmentController {
       ? _file.safeDelete()
       : writeEnvironmentJson(_file, journal.toJson());
 
+  /// The first zone the guard moves the system away from is the user's own.
+  Future<void> _rememberHome(Object? zone) async {
+    final prefs = await readPrefs();
+    if (prefs.homeTimezone != null || zone is! String) return;
+    await writeEnvironmentJson(
+      _prefs,
+      prefs.copyWith(homeTimezone: zone).toJson(),
+    );
+  }
+
+  /// What is still owed, with the time zone going back to the user's own
+  /// rather than to whatever the system held when the guard changed it.
+  Future<Map<String, Object?>> _owed(EnvironmentJournal journal) async {
+    final remaining = Map.of(journal.original);
+    final home = (await readPrefs()).homeTimezone;
+    if (home != null && remaining.containsKey('timezone')) {
+      remaining['timezone'] = home;
+    }
+    return remaining;
+  }
+
   Future<EnvironmentSnapshot> current() => _serial(() async {
     final journal = await _journal();
     final values = <String, Object?>{};
@@ -101,6 +122,9 @@ class MacEnvironmentController {
     String? chromeProfile,
     ChromeLanguageMode chromeLanguageMode = ChromeLanguageMode.policy,
   }) => _serial(() async {
+    await _rememberHome(
+      (await _journal()).original['timezone'] ?? await adapter.read('timezone'),
+    );
     var timezone = profile.timezone;
     if (!await adapter.hasTimezone(timezone)) {
       final fallback = EnvironmentProfile.defaultTimezoneForCountry(
@@ -328,10 +352,21 @@ class MacEnvironmentController {
     );
   }
 
+  /// A launch finds in the journal what the prompt left at the last exit
+  /// has since put back. This drops it without writing anything.
+  Future<void> settle() => _serial(() async {
+    final journal = await _journal();
+    await _rememberHome(journal.original['timezone']);
+    final remaining = await _owed(journal);
+    if (remaining.isEmpty) return;
+    await _privilegedBatch(remaining, []);
+    await _saveRemaining(journal, remaining);
+  });
+
   Future<void> restore({String? exactKey}) => _serial(() async {
     await adapter.preflight([]);
     final journal = await _journal();
-    final remaining = Map.of(journal.original);
+    final remaining = await _owed(journal);
     Future<void> save() => _saveRemaining(journal, remaining);
 
     if (remaining.isEmpty) return _save(journal);
@@ -360,7 +395,7 @@ class MacEnvironmentController {
   Future<void> restoreOnExit() => _serial(() async {
     await adapter.preflight([]);
     final journal = await _journal();
-    final remaining = Map.of(journal.original);
+    final remaining = await _owed(journal);
     if (remaining.isEmpty) return;
     await _restoreUserKeys(
       remaining,

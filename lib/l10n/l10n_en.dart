@@ -4475,7 +4475,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get macEnvFollowProxyDesc =>
-      'While the proxy runs, the time zone, language and Chrome language follow the location of the AI exit IP, and you are asked before each change. They are restored when the proxy stops, this switch is turned off or the app quits. Turning TUN or the system proxy on or off does not affect the time zone.';
+      'While the proxy runs and the AI exit is abroad, the time zone, language and Chrome language follow where that exit is, and you are asked before each change. They are restored when the proxy stops, this switch is turned off or the app quits. Nothing changes for a direct connection or an exit in mainland China, nor when TUN or the system proxy is turned on or off.';
 
   @override
   String get macEnvStatusOff => 'Auto-match is off';
@@ -4541,8 +4541,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get macEnvChangeTitle => 'Change the system time zone and language?';
 
   @override
-  String get macEnvChangeHint =>
-      'Setting the time zone automatically is paused meanwhile. Changing the time zone asks for an administrator password. Everything is restored when the proxy stops, AI Protection is turned off or the app quits.';
+  String macEnvChangeHint(Object timezone) {
+    return 'Setting the time zone automatically is paused meanwhile, and changing the time zone asks for an administrator password. When the proxy stops, AI Protection is turned off or the app quits, the time zone goes back to $timezone and the language to what it was.';
+  }
 
   @override
   String get macEnvChangeNow => 'Change';
@@ -4561,26 +4562,36 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get macEnvExitGeneral => 'General exit';
-
-  @override
-  String get macEnvExitGeneralHint =>
-      'No AI exit found; AI services may see a different exit';
-
-  @override
   String get macEnvRestoredTitle => 'System settings restored';
 
   @override
   String get macEnvRestoredStopped =>
-      'The proxy stopped, so the time zone and language are back to what they were before the change.';
+      'The proxy stopped, so the time zone is back to your local one and the language to what it was.';
 
   @override
   String get macEnvRestoredOff =>
-      'AI Protection is off, so the time zone and language are back to what they were before the change.';
+      'AI Protection is off, so the time zone is back to your local one and the language to what it was.';
 
   @override
-  String get macEnvRestoredLeftover =>
-      'The last session quit before restoring, so the time zone and language have now been put back.';
+  String get macEnvNoAiExit => 'No AI exit abroad';
+
+  @override
+  String get macEnvNoAiExitHint =>
+      'No AI exit abroad was found (AI traffic went direct, the exit is in mainland China, or the check failed), so nothing is changed.';
+
+  @override
+  String get macEnvHomeZone => 'Local time zone';
+
+  @override
+  String get macEnvHomeZoneDesc =>
+      'Where the time zone goes back to when the proxy stops, AI Protection is turned off or the app quits. Recorded at the first change; edit it if it is wrong.';
+
+  @override
+  String get macEnvHomeZoneHint => 'For example Asia/Shanghai';
+
+  @override
+  String get macEnvStillApplied =>
+      'Settings changed earlier are still in place';
 
   @override
   String get macEnvRunDiagnostics => 'Run diagnostics';
@@ -4647,11 +4658,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get macEnvSyncToExit => 'Sync to exit IP';
 
   @override
-  String get macEnvResolvingExit => 'Resolving exit IP time zone…';
+  String get macEnvResolvingExit => 'Checking the AI exit…';
 
   @override
   String get macEnvNoExitHint =>
-      'Start the proxy and pick a node to detect its exit IP time zone and language.';
+      'Once the proxy runs, you are asked whether the time zone and language should follow where the AI exit is. Nothing changes for a direct connection or an exit in mainland China.';
 
   @override
   String get macEnvManualPreset => 'Manual region override';

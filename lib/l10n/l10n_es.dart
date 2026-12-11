@@ -4522,7 +4522,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get macEnvFollowProxyDesc =>
-      'Mientras el proxy está activo, la zona horaria, el idioma y el idioma de Chrome siguen la ubicación de la IP de salida de IA; se pide confirmación antes de cada cambio. Se restauran al detener el proxy, desactivar esta opción o cerrar la app. Activar o desactivar TUN o el proxy del sistema no afecta a la zona horaria.';
+      'Mientras el proxy está activo y la salida de IA está en el extranjero, la zona horaria, el idioma y el idioma de Chrome siguen la ubicación de esa salida; se pide confirmación antes de cada cambio. Se restauran al detener el proxy, desactivar esta opción o cerrar la app. Nada cambia con una conexión directa o una salida en China continental, ni al activar o desactivar TUN o el proxy del sistema.';
 
   @override
   String get macEnvStatusOff => 'La adaptación automática está desactivada';
@@ -4589,8 +4589,9 @@ class AppLocalizationsEs extends AppLocalizations {
       '¿Cambiar la zona horaria y el idioma del sistema?';
 
   @override
-  String get macEnvChangeHint =>
-      'El ajuste automático de la zona horaria se pausa. Cambiar la zona horaria pide una contraseña de administrador. Todo se restaura al detener el proxy, desactivar la protección IA o cerrar la app.';
+  String macEnvChangeHint(Object timezone) {
+    return 'El ajuste automático de la zona horaria se pausa, y cambiar la zona horaria pide una contraseña de administrador. Al detener el proxy, desactivar la protección IA o cerrar la app, la zona horaria vuelve a $timezone y el idioma a su ajuste anterior.';
+  }
 
   @override
   String get macEnvChangeNow => 'Cambiar';
@@ -4609,26 +4610,36 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get macEnvExitGeneral => 'Salida general';
-
-  @override
-  String get macEnvExitGeneralHint =>
-      'No se obtuvo la salida de IA; los servicios de IA pueden ver otra salida';
-
-  @override
   String get macEnvRestoredTitle => 'Ajustes del sistema restaurados';
 
   @override
   String get macEnvRestoredStopped =>
-      'El proxy se detuvo, así que la zona horaria y el idioma han vuelto a sus ajustes anteriores.';
+      'El proxy se detuvo, así que la zona horaria ha vuelto a la local y el idioma a su ajuste anterior.';
 
   @override
   String get macEnvRestoredOff =>
-      'La protección IA está desactivada, así que la zona horaria y el idioma han vuelto a sus ajustes anteriores.';
+      'La protección IA está desactivada, así que la zona horaria ha vuelto a la local y el idioma a su ajuste anterior.';
 
   @override
-  String get macEnvRestoredLeftover =>
-      'La última sesión se cerró sin restaurar; la zona horaria y el idioma se acaban de restaurar.';
+  String get macEnvNoAiExit => 'Sin salida de IA en el extranjero';
+
+  @override
+  String get macEnvNoAiExitHint =>
+      'No se encontró ninguna salida de IA en el extranjero (el tráfico de IA fue directo, la salida está en China continental o la comprobación falló), así que no se cambia nada.';
+
+  @override
+  String get macEnvHomeZone => 'Zona horaria local';
+
+  @override
+  String get macEnvHomeZoneDesc =>
+      'La zona horaria vuelve aquí al detener el proxy, desactivar la protección IA o cerrar la app. Se registra en el primer cambio; edítala si no es correcta.';
+
+  @override
+  String get macEnvHomeZoneHint => 'Por ejemplo, Asia/Shanghai';
+
+  @override
+  String get macEnvStillApplied =>
+      'Los ajustes cambiados antes siguen aplicados';
 
   @override
   String get macEnvRunDiagnostics => 'Ejecutar diagnóstico';
@@ -4695,12 +4706,11 @@ class AppLocalizationsEs extends AppLocalizations {
   String get macEnvSyncToExit => 'Sincronizar con IP de salida';
 
   @override
-  String get macEnvResolvingExit =>
-      'Resolviendo zona horaria de la IP de salida…';
+  String get macEnvResolvingExit => 'Comprobando la salida de IA…';
 
   @override
   String get macEnvNoExitHint =>
-      'Inicia el proxy y elige un nodo para detectar la zona horaria y el idioma de su IP de salida.';
+      'Cuando el proxy esté activo, se te preguntará si la zona horaria y el idioma deben seguir la ubicación de la salida de IA. Nada cambia con una conexión directa o una salida en China continental.';
 
   @override
   String get macEnvManualPreset => 'Selección manual de región';

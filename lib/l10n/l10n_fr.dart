@@ -4525,7 +4525,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get macEnvFollowProxyDesc =>
-      'Tant que le proxy fonctionne, le fuseau horaire, la langue et la langue de Chrome suivent l’emplacement de l’IP de sortie IA ; une confirmation est demandée avant chaque modification. Ils sont rétablis à l’arrêt du proxy, à la désactivation de cette option ou à la fermeture de l’app. Activer ou désactiver TUN ou le proxy système ne change pas le fuseau horaire.';
+      'Tant que le proxy fonctionne et que la sortie IA se trouve à l’étranger, le fuseau horaire, la langue et la langue de Chrome suivent l’emplacement de cette sortie ; une confirmation est demandée avant chaque modification. Ils sont rétablis à l’arrêt du proxy, à la désactivation de cette option ou à la fermeture de l’app. Rien ne change en connexion directe ou si la sortie est en Chine continentale, ni lorsque TUN ou le proxy système est activé ou désactivé.';
 
   @override
   String get macEnvStatusOff => 'L’adaptation automatique est désactivée';
@@ -4592,8 +4592,9 @@ class AppLocalizationsFr extends AppLocalizations {
       'Modifier le fuseau horaire et la langue du système ?';
 
   @override
-  String get macEnvChangeHint =>
-      'Le réglage automatique du fuseau horaire est suspendu. Modifier le fuseau horaire demande un mot de passe administrateur. Tout est rétabli à l’arrêt du proxy, à la désactivation de la protection IA ou à la fermeture de l’app.';
+  String macEnvChangeHint(Object timezone) {
+    return 'Le réglage automatique du fuseau horaire est suspendu, et modifier le fuseau horaire demande un mot de passe administrateur. À l’arrêt du proxy, à la désactivation de la protection IA ou à la fermeture de l’app, le fuseau horaire revient à $timezone et la langue à son réglage d’origine.';
+  }
 
   @override
   String get macEnvChangeNow => 'Modifier';
@@ -4612,26 +4613,36 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get macEnvExitGeneral => 'Sortie générale';
-
-  @override
-  String get macEnvExitGeneralHint =>
-      'Sortie IA introuvable ; les services d’IA peuvent voir une autre sortie';
-
-  @override
   String get macEnvRestoredTitle => 'Réglages système rétablis';
 
   @override
   String get macEnvRestoredStopped =>
-      'Le proxy est arrêté : le fuseau horaire et la langue ont retrouvé leurs réglages d’origine.';
+      'Le proxy est arrêté : le fuseau horaire est revenu à votre fuseau local et la langue à son réglage d’origine.';
 
   @override
   String get macEnvRestoredOff =>
-      'La protection IA est désactivée : le fuseau horaire et la langue ont retrouvé leurs réglages d’origine.';
+      'La protection IA est désactivée : le fuseau horaire est revenu à votre fuseau local et la langue à son réglage d’origine.';
 
   @override
-  String get macEnvRestoredLeftover =>
-      'La dernière session s’est fermée sans rétablir les réglages ; le fuseau horaire et la langue viennent d’être rétablis.';
+  String get macEnvNoAiExit => 'Aucune sortie IA à l’étranger';
+
+  @override
+  String get macEnvNoAiExitHint =>
+      'Aucune sortie IA à l’étranger n’a été trouvée (trafic IA en connexion directe, sortie en Chine continentale ou échec de la vérification) ; rien n’est modifié.';
+
+  @override
+  String get macEnvHomeZone => 'Fuseau horaire local';
+
+  @override
+  String get macEnvHomeZoneDesc =>
+      'Le fuseau horaire y revient à l’arrêt du proxy, à la désactivation de la protection IA ou à la fermeture de l’app. Enregistré lors du premier changement ; modifiez-le s’il est incorrect.';
+
+  @override
+  String get macEnvHomeZoneHint => 'Par exemple Asia/Shanghai';
+
+  @override
+  String get macEnvStillApplied =>
+      'Des réglages modifiés précédemment sont encore en place';
 
   @override
   String get macEnvRunDiagnostics => 'Lancer le diagnostic';
@@ -4698,11 +4709,11 @@ class AppLocalizationsFr extends AppLocalizations {
   String get macEnvSyncToExit => 'Synchroniser sur l\'IP de sortie';
 
   @override
-  String get macEnvResolvingExit => 'Résolution du fuseau de l\'IP de sortie…';
+  String get macEnvResolvingExit => 'Vérification de la sortie IA…';
 
   @override
   String get macEnvNoExitHint =>
-      'Démarrez le proxy et choisissez un nœud pour détecter son fuseau horaire et sa langue.';
+      'Une fois le proxy démarré, il vous est demandé si le fuseau horaire et la langue doivent suivre l’emplacement de la sortie IA. Rien ne change en connexion directe ou si la sortie est en Chine continentale.';
 
   @override
   String get macEnvManualPreset => 'Forçage manuel de région';

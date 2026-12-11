@@ -7,7 +7,7 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-enum GuardRestoreCause { manual, guardOff, proxyStopped, leftover }
+enum GuardRestoreCause { manual, guardOff, proxyStopped }
 
 typedef GuardChange = ({
   String? fromTimezone,
@@ -40,9 +40,7 @@ extension GuardChangeMoves on GuardChange {
 }
 
 String guardExitLabel(AppLocalizations strings, EnvironmentProfile exit) =>
-    exit.fromAiTrace
-    ? strings.macEnvExitOfAi(exit.source!)
-    : strings.macEnvExitGeneral;
+    strings.macEnvExitOfAi(exit.source ?? 'AI');
 
 typedef _Row = (String label, String? from, String to);
 
@@ -56,15 +54,9 @@ List<_Row> _moves(AppLocalizations strings, GuardChange change) => [
 /// Each setting on a line of its own, so a zone name is never broken at its
 /// slash the way running text breaks it.
 class _GuardDialogBody extends StatelessWidget {
-  const _GuardDialogBody({
-    this.lead,
-    this.caution,
-    required this.rows,
-    this.foot,
-  });
+  const _GuardDialogBody({this.lead, required this.rows, this.foot});
 
   final String? lead;
-  final String? caution;
   final List<_Row> rows;
   final String? foot;
 
@@ -82,8 +74,6 @@ class _GuardDialogBody extends StatelessWidget {
       spacing: 10,
       children: [
         if (lead case final text?) Text(text, style: muted),
-        if (caution case final text?)
-          Text(text, style: muted.copyWith(color: colors.warning)),
         DecoratedBox(
           decoration: ShapeDecoration(
             color: SurfaceLevel.block.colorOf(colors),
@@ -134,12 +124,13 @@ class _GuardDialogBody extends StatelessWidget {
   }
 }
 
-/// Names the exit the change follows, so a time zone is never set from an
-/// address the user cannot see.
+/// Names the exit the change follows and the zone a restore goes back to,
+/// so neither is decided from something the user cannot see.
 Future<bool> showGuardChangeDialog({
   BuildContext? context,
   required EnvironmentProfile exit,
   required GuardChange change,
+  String? home,
   (String, String)? detail,
 }) async {
   final confirmed = await dialogs.showCommonDialog<bool>(
@@ -167,12 +158,13 @@ Future<bool> showGuardChangeDialog({
                 formatProfileLocation(exit),
               ].join(' · '),
             ),
-            caution: exit.fromAiTrace ? null : strings.macEnvExitGeneralHint,
             rows: [
               ..._moves(strings, change),
               if (detail case (final label, final value)) (label, null, value),
             ],
-            foot: strings.macEnvChangeHint,
+            foot: strings.macEnvChangeHint(
+              home ?? change.fromTimezone ?? strings.unknown,
+            ),
           ),
         );
       },
@@ -203,7 +195,6 @@ Future<void> showGuardRestoredDialog({
           lead: switch (cause) {
             GuardRestoreCause.proxyStopped => strings.macEnvRestoredStopped,
             GuardRestoreCause.guardOff => strings.macEnvRestoredOff,
-            GuardRestoreCause.leftover => strings.macEnvRestoredLeftover,
             GuardRestoreCause.manual => null,
           },
           rows: _moves(strings, change),
@@ -222,10 +213,11 @@ class GuardPrompts {
 
   Future<bool> confirmChange(
     EnvironmentProfile exit,
-    GuardChange change,
-  ) async {
+    GuardChange change, {
+    String? home,
+  }) async {
     unawaited(windowPort?.show());
-    return showGuardChangeDialog(exit: exit, change: change);
+    return showGuardChangeDialog(exit: exit, change: change, home: home);
   }
 
   Future<void> restored(

@@ -242,6 +242,64 @@ void main() {
   );
 
   test(
+    'the first zone the guard leaves is pinned as the local one; a restore, an '
+    'exit and a launch all go back to it, whatever the journal recorded',
+    () async {
+      final f = Fixture();
+      Future<String?> home() async =>
+          (await f.controller.readPrefs()).homeTimezone;
+      await f.controller.settle();
+      expect(await home(), isNull);
+      expect(f.mac.writes, isEmpty);
+
+      await f.controller.applyRegion(EnvironmentRegion.jp);
+      expect(await home(), 'Europe/Paris');
+      await f.controller.restore();
+      expect(f.mac.values['timezone'], 'Europe/Paris');
+
+      f.mac.values['timezone'] = 'America/Los_Angeles';
+      await f.controller.applyRegion(EnvironmentRegion.jp);
+      expect(
+        (await f.controller.current()).journal.original['timezone'],
+        'America/Los_Angeles',
+      );
+      expect(await home(), 'Europe/Paris');
+      await f.controller.restoreOnExit();
+      expect(f.mac.detached.single['timezone'], 'Europe/Paris');
+
+      final writes = f.mac.writes.length;
+      await f.controller.settle();
+      expect(f.journal.existsSync(), true);
+      f.mac.values.addAll(f.mac.detached.single);
+      await f.controller.settle();
+      expect(f.journal.existsSync(), false);
+      expect(f.mac.writes, hasLength(writes));
+
+      await f.controller.applyRegion(EnvironmentRegion.jp);
+      await f.controller.savePrefs(
+        (await f.controller.readPrefs()).copyWith(
+          homeTimezone: 'Asia/Shanghai',
+        ),
+      );
+      await f.controller.restore();
+      expect(f.mac.values['timezone'], 'Asia/Shanghai');
+      expect(f.journal.existsSync(), false);
+
+      const kept = EnvironmentGuardPrefs(homeTimezone: 'Asia/Shanghai');
+      expect(
+        EnvironmentGuardPrefs.fromJson(kept.toJson()).homeTimezone,
+        'Asia/Shanghai',
+      );
+      expect(
+        EnvironmentGuardPrefs.fromJson(const {
+          'homeTimezone': '../etc',
+        }).homeTimezone,
+        isNull,
+      );
+    },
+  );
+
+  test(
     'policy restores its exact first original after a later apply or failure',
     () async {
       final fixture = Fixture();

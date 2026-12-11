@@ -103,7 +103,6 @@ void main() {
           }),
         ),
         environmentVerificationProvider.overrideWithValue((
-          exit: null,
           services: const {},
           refresh: () {},
         )),

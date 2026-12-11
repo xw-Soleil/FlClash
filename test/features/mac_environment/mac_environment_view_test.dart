@@ -4,7 +4,6 @@ import 'package:fl_clash/features/mac_environment/mac_environment_prompts.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_provider.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_view.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_widgets.dart';
-import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/providers/routed_probe.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -21,6 +20,7 @@ class _Actions extends MacEnvironmentNotifier {
   bool ipDrift = false;
   bool withConflicts = false;
   bool tunResolver = false;
+  bool clean = false;
   List<String>? chromePolicy = const ['en-GB', 'en'];
   EnvironmentProfile? detectedProfile;
   bool resolvingGeo = false;
@@ -35,7 +35,7 @@ class _Actions extends MacEnvironmentNotifier {
       : MacEnvironmentState(
           snapshot: EnvironmentSnapshot(
             EnvironmentJournal(
-              original: {'dns:Wi-Fi': <String>[]},
+              original: {if (!clean) 'dns:Wi-Fi': <String>[]},
               region: 'UK',
             ),
             {
@@ -136,6 +136,12 @@ class _Actions extends MacEnvironmentNotifier {
   Future<void> setEnabled(bool value) async {
     calls.add('enabled:$value');
     state = state.copyWith(prefs: state.prefs.copyWith(enabled: value));
+  }
+
+  @override
+  Future<void> setHomeTimezone(String zone) async {
+    calls.add('home:$zone');
+    state = state.copyWith(prefs: state.prefs.copyWith(homeTimezone: zone));
   }
 
   @override
@@ -240,7 +246,6 @@ void main() {
           if (running) runTimeProvider.overrideWithBuild((_, _) => 1),
           macEnvironmentProvider.overrideWith(() => actions),
           environmentVerificationProvider.overrideWithValue((
-            exit: IpInfo(ip: '192.0.2.1', countryCode: code),
             services: const {
               ServiceTarget.claude: ProbeEntry(
                 phase: ProbePhase.fresh,
@@ -298,8 +303,12 @@ void main() {
     expect(find.text('Direct AI leak detected'), findsWidgets);
     expect(find.text('Consistency checks'), findsOneWidget);
     expect(find.text('Europe/London'), findsWidgets);
-    expect(find.text('JP · 192.0.2.1'), findsOneWidget);
-    expect(find.text('Expected GB'), findsOneWidget);
+    expect(find.text('Proxy off'), findsOneWidget);
+    expect(find.textContaining('Expected'), findsNothing);
+    expect(
+      find.textContaining('Settings changed earlier are still in place'),
+      findsOneWidget,
+    );
     expect(find.text('198.51.100.10'), findsOneWidget);
     expect(find.text('Clash Verge'), findsOneWidget);
     expect(find.textContaining('claude.ai'), findsWidgets);
@@ -372,6 +381,37 @@ void main() {
 
     await tapText(tester, 'Restore applied settings');
     expect(actions.calls.last, 'restore');
+  });
+
+  testWidgets('the local zone a restore goes back to is shown and can be '
+      'corrected; a running proxy with no AI exit abroad says so', (
+    tester,
+  ) async {
+    actions.clean = true;
+    await mount(tester, running: true);
+    expect(find.text('No AI exit abroad'), findsOneWidget);
+    expect(find.textContaining('so nothing is changed'), findsOneWidget);
+    expect(find.textContaining('Expected'), findsNothing);
+    expect(find.text('Local time zone'), findsOneWidget);
+    expect(find.textContaining('Recorded at the first change'), findsOneWidget);
+
+    await tapText(tester, 'Edit');
+    final field = find.descendant(
+      of: find.byType(InputDialog),
+      matching: find.byType(EditableText),
+    );
+    expect(tester.widget<EditableText>(field).controller.text, 'Europe/London');
+    await tester.enterText(field, 'Shanghai');
+    await tester.tap(find.text('Submit'));
+    await tester.pumpAndSettle();
+    expect(find.byType(InputDialog), findsOneWidget);
+    expect(actions.calls, isNot(contains('home:Shanghai')));
+    await tester.enterText(field, ' Asia/Shanghai ');
+    await tester.tap(find.text('Submit'));
+    await tester.pumpAndSettle();
+    expect(find.byType(InputDialog), findsNothing);
+    expect(actions.calls.last, 'home:Asia/Shanghai');
+    expect(find.text('Asia/Shanghai'), findsOneWidget);
   });
 
   const london = EnvironmentProfile(

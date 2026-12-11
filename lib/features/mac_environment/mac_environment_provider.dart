@@ -91,7 +91,6 @@ final _probeSubscription = Provider.autoDispose((ref) {
 });
 
 typedef EnvironmentVerification = ({
-  IpInfo? exit,
   Map<ServiceTarget, ProbeEntry<ServiceCheck>> services,
   void Function() refresh,
 });
@@ -99,12 +98,8 @@ typedef EnvironmentVerification = ({
 final environmentVerificationProvider =
     Provider.autoDispose<EnvironmentVerification>((ref) {
       final refresh = ref.watch(_probeSubscription);
-      final exit = ref.watch(
-        outboundIpProbeProvider.select((s) => s.valueOf(routedOutbound)),
-      );
       final services = ref.watch(serviceStatusProvider);
       return (
-        exit: exit,
         services: {for (final t in _aiTargets) t: services.entryOf(t)},
         refresh: refresh,
       );
@@ -287,14 +282,10 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
     ref.listen(
       outboundIpProbeProvider.select((s) => s.valueOf(routedOutbound)),
       (previous, next) {
-        if (previous?.ip == next?.ip) return;
-        if (previous != null &&
-            ref.read(runTimeProvider) != null &&
-            (state.observing || state.observation?.proxyRunning == true)) {
+        if (previous == null || previous.ip == next?.ip || !_running) return;
+        if (state.observing || state.observation?.proxyRunning == true) {
           _resetObservation(resetBaseline: false);
           unawaited(refreshObservation());
-        } else {
-          unawaited(_resolveActiveExitProfile(routedExit: next));
         }
       },
     );
@@ -431,18 +422,18 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
         : '$done\n${currentAppLocalizations.macEnvReopenApps(apps.join(', '))}';
   }
 
-  /// Loads the saved switch at launch, and puts back an environment a
-  /// previous run left applied while the proxy is not running.
+  /// Loads the saved switch at launch. A change a previous run left applied
+  /// stays as it is: only the proxy stopping, the switch or the user's own
+  /// restore puts it back.
   Future<void> start() async {
     if (_started) return;
     _started = true;
-    await _run(_load);
+    await _run(() async {
+      await (await _controller).settle();
+      await _load();
+    });
     _syncObserveTimer();
-    if (_restoreOwed) {
-      await restore(cause: GuardRestoreCause.leftover);
-    } else if (state.prefs.enabled) {
-      await refreshObservation();
-    }
+    if (state.prefs.enabled) await refreshObservation();
   }
 
   bool get _running => ref.read(runTimeProvider) != null;
@@ -647,6 +638,16 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
   Future<void> setChromeLanguageMode(ChromeLanguageMode mode) =>
       _savePrefs(state.prefs.copyWith(chromeLanguageMode: mode));
 
+  Future<void> setHomeTimezone(String zone) => _run(() async {
+    final controller = await _controller;
+    if (!await controller.adapter.hasTimezone(zone)) {
+      throw MessageException(currentAppLocalizations.macEnvInvalid(zone));
+    }
+    final prefs = state.prefs.copyWith(homeTimezone: zone);
+    await controller.savePrefs(prefs);
+    state = state.copyWith(prefs: prefs);
+  }, notice: () => currentAppLocalizations.done);
+
   Future<List<TrackerInfo>> _connections() => ref
       .read(coreHandlerProvider)
       .getConnectionsWith((connections) => connections);
@@ -678,68 +679,66 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
     }
   }
 
-  Future<void> _resolveActiveExitProfile({
-    IpInfo? routedExit,
-    bool autoMatch = true,
-  }) async {
+  static bool _domestic(String? countryCode) =>
+      countryCode?.toUpperCase() == 'CN';
+
+  /// Only the exit an AI service reports counts, and only abroad: a mainland
+  /// address is the direct connection, which the system must not follow.
+  Future<void> _resolveActiveExitProfile({bool autoMatch = true}) async {
     final id = ++_geoId;
-    final running = ref.read(runTimeProvider) != null;
-    final routed =
-        routedExit ?? ref.read(outboundIpProbeProvider).valueOf(routedOutbound);
     final traces = state.observation?.traces;
-    final trace = running
+    final trace = _running
         ? [traces?[AiTraceTarget.claude], traces?[AiTraceTarget.chatgpt]]
               .whereType<AiExitTraceResult>()
-              .where((trace) => trace.ok)
+              .where((trace) => trace.ok && !_domestic(trace.countryCode))
               .firstOrNull
         : null;
-    final ip = trace?.ip ?? routed?.ip;
-    if (ip == null) {
+    if (trace == null) {
       state = state.copyWith(
         detectedExitProfile: null,
         resolvingExitGeo: false,
       );
       return;
     }
+    final ip = trace.ip!;
     state = state.copyWith(
       resolvingExitGeo: true,
       detectedExitProfile: state.detectedExitProfile?.exitIp == ip
           ? state.detectedExitProfile
           : null,
     );
-    final profile = await ref
+    final located = await ref
         .read(exitIpGeoResolverProvider)
         .resolve(
           ip: ip,
-          fallbackCountryCode: trace == null
-              ? routed?.countryCode
-              : trace.countryCode,
-          proxyRunning: running,
+          fallbackCountryCode: trace.countryCode,
+          proxyRunning: true,
           mixedPort: ref.read(patchClashConfigProvider).mixedPort,
-          source: trace?.target.label ?? 'Outbound',
+          source: trace.target.label,
         );
     if (!ref.mounted || id != _geoId) return;
+    final profile = _domestic(located?.countryCode) ? null : located;
     state = state.copyWith(
       detectedExitProfile: profile,
       resolvingExitGeo: false,
     );
-    final snapshot = state.snapshot;
-    if (autoMatch &&
-        trace != null &&
-        profile != null &&
-        snapshot != null &&
-        state.prefs.enabled &&
-        running &&
-        !ref.read(safeModeProvider) &&
-        !state.busy &&
-        !snapshot.matches(profile)) {
-      final key =
-          '${profile.countryCode}|${profile.timezone}|${profile.language}';
-      if (_lastAutoSyncedKey != key && !_asking) {
-        _lastAutoSyncedKey = key;
-        unawaited(_askThenApply(profile, snapshot));
-      }
+    if (!autoMatch ||
+        profile == null ||
+        !state.prefs.enabled ||
+        ref.read(safeModeProvider) ||
+        state.busy ||
+        _asking) {
+      return;
     }
+    final key =
+        '${profile.countryCode}|${profile.timezone}|${profile.language}';
+    if (_lastAutoSyncedKey == key) return;
+    final snapshot = await (await _controller).current();
+    if (!ref.mounted || id != _geoId || state.busy || _asking) return;
+    state = state.copyWith(snapshot: snapshot);
+    if (snapshot.matches(profile)) return;
+    _lastAutoSyncedKey = key;
+    unawaited(_askThenApply(profile, snapshot));
   }
 
   /// The guard never changes the system unasked. A refusal holds for this
@@ -753,7 +752,11 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
     try {
       final agreed = await ref
           .read(guardPromptsProvider)
-          .confirmChange(exit, guardChangeTo(now, exit));
+          .confirmChange(
+            exit,
+            guardChangeTo(now, exit),
+            home: state.prefs.homeTimezone ?? now.currentTimezone,
+          );
       if (!agreed || !ref.mounted || !state.prefs.enabled || !_running) return;
       if (state.busy) {
         _lastAutoSyncedKey = null;

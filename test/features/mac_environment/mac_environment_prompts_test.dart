@@ -38,6 +38,7 @@ void main() {
         showGuardChangeDialog(
           exit: claude,
           change: change,
+          home: 'Asia/Tokyo',
           detail: ('Chrome', 'policy'),
         ).then((value) => answer = value),
       );
@@ -57,10 +58,9 @@ void main() {
         expect(find.text(text), findsOneWidget, reason: text);
       }
       expect(
-        find.textContaining('Everything is restored when the proxy stops'),
+        find.textContaining('the time zone goes back to Asia/Tokyo'),
         findsOneWidget,
       );
-      expect(find.textContaining('No AI exit found'), findsNothing);
       await tester.tap(find.text(button));
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
@@ -68,8 +68,8 @@ void main() {
     }
   });
 
-  testWidgets('an exit no AI service reported is called general, with a '
-      'caution; a dismissed dialog is a refusal', (tester) async {
+  testWidgets('with no pinned zone the dialog names the one being left; a '
+      'dismissed dialog is a refusal', (tester) async {
     await mount(tester);
     bool? answer;
     unawaited(
@@ -80,10 +80,10 @@ void main() {
               timezone: 'America/Chicago',
               language: 'en-US',
               exitIp: '198.51.100.7',
-              source: 'Outbound',
+              source: 'ChatGPT',
             ),
             (
-              fromTimezone: null,
+              fromTimezone: 'Asia/Shanghai',
               toTimezone: 'America/Chicago',
               fromLanguage: null,
               toLanguage: 'en-US',
@@ -93,12 +93,15 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(
-      find.text('Based on: General exit · 198.51.100.7 · US'),
+      find.text('Based on: ChatGPT exit · 198.51.100.7 · US'),
       findsOneWidget,
     );
-    expect(find.textContaining('No AI exit found'), findsOneWidget);
+    expect(
+      find.textContaining('the time zone goes back to Asia/Shanghai'),
+      findsOneWidget,
+    );
     expect(find.text('America/Chicago'), findsOneWidget);
-    expect(find.text('→'), findsNothing);
+    expect(find.text('→'), findsOneWidget);
     await tester.tapAt(const Offset(4, 4));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
@@ -117,7 +120,6 @@ void main() {
     for (final (cause, reason) in [
       (GuardRestoreCause.proxyStopped, 'The proxy stopped'),
       (GuardRestoreCause.guardOff, 'AI Protection is off'),
-      (GuardRestoreCause.leftover, 'The last session quit before restoring'),
       (GuardRestoreCause.manual, null),
     ]) {
       unawaited(const GuardPrompts().restored(cause, back, ['Claude']));
@@ -136,7 +138,7 @@ void main() {
       if (reason != null) {
         expect(find.textContaining(reason), findsOneWidget);
       } else {
-        expect(find.textContaining('are back to'), findsNothing);
+        expect(find.textContaining('is back to'), findsNothing);
       }
       expect(find.text('Cancel'), findsNothing);
       await tester.tap(find.text('Confirm'));

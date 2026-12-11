@@ -66,11 +66,6 @@ class EnvironmentProfile {
   final String? source;
   String get locale => language.replaceAll('-', '_');
 
-  /// An AI service reported this address itself. Any other source is where
-  /// general traffic leaves, which rules may route through another node.
-  bool get fromAiTrace =>
-      AiTraceTarget.values.any((target) => target.label == source);
-
   factory EnvironmentProfile.fromRegion(EnvironmentRegion region) =>
       EnvironmentProfile(
         countryCode: region.countryCode,
@@ -294,6 +289,7 @@ class EnvironmentGuardPrefs {
   const EnvironmentGuardPrefs({
     this.enabled = false,
     this.chromeLanguageMode = ChromeLanguageMode.policy,
+    this.homeTimezone,
   });
 
   factory EnvironmentGuardPrefs.fromJson(Map<String, dynamic> json) =>
@@ -304,22 +300,33 @@ class EnvironmentGuardPrefs {
                 .where((mode) => mode.name == json['chromeLanguageMode'])
                 .firstOrNull ??
             ChromeLanguageMode.policy,
+        homeTimezone: switch (json['homeTimezone']) {
+          final String zone when validTimezone(zone) => zone,
+          _ => null,
+        },
       );
 
   final bool enabled;
   final ChromeLanguageMode chromeLanguageMode;
 
+  /// Where a restore puts the time zone. Kept apart from the journal, which
+  /// would take a zone another proxy app had set for the user's own.
+  final String? homeTimezone;
+
   EnvironmentGuardPrefs copyWith({
     bool? enabled,
     ChromeLanguageMode? chromeLanguageMode,
+    String? homeTimezone,
   }) => EnvironmentGuardPrefs(
     enabled: enabled ?? this.enabled,
     chromeLanguageMode: chromeLanguageMode ?? this.chromeLanguageMode,
+    homeTimezone: homeTimezone ?? this.homeTimezone,
   );
 
   Map<String, Object?> toJson() => {
     'enabled': enabled,
     'chromeLanguageMode': chromeLanguageMode.name,
+    'homeTimezone': ?homeTimezone,
   };
 }
 
