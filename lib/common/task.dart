@@ -167,6 +167,7 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
   final profileId = data.profileId;
   final overrides = data.overrides;
   final addedRules = data.addedRules;
+  final strict = data.aiGuard && data.aiChain;
   final appendSystemDns = data.appendSystemDns;
   final defaultUA = data.defaultUA;
   String getProvidersFilePathInner(String type, String key) {
@@ -228,7 +229,7 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
     case InterfaceNameMode.clear:
       rawConfig['interface-name'] = '';
     case InterfaceNameMode.follow:
-      break;
+      if (strict) rawConfig['interface-name'] = '';
     case InterfaceNameMode.custom:
       rawConfig['interface-name'] = realPatchConfig.interfaceName;
   }
@@ -256,7 +257,7 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
     ...realPatchConfig.tun.coreJson,
     'auto-detect-interface': true,
   };
-  if (data.bypassPrivateRoute) {
+  if (data.bypassPrivateRoute && !strict) {
     tun['route-exclude-address'] = [
       if (tun['route-exclude-address'] case final List routes) ...routes,
       ...privateRouteAddress,
@@ -431,7 +432,11 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
           ),
         );
   if (data.aiGuard) {
-    applyAiGuardConfig(rawConfig);
+    applyAiGuardConfig(
+      rawConfig,
+      strict: strict,
+      bypassPrivateRoute: data.bypassPrivateRoute,
+    );
   }
   final enterprise = realPatchConfig.enterpriseDns;
   final enterpriseRule = data.isMacOS && !data.safeMode && enterprise.enabled
@@ -442,7 +447,7 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
         )
       : null;
   rawConfig['rules'] = [
-    if (data.aiGuard) ...aiGuardRules(),
+    if (data.aiGuard) ...aiGuardRules(strict: strict),
     ?enterpriseRule,
     ...mitmRules,
     ...rules,

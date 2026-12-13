@@ -207,19 +207,14 @@ class AiExitObserver {
   }
 }
 
-const _domains = {
-  ...aiGuardDomains,
-  'gemini.google.com',
-  'generativelanguage.googleapis.com',
-  'aistudio.google.com',
-};
-
 String? _aiHost(String raw) {
   final host = raw
       .toLowerCase()
       .replaceFirst(RegExp(r':\d+$'), '')
       .replaceFirst(RegExp(r'\.$'), '');
-  return _domains.any((domain) => host == domain || host.endsWith('.$domain'))
+  return aiGuardDomains.any(
+        (domain) => host == domain || host.endsWith('.$domain'),
+      )
       ? host
       : null;
 }

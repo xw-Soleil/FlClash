@@ -396,6 +396,9 @@ class GuardNetworkChecks {
     this.guarded = false,
     this.aiExit,
     this.aiExitPending = false,
+    this.aiChain = false,
+    this.aiChainUnavailable = false,
+    this.aiChainTunMissing = false,
   });
   final bool tun;
   final bool ipv6Off;
@@ -406,6 +409,9 @@ class GuardNetworkChecks {
 
   /// The Core has not yet reported the group's selection.
   final bool aiExitPending;
+  final bool aiChain;
+  final bool aiChainUnavailable;
+  final bool aiChainTunMissing;
   final String? aiExit;
 }
 

@@ -4734,6 +4734,37 @@ class AppLocalizationsEn extends AppLocalizations {
   String get macEnvNoRunningAi => 'No running AI clients or browsers detected';
 
   @override
+  String get macEnvStopTitle => 'AI apps are still running';
+
+  @override
+  String get macEnvStopHint =>
+      'If you stop the proxy or quit FlClash, these apps may connect directly. Quit the apps first, then check again.';
+
+  @override
+  String get macEnvStopKeep => 'Keep proxy running';
+
+  @override
+  String get macEnvStopRetry => 'Check again';
+
+  @override
+  String get macEnvStopUnknown =>
+      'Unable to confirm whether AI apps have quit. The proxy will stay on to prevent direct connections.';
+
+  @override
+  String get macEnvStopOverride => 'Stop anyway…';
+
+  @override
+  String get macEnvStopRisk =>
+      'AI apps that are still running may switch to your local network and expose your public IP address. Continue?';
+
+  @override
+  String get macEnvStopConfirm => 'Stop protection';
+
+  @override
+  String get macEnvStopBrowser =>
+      'Active AI connections detected. Apps may connect directly after the proxy stops. Check your browser tabs and other apps first.';
+
+  @override
   String get macEnvScanNow => 'Scan now';
 
   @override
@@ -4801,6 +4832,78 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get macEnvDedicatedExit => 'Dedicated AI exit';
+
+  @override
+  String get aiChainTitle => 'AI proxy chain';
+
+  @override
+  String get aiChainFront => 'Entry proxy';
+
+  @override
+  String get aiChainExit => 'Fixed exit';
+
+  @override
+  String get aiChainAddFront => 'Add entry proxy';
+
+  @override
+  String get aiChainPickExit => 'Choose exit proxy';
+
+  @override
+  String get aiChainFrontHint =>
+      'Add entries in priority order. Switching is limited to this list.';
+
+  @override
+  String get aiChainScope =>
+      'While AI protection runs, matching requests must take both hops. A broken chain blocks only these requests.';
+
+  @override
+  String get aiChainRequired =>
+      'Select at least one entry and a different exit.';
+
+  @override
+  String get aiChainUnavailable => 'Node changed or missing. Choose it again.';
+
+  @override
+  String get aiChainEmpty =>
+      'No other eligible nodes. Check your subscriptions.';
+
+  @override
+  String get aiChainEnable => 'Enable the AI proxy chain?';
+
+  @override
+  String get aiChainReconnect =>
+      'Enabling this chain closes existing connections through the core, including non-AI traffic. Downloads and calls may be interrupted.';
+
+  @override
+  String get aiChainDisable => 'Turn off the AI proxy chain?';
+
+  @override
+  String get aiChainDisableHint =>
+      'AI requests will no longer require both hops. Check the selected AI exit before you continue.';
+
+  @override
+  String get aiChainBlocked => 'Checking or unavailable · AI requests blocked';
+
+  @override
+  String get aiChainLoadFailed => 'Could not load subscription nodes.';
+
+  @override
+  String get aiChainOff => 'AI protection is off. The chain is inactive.';
+
+  @override
+  String get aiChainActive => 'In use';
+
+  @override
+  String get aiChainProbe =>
+      'TCP only. Matching UDP and QUIC are blocked. An HTTPS check to www.gstatic.com/generate_204 tests the chain every 15 seconds. The external controller is disabled while the chain runs to prevent bypassing the fixed exit. Strict mode disables custom listeners and static tunnels and takes over TUN routing and DNS. Excluded Wi-Fi networks will no longer pause the proxy.';
+
+  @override
+  String get aiChainTunMissing =>
+      'TUN is inactive. Apps may connect directly. Check permissions and restart the proxy.';
+
+  @override
+  String get aiChainSaveFailed =>
+      'Could not apply this chain. Check the subscriptions and try again.';
 
   @override
   String get macEnvExitChange => 'Change proxy';

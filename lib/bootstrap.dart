@@ -10,6 +10,7 @@ import 'package:fl_clash/common/tray.dart';
 import 'package:fl_clash/common/window.dart';
 import 'package:fl_clash/database/database.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/features/mac_environment/ai_chain_controller.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_provider.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -182,6 +183,7 @@ class Bootstrap {
       );
     }
     if (system.isMacOS) {
+      await _container.read(aiChainProvider.notifier).preload();
       await _container.read(macEnvironmentProvider.notifier).preloadPrefs();
     }
     await _container.read(coreActionProvider.notifier).startCore();

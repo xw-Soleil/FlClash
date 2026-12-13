@@ -50,6 +50,7 @@ func handleStartListener() {
 	setRunning(true)
 	updateListeners(currentConfig)
 	resolver.ResetConnection()
+	syncAIChain(currentConfig)
 	// A probe already out left before the TUN routes and over the DNS
 	// connections just dropped, so its answer must not stand for this route.
 	bumpRouteEpoch()
@@ -59,6 +60,7 @@ func handleStopListener() {
 	configMu.Lock()
 	defer configMu.Unlock()
 	setRunning(false)
+	chainFor(currentConfig).stop()
 	listener.StopListener()
 	resolver.ResetConnection()
 	bumpRouteEpoch()
@@ -78,15 +80,15 @@ func updateListeners(cfg *config.Config) {
 
 	listener.SetBindAddress(general.BindAddress)
 	listener.ReCreateHTTP(general.Port, tunnel.Tunnel)
-	listener.ReCreateSocks(general.SocksPort, tunnel.Tunnel)
+	listener.ReCreateSocks(general.SocksPort, desktopIngress)
 	listener.ReCreateRedir(general.RedirPort, tunnel.Tunnel)
 	listener.ReCreateTProxy(general.TProxyPort, tunnel.Tunnel)
-	listener.ReCreateMixed(general.MixedPort, tunnel.Tunnel)
-	listener.ReCreateShadowSocks(general.ShadowSocksConfig, tunnel.Tunnel)
-	listener.ReCreateVmess(general.VmessConfig, tunnel.Tunnel)
-	listener.ReCreateTuic(general.TuicServer, tunnel.Tunnel)
+	listener.ReCreateMixed(general.MixedPort, desktopIngress)
+	listener.ReCreateShadowSocks(general.ShadowSocksConfig, desktopIngress)
+	listener.ReCreateVmess(general.VmessConfig, desktopIngress)
+	listener.ReCreateTuic(general.TuicServer, desktopIngress)
 	if !features.Android {
-		listener.ReCreateTun(general.Tun, tunnel.Tunnel)
+		listener.ReCreateTun(general.Tun, desktopIngress)
 	}
 }
 
@@ -96,10 +98,12 @@ func handleShutdown() {
 
 	configMu.Lock()
 	setRunning(false)
+	chainFor(currentConfig).stop()
 	listener.StopListener()
 	updater.StopGeoUpdater()
 	executor.Shutdown()
 	currentConfig = nil
+	desktopIngress.strict.Store(false)
 	isInit.Store(false)
 	configMu.Unlock()
 

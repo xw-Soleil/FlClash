@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart' show CancelToken, DioException;
+import 'package:fl_clash/common/ai_chain.dart';
+import 'package:fl_clash/common/ai_guard_config.dart';
 import 'package:fl_clash/common/app_data.dart';
 import 'package:fl_clash/common/boot_guard.dart';
 import 'package:fl_clash/common/common.dart';
@@ -12,6 +14,7 @@ import 'package:fl_clash/common/release_asset.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/database/database.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/features/mac_environment/ai_chain_controller.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_provider.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/app.dart';

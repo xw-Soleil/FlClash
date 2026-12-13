@@ -4598,6 +4598,37 @@ class AppLocalizationsKo extends AppLocalizations {
   String get macEnvNoRunningAi => '실행 중인 AI 클라이언트나 브라우저가 없습니다';
 
   @override
+  String get macEnvStopTitle => 'AI 앱이 아직 실행 중입니다';
+
+  @override
+  String get macEnvStopHint =>
+      '프록시를 중지하거나 FlClash를 종료하면 이 앱들이 직접 연결될 수 있습니다. 해당 앱을 종료한 후 다시 확인하세요.';
+
+  @override
+  String get macEnvStopKeep => '프록시 유지';
+
+  @override
+  String get macEnvStopRetry => '다시 확인';
+
+  @override
+  String get macEnvStopUnknown =>
+      'AI 앱이 종료되었는지 확인할 수 없습니다. 직접 연결을 방지하기 위해 프록시를 계속 실행합니다.';
+
+  @override
+  String get macEnvStopOverride => '그래도 중지…';
+
+  @override
+  String get macEnvStopRisk =>
+      '중지 후에도 실행 중인 AI 앱이 로컬 네트워크를 사용해 실제 공인 IP 주소가 노출될 수 있습니다. 계속하시겠습니까?';
+
+  @override
+  String get macEnvStopConfirm => '보호 중지';
+
+  @override
+  String get macEnvStopBrowser =>
+      'AI 서비스 연결이 감지되었습니다. 프록시를 중지하면 앱이 직접 연결될 수 있습니다. 먼저 브라우저 탭과 다른 앱을 확인하세요.';
+
+  @override
   String get macEnvScanNow => '다시 스캔';
 
   @override
@@ -4662,6 +4693,74 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get macEnvDedicatedExit => 'AI 전용 출구';
+
+  @override
+  String get aiChainTitle => 'AI 프록시 체인';
+
+  @override
+  String get aiChainFront => '진입 노드';
+
+  @override
+  String get aiChainExit => '고정 출구 노드';
+
+  @override
+  String get aiChainAddFront => '진입 노드 추가';
+
+  @override
+  String get aiChainPickExit => '출구 노드 선택';
+
+  @override
+  String get aiChainFrontHint => '우선순위대로 추가하세요. 목록 내에서만 전환합니다.';
+
+  @override
+  String get aiChainScope =>
+      'AI 보호 시 대상 요청은 두 노드를 모두 거쳐야 합니다. 체인이 끊기면 대상 요청만 차단합니다.';
+
+  @override
+  String get aiChainRequired => '하나 이상의 진입 노드와 별도의 출구 노드를 선택하세요.';
+
+  @override
+  String get aiChainUnavailable => '노드가 변경되었거나 없습니다. 다시 선택하세요.';
+
+  @override
+  String get aiChainEmpty => '선택할 수 있는 다른 노드가 없습니다. 구독을 확인하세요.';
+
+  @override
+  String get aiChainEnable => 'AI 프록시 체인을 켤까요?';
+
+  @override
+  String get aiChainReconnect =>
+      '처음 켜면 AI 외 트래픽을 포함해 코어를 통한 기존 연결이 끊어집니다. 다운로드와 통화가 중단될 수 있습니다.';
+
+  @override
+  String get aiChainDisable => 'AI 프록시 체인을 끌까요?';
+
+  @override
+  String get aiChainDisableHint =>
+      'AI 요청이 두 노드를 모두 거칠 필요가 없어집니다. 계속하기 전에 AI 전용 출구를 확인하세요.';
+
+  @override
+  String get aiChainBlocked => '확인 중이거나 체인 사용 불가 · AI 요청 차단됨';
+
+  @override
+  String get aiChainLoadFailed => '구독 노드를 불러올 수 없습니다.';
+
+  @override
+  String get aiChainOff => 'AI 보호가 꺼져 있어 체인이 작동하지 않습니다.';
+
+  @override
+  String get aiChainActive => '사용 중';
+
+  @override
+  String get aiChainProbe =>
+      'TCP만 지원하며 대상 UDP 및 QUIC 트래픽은 차단됩니다. 15초마다 전체 체인을 통해 www.gstatic.com/generate_204에 HTTPS로 연결을 확인합니다. 고정 출구 우회를 방지하기 위해 체인이 실행되는 동안 외부 컨트롤러가 비활성화됩니다. 엄격 모드에서는 사용자 지정 리스너와 정적 터널을 비활성화하고 TUN 라우팅과 DNS를 관리합니다. 제외한 Wi-Fi에서도 프록시가 계속 실행됩니다.';
+
+  @override
+  String get aiChainTunMissing =>
+      'TUN이 비활성 상태여서 앱이 직접 연결될 수 있습니다. 권한을 확인하고 프록시를 다시 시작하세요.';
+
+  @override
+  String get aiChainSaveFailed => '체인을 적용하지 못했습니다. 구독을 확인한 뒤 다시 시도하세요.';
 
   @override
   String get macEnvExitChange => '노드 전환';

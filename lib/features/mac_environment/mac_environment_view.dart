@@ -1,12 +1,16 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/features/mac_environment/ai_chain_controller.dart';
 import 'package:fl_clash/features/mac_environment/ai_exit_picker.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_models.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_prompts.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_provider.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_status.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_widgets.dart';
+import 'package:fl_clash/features/mac_environment/widgets/ai_chain_editor.dart';
+import 'package:fl_clash/features/mac_environment/widgets/ai_chain_summary.dart';
+import 'package:fl_clash/models/profile.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/config/enterprise_dns.dart';
@@ -265,6 +269,30 @@ class _EnvironmentBodyState extends ConsumerState<_EnvironmentBody>
       _syncToExit(profile, state.prefs.chromeLanguageMode, state.profile),
     );
     void openCleanIp() => unawaited(actions.openCleanIpCheck());
+    final chain = ref.watch(aiChainProvider);
+    final active = running && state.cutOff == null;
+    final index =
+        chain != null &&
+            active &&
+            status.network.guarded &&
+            !status.network.aiChainUnavailable &&
+            !status.network.aiExitPending
+        ? ref.watch(aiChainActiveIndexProvider)
+        : null;
+    void editChain() {
+      final controller = ref.read(aiChainProvider.notifier);
+      unawaited(
+        showAiChainEditor(
+          context,
+          initial: chain,
+          running: active,
+          guarded: status.network.guarded,
+          load: () async => (await controller.loadCatalog()).nodes,
+          save: controller.save,
+        ),
+      );
+    }
+
     final exits = AiExitsCard(
       state: state,
       verification: verification,
@@ -274,15 +302,37 @@ class _EnvironmentBodyState extends ConsumerState<_EnvironmentBody>
       onPick: () => unawaited(showAiExitPicker(context)),
       onOpenCleanIp: openCleanIp,
       onRefresh: () => unawaited(actions.recheckAiExit()),
+      onChain: writable && active ? editChain : null,
+      chainReady: index != null,
+      chainSummary: chain == null
+          ? null
+          : AiChainSummary(
+              chain: chain,
+              labels: {
+                for (final profile in ref.watch(profilesProvider))
+                  profile.id: profile.realLabel,
+              },
+              running: active,
+              guarded: status.network.guarded,
+              pending: status.network.aiExitPending,
+              unavailable: status.network.aiChainUnavailable,
+              tunMissing: status.network.aiChainTunMissing,
+              activeIndex: index,
+              onEdit: writable && !state.busy ? editChain : null,
+            ),
     );
-    final sample = running && state.cutOff == null ? state.routeSample : null;
+    final sample = active ? state.routeSample : null;
+    final chainWaiting =
+        chain != null && status.network.guarded && index == null;
+    final routeStatus = status[GuardCheckId.routes].status;
     final traffic = AiTrafficCard(
       onOpen: () => _choose(_Section.activity),
       sample: sample ?? const AiRouteSample(),
       compact: !exits.showsProbes,
-      status: sample == null
+      status:
+          sample == null || (chainWaiting && routeStatus == GuardCheckStatus.ok)
           ? GuardCheckStatus.unknown
-          : status[GuardCheckId.routes].status,
+          : routeStatus,
     );
     final checklist = GuardChecklistCard(
       state: state,

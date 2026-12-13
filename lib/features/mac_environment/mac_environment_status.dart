@@ -93,6 +93,11 @@ class AiGuardStatus {
 
   String reviewHeadline(AppLocalizations strings) {
     if (tone != AiGuardTone.attention) return headline(strings);
+    if (network.aiChain &&
+        network.aiExit == null &&
+        exit != GuardExitState.stopped) {
+      return chainStatus(strings);
+    }
     final first = reviewOrder.firstOrNull;
     if (network.aiExitPending &&
         exit != GuardExitState.stopped &&
@@ -129,6 +134,13 @@ class AiGuardStatus {
             : strings.macEnvConflictReview,
       GuardCheckId.routes => strings.macEnvRouteReview,
     };
+  }
+
+  String chainStatus(AppLocalizations strings) {
+    if (network.aiExitPending) return strings.macEnvExitPending;
+    if (network.aiChainTunMissing) return strings.aiChainTunMissing;
+    if (network.aiChainUnavailable) return strings.aiChainUnavailable;
+    return strings.aiChainBlocked;
   }
 
   String dnsLabel(AppLocalizations strings) => switch (dnsOwner) {

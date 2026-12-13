@@ -8,6 +8,8 @@ typedef _SetupInputs = (
   NetworkProps,
   SetupParams,
   bool,
+  AiChain?,
+  String?,
 );
 
 typedef BuiltProfile = ({
@@ -250,7 +252,7 @@ class SetupAction extends _$SetupAction {
   }
 
   Future<bool> _start(_RunRequest request) async {
-    if (request.initialize) {
+    if (request.initialize || _chain != null) {
       var applied = false;
       try {
         applied = await applyProfile(
@@ -504,6 +506,8 @@ class SetupAction extends _$SetupAction {
           ref.read(networkSettingProvider),
           _appliedParams,
           _aiGuard,
+          _chain,
+          _chainSources,
         );
   }
 
@@ -605,17 +609,28 @@ class SetupAction extends _$SetupAction {
     required SetupState setupState,
     required PatchClashConfig patchConfig,
   }) async {
+    final strict = _chain != null;
     final profileId = setupState.profileId;
     if (profileId == null) {
-      final yaml = await encodeYamlTask(
-        inboundConfigOf(
-          patchConfig,
-          authentication: ref
-              .read(networkSettingProvider)
-              .authentication
-              .credentials,
-        ),
+      final inbound = inboundConfigOf(
+        patchConfig,
+        authentication: ref
+            .read(networkSettingProvider)
+            .authentication
+            .credentials,
       );
+      if (strict) {
+        inbound['tun'] = patchConfig.tun.coreJson;
+        applyAiGuardConfig(
+          inbound,
+          strict: true,
+          bypassPrivateRoute: ref
+              .read(networkSettingProvider)
+              .bypassPrivateRoute,
+        );
+        inbound['rules'] = ['MATCH,$aiGuardGroupName'];
+      }
+      final yaml = await encodeYamlTask(inbound);
       return (
         yaml: yaml,
         md5: yaml.toMd5(),
@@ -698,6 +713,7 @@ class SetupAction extends _$SetupAction {
         safeMode: ref.read(safeModeProvider),
         mitmModules: setupState.mitmModules,
         aiGuard: _aiGuard,
+        aiChain: strict,
         isMacOS: system.isMacOS,
       ),
     );
@@ -797,6 +813,9 @@ class SetupAction extends _$SetupAction {
   }
 
   bool get _aiGuard => ref.read(aiGuardActiveProvider);
+  AiChain? get _chain => _aiGuard ? ref.read(aiChainProvider) : null;
+  String? get _chainSources =>
+      _chain == null ? null : ref.read(aiChainSourcesProvider)?.revision;
 
   bool _wantsTun(PatchClashConfig patchConfig) =>
       patchConfig.tun.enable || _aiGuard;
@@ -823,7 +842,7 @@ class SetupAction extends _$SetupAction {
         : patchConfig;
     return config.copyWith(
       tun: config.tun.copyWith(enable: _wantsTun(config) && authorized),
-      externalController: config.secret.isEmpty
+      externalController: _chain != null || config.secret.isEmpty
           ? ExternalControllerStatus.close
           : config.externalController,
     );
@@ -911,12 +930,14 @@ class SetupAction extends _$SetupAction {
     FutureOr Function()? onUpdated,
   }) async {
     var profile = ref.read(currentProfileProvider) ?? recoverMissingProfile();
-    // A refresh failure is surfaced by safeRun; setup keeps the old profile.
-    final nextProfile = await globalState.safeRun(
-      () => profile?.checkAndUpdateAndCopy(
-        validate: (path, key) => _core.validateProfile(path, key),
-      ),
-    );
+    // A missing strict source must block without waiting for a download.
+    final nextProfile = _chain != null
+        ? null
+        : await globalState.safeRun(
+            () => profile?.checkAndUpdateAndCopy(
+              validate: (path, key) => _core.validateProfile(path, key),
+            ),
+          );
     if (nextProfile != null) {
       profile = nextProfile;
       ref.read(profilesProvider.notifier).put(nextProfile);
@@ -930,6 +951,9 @@ class SetupAction extends _$SetupAction {
     final pushWatch = Stopwatch()..start();
     final realPatchConfig = _effectivePatchConfig(patchConfig);
     final networkSetting = ref.read(networkSettingProvider);
+    final chain = _chain;
+    final sources = _chainSources;
+    final guarded = _aiGuard;
     SetupState? setupState;
     final realProfile = await globalState.safeRun(() async {
       final state = await ref.read(setupStateProvider(profile?.id).future);
@@ -937,19 +961,39 @@ class SetupAction extends _$SetupAction {
       return getProfile(setupState: state, patchConfig: realPatchConfig);
     }, title: 'build profile');
     final profileFailed = realProfile == null;
-    final setupParams = _setupParams.copyWith(base: realProfile?.base);
+    final chainSetup = chain == null
+        ? null
+        : profileFailed || profile == null
+        ? AiChainSetup(chain.id, null)
+        : await ref.read(aiChainProvider.notifier).resolve(chain);
+    if ((chain != null || _chain != null) &&
+        (guarded != _aiGuard || chain != _chain || sources != _chainSources)) {
+      return _SetupTaskResult.failed;
+    }
+    final setupParams = _setupParams.copyWith(
+      base: realProfile?.base,
+      aiChain: chainSetup,
+      selectedMap: chain == null
+          ? _setupParams.selectedMap
+          : (Map.of(_setupParams.selectedMap)..remove(aiGuardGroupName)),
+    );
     final inputs = switch (setupState) {
       final state? when !profileFailed => (
         state,
         realPatchConfig,
         networkSetting,
         _appliedParams,
-        _aiGuard,
+        guarded,
+        chain,
+        sources,
       ),
       _ => null,
     };
     final yamlString = realProfile?.yaml ?? '';
-    final yamlMd5 = realProfile?.md5 ?? '';
+    final yamlMd5 = chainSetup == null
+        ? realProfile?.md5 ?? ''
+        : '${realProfile?.md5}|${chainSetup.id}|${chainSetup.route != null}'
+              .toMd5();
     if (!profileFailed && yamlMd5 == globalState.lastConfigMd5 && !force) {
       _appliedInputs = inputs;
       globalState.lastConfigCounts = realProfile.counts;
@@ -992,8 +1036,9 @@ class SetupAction extends _$SetupAction {
           try {
             await _core.setupConfig(
               params: setupParams,
-              preloadInvoke: preloadInvoke,
+              preloadInvoke: chain == null ? preloadInvoke : null,
             );
+            if (chain != null) await preloadInvoke?.call();
           } on CoreMethodException catch (error) {
             if (error.code != 'config_rejected') {
               rethrow;
@@ -1014,6 +1059,7 @@ class SetupAction extends _$SetupAction {
         globalState.lastConfigCounts =
             realProfile?.counts ?? configCountsOf(const {});
         _appliedInputs = inputs;
+        if (chain != null) ref.invalidate(aiChainReportProvider);
         if (system.isAndroid) {
           await preferences.saveAppliedConfigMd5(yamlMd5);
         }

@@ -4,8 +4,10 @@ import 'package:fl_clash/common/ai_guard_config.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/service_probe.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/features/mac_environment/ai_chain_controller.dart';
 import 'package:fl_clash/features/mac_environment/ai_exit_observer.dart';
 import 'package:fl_clash/features/mac_environment/ai_guard_exit.dart';
+import 'package:fl_clash/features/mac_environment/ai_stop_guard.dart';
 import 'package:fl_clash/features/mac_environment/exit_ip_geo.dart';
 import 'package:fl_clash/features/mac_environment/mac_diagnostics_service.dart';
 import 'package:fl_clash/features/mac_environment/mac_dns_path.dart';
@@ -16,6 +18,7 @@ import 'package:fl_clash/features/mac_environment/mac_process.dart';
 import 'package:fl_clash/features/mac_environment/mac_proxy_observation.dart';
 import 'package:fl_clash/features/mac_environment/mac_service.dart';
 import 'package:fl_clash/features/mac_environment/mac_settings_adapter.dart';
+import 'package:fl_clash/features/mac_environment/widgets/ai_stop_dialog.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/outbound_ip.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -45,6 +48,24 @@ final browserLanguageVerifierProvider = Provider((ref) {
   return verifier;
 });
 final aiExitObserverProvider = Provider((_) => AiExitObserver());
+final aiStopGuardProvider = Provider<AiStopGuard?>((ref) {
+  if (!system.isMacOS) return null;
+  return AiStopGuard(
+    readProcesses: () async {
+      final controller = await ref.read(
+        macEnvironmentControllerProvider.future,
+      );
+      return controller.adapter.detectAiProcesses();
+    },
+    readConnections: () => ref
+        .read(coreHandlerProvider)
+        .getConnectionsWith((connections) => connections),
+    prompt: (risk) async {
+      await windowPort?.show();
+      return showAiStopDialog(risk);
+    },
+  );
+});
 final exitIpGeoResolverProvider = Provider((_) => ExitIpGeoResolver());
 final macDiagnosticsServiceProvider = Provider(
   (ref) => MacDiagnosticsService(observer: ref.watch(aiExitObserverProvider)),
@@ -64,7 +85,16 @@ final macEnvironmentProvider =
 final guardNetworkChecksProvider = Provider<GuardNetworkChecks>((ref) {
   final guarded = ref.watch(aiGuardActiveProvider);
   final groups = guarded ? ref.watch(groupsProvider) : const <Group>[];
-  final exit = aiGuardExitOf(groups);
+  final chain = guarded ? ref.watch(aiChainProvider) : null;
+  final exit = chain == null
+      ? aiGuardExitOf(groups)
+      : ref.watch(aiChainActiveIndexProvider) == null
+      ? null
+      : chain.exit.name;
+  final report = chain == null ? null : ref.watch(aiChainReportProvider);
+  final pending = chain == null
+      ? groups.getGroup(aiGuardGroupName)?.now != 'REJECT'
+      : report!.isLoading || report.value?.id != chain.id;
   final (tun, ipv6Off) = ref.watch(
     patchClashConfigProvider.select(
       (config) => (
@@ -81,11 +111,11 @@ final guardNetworkChecksProvider = Provider<GuardNetworkChecks>((ref) {
       networkSettingProvider.select((setting) => setting.systemProxy),
     ),
     guarded: guarded,
+    aiChain: chain != null,
+    aiChainUnavailable: !pending && report?.value?.now == 'UNAVAILABLE',
+    aiChainTunMissing: !pending && report?.value?.now == 'NO_TUN',
     aiExit: exit,
-    aiExitPending:
-        guarded &&
-        exit == null &&
-        groups.getGroup(aiGuardGroupName)?.now != 'REJECT',
+    aiExitPending: guarded && exit == null && pending,
   );
 });
 
@@ -337,6 +367,13 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
       _cutOffTimer?.cancel();
     });
     ref.listen(groupsProvider, (_, groups) => _seedAiExit(groups));
+    ref.listen(aiChainActiveIndexProvider, (previous, next) {
+      if (!_running || previous == next || _exiting) return;
+      _resetObservation(resetBaseline: false, resetBrowser: false);
+      if (next != null || ref.read(aiChainProvider) == null) {
+        unawaited(refreshObservation());
+      }
+    });
     ref.listen(runTimeProvider.select((value) => value != null), (
       previous,
       running,
@@ -886,6 +923,7 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
     final profile = ref.read(currentProfileProvider);
     if (profile == null ||
         !ref.read(aiGuardActiveProvider) ||
+        ref.read(aiChainProvider) != null ||
         profile.selectedMap.containsKey(aiGuardGroupName) ||
         _seeded.contains(profile.id)) {
       return;
@@ -907,6 +945,7 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
         _running &&
         !ref.read(safeModeProvider) &&
         ref.read(aiGuardActiveProvider) &&
+        ref.read(aiChainProvider) == null &&
         ref.read(currentProfileProvider)?.id == profileId;
     if (state.busy || !active()) return;
     final group = ref.read(groupsProvider).getGroup(aiGuardGroupName);
@@ -994,6 +1033,12 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
   }
 
   Future<void> setEnabled(bool value) async {
+    if (!value &&
+        state.prefs.enabled &&
+        ref.read(aiChainProvider) != null &&
+        !await ref.read(systemActionProvider.notifier).allowUserStop()) {
+      return;
+    }
     await _savePrefs(state.prefs.copyWith(enabled: value));
     if (state.prefs.enabled != value) return;
     _lastAutoSyncedKey = null;
@@ -1399,6 +1444,9 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
         await step('Claude / ChatGPT', () async {
           await (await _controller).adapter.terminateAiDesktopApps(apps);
         });
+      }
+      if (!await ref.read(systemActionProvider.notifier).allowUserStop()) {
+        return;
       }
       await step(strings.core, () async {
         if (!await ref.read(setupActionProvider.notifier).setRunning(false)) {

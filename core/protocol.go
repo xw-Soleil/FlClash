@@ -119,6 +119,7 @@ type DecryptConfigParams struct {
 }
 
 type SetupParams struct {
+	AIChain     *AIChainParams    `json:"ai-chain,omitempty"`
 	Base        *SetupBase        `json:"base,omitempty"`
 	SelectedMap map[string]string `json:"selected-map"`
 	Options     CoreOptions       `json:"options"`
@@ -261,10 +262,12 @@ type RouteState struct {
 }
 
 type NetworkSnapshot struct {
-	Tun       bool     `json:"tun"`
-	Device    string   `json:"device"`
-	IPv6Off   bool     `json:"ipv6-off"`
-	Resolvers []string `json:"resolvers"`
+	AIChainID  string   `json:"ai-chain-id,omitempty"`
+	AIChainNow string   `json:"ai-chain-now,omitempty"`
+	Tun        bool     `json:"tun"`
+	Device     string   `json:"device"`
+	IPv6Off    bool     `json:"ipv6-off"`
+	Resolvers  []string `json:"resolvers"`
 }
 
 type TestDelayParams struct {

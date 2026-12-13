@@ -29,6 +29,24 @@ class SystemAction extends _$SystemAction {
     return await app?.requestInstalledAppsPermission() ?? false;
   }
 
+  Future<bool> allowUserStop() async {
+    if (!ref.read(isStartProvider)) return true;
+    final guard = ref.read(aiStopGuardProvider);
+    if (guard == null) return true;
+    final setup = ref.read(setupActionProvider.notifier);
+    final run = setup._latestRunRequest;
+    bool current() =>
+        ref.mounted &&
+        ref.read(isStartProvider) &&
+        identical(setup, ref.read(setupActionProvider.notifier)) &&
+        identical(run, setup._latestRunRequest);
+    return await guard.allow(current: current) && current();
+  }
+
+  Future<void> requestUserExit() async {
+    if (await allowUserStop()) await handleExit();
+  }
+
   Future<void> handleExit([bool needSave = true]) {
     final coordinator = _exitCoordinator ??= SystemExitCoordinator(
       watchdogDuration: exitWatchdogDuration,
@@ -136,7 +154,7 @@ class SystemAction extends _$SystemAction {
       await system.back();
       await windowPort?.hide();
     } else {
-      await handleExit();
+      await requestUserExit();
     }
   }
 

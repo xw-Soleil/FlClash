@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:fl_clash/common/ai_chain.dart';
+import 'package:fl_clash/common/ai_guard_config.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/core/desktop/model.dart';
@@ -9,6 +11,7 @@ import 'package:fl_clash/core/interface.dart';
 import 'package:fl_clash/core/method.dart';
 import 'package:fl_clash/core/spill.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/features/mac_environment/ai_chain_controller.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/app.dart';
@@ -1434,6 +1437,210 @@ void main() {
       overrides: ProfileOverrides(),
     );
 
+    group('AI chain', () {
+      const front = {
+        'name': 'same label',
+        'type': 'socks5',
+        'server': 'front.invalid',
+        'port': 1080,
+        'password': 'front-secret',
+      };
+      const exit = {
+        'name': 'same label',
+        'type': 'http',
+        'server': 'exit.invalid',
+        'port': 8443,
+        'password': 'exit-secret',
+      };
+      late ProviderContainer scoped;
+      late SetupAction setup;
+      late _MockCoreHandlerInterface core;
+      late Profile landing;
+      late AiChain chain;
+      late File binding;
+      late List<SetupParams> pushes;
+      late String landingPath;
+
+      setUp(() async {
+        final active = Profile.custom(
+          label: 'current',
+        ).copyWith(selectedMap: {aiGuardGroupName: 'DIRECT', 'other': 'node'});
+        final entry = Profile.normal(label: 'A', url: 'https://a.invalid/sub');
+        landing = Profile.normal(label: 'B', url: 'https://b.invalid/sub');
+        final frontPath = await appPath.getProfilePath(entry.id.toString());
+        landingPath = await appPath.getProfilePath(landing.id.toString());
+        core = _MockCoreHandlerInterface();
+        when(() => core.readConfig(frontPath)).thenAnswer(
+          (_) async => {
+            'proxies': [front],
+          },
+        );
+        when(() => core.readConfig(landingPath)).thenAnswer(
+          (_) async => {
+            'proxies': [exit],
+          },
+        );
+        when(
+          () => core.getProxies(),
+        ).thenAnswer((_) async => const ProxiesData(all: [], proxies: {}));
+        when(() => core.getExternalProviders()).thenAnswer((_) async => []);
+        pushes = [];
+        when(() => core.setupConfig(any())).thenAnswer((call) async {
+          // Record completion to catch starting listeners before setup returns.
+          await Future<void>.delayed(Duration.zero);
+          pushes.add(call.positionalArguments.single as SetupParams);
+        });
+        binding = File(join(tempDir.path, 'binding.json'));
+        scoped = ProviderContainer(
+          overrides: [
+            profilesProvider.overrideWith(
+              () => TestProfiles([active, entry, landing]),
+            ),
+            currentProfileIdProvider.overrideWithBuild((_, _) => active.id),
+            setupStateProvider.overrideWith(
+              (_, id) => nullProfileSetupState.copyWith(
+                profileId: id,
+                profileType: ProfileType.custom,
+              ),
+            ),
+            coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+            setupActionProvider.overrideWith(SetupAction.new),
+            aiChainFileProvider.overrideWith((_) async => binding),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        scoped.read(authorizedTunEnableProvider.notifier).value =
+            TunAuthorizationState.authorized;
+        scoped.read(aiGuardActiveProvider.notifier).value = true;
+        final controller = scoped.read(aiChainProvider.notifier);
+        final catalog = await controller.loadCatalog();
+        chain = AiChain(
+          fronts: [catalog.nodes.first.ref],
+          exit: catalog.nodes.last.ref,
+        );
+        await binding.writeAsString(jsonEncode(chain.toJson()));
+        await controller.preload();
+        setup = scoped.read(setupActionProvider.notifier);
+      });
+
+      test(
+        'resolves both subscriptions without copying credentials to disk',
+        () async {
+          int? completedBeforeStart;
+          expect(
+            await setup.applyProfile(
+              force: true,
+              preloadInvoke: () async {
+                completedBeforeStart = pushes.length;
+              },
+            ),
+            isTrue,
+          );
+          expect(completedBeforeStart, 1);
+          final params = pushes.single;
+          expect(params.aiChain?.toWire(), {
+            'id': chain.id,
+            'fronts': [front],
+            'exit': exit,
+          });
+          expect(params.selectedMap, {'other': 'node'});
+          final yaml = await File(await appPath.configFilePath).readAsString();
+          for (final saved in [
+            yaml,
+            await binding.readAsString(),
+            jsonEncode(params),
+          ]) {
+            for (final node in [front, exit]) {
+              expect(saved, isNot(contains(node['password'])));
+              expect(saved, isNot(contains(node['server'])));
+            }
+          }
+          final config = loadYaml(yaml) as YamlMap;
+          expect(config['mode'], 'rule');
+          expect(config['ipv6'], isFalse);
+          expect(config['tun']['enable'], isTrue);
+          final group = (config['proxy-groups'] as List).singleWhere(
+            (group) => group['name'] == aiGuardGroupName,
+          );
+          expect(group['proxies'], ['REJECT']);
+          expect(group['include-all'], isNull);
+          expect(
+            (config['rules'] as List).first,
+            'DOMAIN-SUFFIX,anthropic.com,$aiGuardGroupName',
+          );
+          expect(
+            config['rules'],
+            contains('DOMAIN-SUFFIX,anthropic.com,REJECT'),
+          );
+          expect(await setup.inputsApplied(), isTrue);
+        },
+      );
+
+      test('expiry and recovery rebuild an unchanged active profile', () async {
+        expect(await setup.applyProfile(force: true), isTrue);
+        final sources = scoped.read(aiChainSourcesProvider);
+        final profiles = scoped.read(profilesProvider.notifier);
+        profiles.put(
+          landing.copyWith(subscriptionInfo: const SubscriptionInfo(expire: 1)),
+        );
+        expect(scoped.read(aiChainSourcesProvider), isNot(sources));
+        expect(await setup.inputsApplied(), isFalse);
+        expect(await setup.applyProfile(), isTrue);
+        expect(pushes, hasLength(2));
+        expect(pushes.last.aiChain?.toWire(), {'id': chain.id});
+        expect(await setup.inputsApplied(), isTrue);
+        profiles.put(landing);
+        expect(await setup.applyProfile(), isTrue);
+        expect(pushes, hasLength(3));
+        expect(pushes.last.aiChain?.route?.exit, exit);
+        // Replacing an endpoint under the original label must not rebind it.
+        when(() => core.readConfig(landingPath)).thenAnswer(
+          (_) async => {
+            'proxies': [
+              {...exit, 'server': 'replacement.invalid'},
+            ],
+          },
+        );
+        profiles.put(landing.copyWith(lastUpdateDate: DateTime(2026)));
+        expect(await setup.inputsApplied(), isFalse);
+        expect(await setup.applyProfile(), isTrue);
+        expect(pushes, hasLength(4));
+        expect(pushes.last.aiChain?.toWire(), {'id': chain.id});
+      });
+
+      test('a removed source cannot finish a stale setup', () async {
+        when(() => core.readConfig(landingPath)).thenAnswer((_) async {
+          await scoped.read(profilesProvider.notifier).del(landing.id);
+          return {
+            'proxies': [exit],
+          };
+        });
+        expect(await setup.applyProfile(force: true), isFalse);
+        expect(pushes, isEmpty);
+        expect(await setup.applyProfile(), isTrue);
+        expect(pushes.single.aiChain?.toWire(), {'id': chain.id});
+      });
+
+      test(
+        'a broken binding stays strict until the guard is disabled',
+        () async {
+          await binding.writeAsString('{');
+          await scoped.read(aiChainProvider.notifier).preload();
+          expect(await setup.applyProfile(force: true), isTrue);
+          expect(pushes.single.aiChain?.toWire(), {
+            'id': const AiChain.invalid().id,
+          });
+          expect(pushes.single.selectedMap, isNot(contains(aiGuardGroupName)));
+          scoped.read(aiGuardActiveProvider.notifier).value = false;
+          expect(scoped.read(aiChainSourcesProvider), isNull);
+          expect(await setup.applyProfile(), isTrue);
+          expect(pushes, hasLength(2));
+          expect(pushes.last.aiChain, isNull);
+          expect(pushes.last.selectedMap[aiGuardGroupName], 'DIRECT');
+        },
+      );
+    });
+
     test(
       'a pending TUN grant and a fresh Core cannot receive config writes',
       () async {
@@ -1772,10 +1979,15 @@ void main() {
       verify(() => core.setupConfig(any())).called(1);
       clearInteractions(core);
 
+      final reading = Completer<void>();
+      when(() => core.getProfileBase(any())).thenAnswer((_) async {
+        if (!reading.isCompleted) reading.complete();
+        return const ProfileBase(config: {}, digest: 'd');
+      });
       setupAction.applyProfileDebounce(silence: true, force: true);
       await Future<void>.delayed(const Duration(milliseconds: 800));
       verifyNever(() => core.getProfileBase(any()));
-      await Future<void>.delayed(const Duration(seconds: 1));
+      await reading.future.timeout(const Duration(seconds: 12));
       verify(() => core.getProfileBase(any())).called(1);
       // Queued behind the forced push, so the container outlives it.
       await setupAction.applyProfile();
@@ -2196,11 +2408,15 @@ void main() {
         verifyNever(() => core.setupConfig(any()));
 
         await setupAction.setRunning(false);
+        final reapplied = Completer<void>();
+        when(() => core.setupConfig(any())).thenAnswer((_) async {
+          reapplied.complete();
+        });
         scoped.read(patchClashConfigProvider.notifier).value = scoped
             .read(patchClashConfigProvider)
             .copyWith(testUrl: 'https://example.com/204');
         await setupAction.setRunning(true);
-        await Future<void>.delayed(const Duration(milliseconds: 800));
+        await reapplied.future.timeout(const Duration(seconds: 10));
         verify(() => core.setupConfig(any())).called(1);
         await setupAction.setRunning(false);
       },

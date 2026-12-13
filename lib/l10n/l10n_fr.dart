@@ -4787,6 +4787,37 @@ class AppLocalizationsFr extends AppLocalizations {
   String get macEnvNoRunningAi => 'Aucun client IA ou navigateur détecté';
 
   @override
+  String get macEnvStopTitle => 'Des applications d’IA sont encore ouvertes';
+
+  @override
+  String get macEnvStopHint =>
+      'Si vous arrêtez le proxy ou quittez FlClash, ces applications risquent de se connecter directement. Quittez-les, puis vérifiez à nouveau.';
+
+  @override
+  String get macEnvStopKeep => 'Garder le proxy actif';
+
+  @override
+  String get macEnvStopRetry => 'Revérifier';
+
+  @override
+  String get macEnvStopUnknown =>
+      'Impossible de confirmer la fermeture des applications d’IA. Le proxy reste actif pour éviter toute connexion directe.';
+
+  @override
+  String get macEnvStopOverride => 'Arrêter quand même…';
+
+  @override
+  String get macEnvStopRisk =>
+      'Les applications d’IA encore ouvertes risquent d’utiliser le réseau local et de révéler votre adresse IP publique. Continuer ?';
+
+  @override
+  String get macEnvStopConfirm => 'Arrêter la protection';
+
+  @override
+  String get macEnvStopBrowser =>
+      'Des connexions à des services d’IA sont actives. Si vous arrêtez le proxy, les applications risquent de se connecter directement. Vérifiez d’abord les onglets du navigateur et les autres applications.';
+
+  @override
   String get macEnvScanNow => 'Analyser';
 
   @override
@@ -4855,6 +4886,82 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get macEnvDedicatedExit => 'Sortie IA dédiée';
+
+  @override
+  String get aiChainTitle => 'Chaîne de proxys IA';
+
+  @override
+  String get aiChainFront => 'Proxy d’entrée';
+
+  @override
+  String get aiChainExit => 'Sortie fixe';
+
+  @override
+  String get aiChainAddFront => 'Ajouter un proxy d’entrée';
+
+  @override
+  String get aiChainPickExit => 'Choisir un proxy de sortie';
+
+  @override
+  String get aiChainFrontHint =>
+      'Ajoutez les entrées par ordre de priorité. Le basculement se limite à cette liste.';
+
+  @override
+  String get aiChainScope =>
+      'Quand la protection IA est active, les requêtes ciblées doivent passer par les deux proxys. Une coupure bloque uniquement ces requêtes.';
+
+  @override
+  String get aiChainRequired =>
+      'Choisissez au moins une entrée et une sortie distincte.';
+
+  @override
+  String get aiChainUnavailable =>
+      'Ce nœud a changé ou a disparu. Sélectionnez-le à nouveau.';
+
+  @override
+  String get aiChainEmpty =>
+      'Aucun autre nœud compatible. Vérifiez vos abonnements.';
+
+  @override
+  String get aiChainEnable => 'Activer la chaîne de proxys IA ?';
+
+  @override
+  String get aiChainReconnect =>
+      'L’activation ferme les connexions existantes du cœur, y compris le trafic hors IA. Les appels et téléchargements peuvent être interrompus.';
+
+  @override
+  String get aiChainDisable => 'Désactiver la chaîne de proxys IA ?';
+
+  @override
+  String get aiChainDisableHint =>
+      'Les requêtes IA ne passeront plus obligatoirement par les deux proxys. Vérifiez la sortie IA avant de continuer.';
+
+  @override
+  String get aiChainBlocked =>
+      'Vérification en cours ou chaîne indisponible · Requêtes IA bloquées';
+
+  @override
+  String get aiChainLoadFailed =>
+      'Impossible de charger les nœuds des abonnements.';
+
+  @override
+  String get aiChainOff =>
+      'La protection IA est désactivée. La chaîne est inactive.';
+
+  @override
+  String get aiChainActive => 'En cours';
+
+  @override
+  String get aiChainProbe =>
+      'Seul TCP est pris en charge. Les flux UDP et QUIC ciblés sont bloqués. Un test HTTPS vers www.gstatic.com/generate_204 vérifie la chaîne toutes les 15 secondes. Le contrôleur externe est désactivé pendant l’utilisation de la chaîne pour empêcher le contournement de la sortie fixe. Le mode strict désactive les points d’écoute personnalisés et les tunnels statiques. Il prend en charge le routage TUN et le DNS. Les réseaux Wi-Fi exclus ne mettront plus le proxy en pause.';
+
+  @override
+  String get aiChainTunMissing =>
+      'TUN est inactif. Les applications risquent de se connecter directement. Vérifiez les autorisations et redémarrez le proxy.';
+
+  @override
+  String get aiChainSaveFailed =>
+      'Échec de l’application de la chaîne. Vérifiez les abonnements et réessayez.';
 
   @override
   String get macEnvExitChange => 'Changer de proxy';

@@ -73,6 +73,8 @@ func readPicks() (map[string]string, map[string]uint32) {
 	for name, proxy := range tunnel.AllProxies() {
 		if group, ok := adapterAs[pickableGroup](proxy); ok {
 			picks[name] = group.Now()
+		} else if chain, ok := adapterAs[*aiChain](proxy); ok {
+			picks[name] = chain.Now()
 		}
 	}
 	providers := tunnel.ProvidersSnapshot()
@@ -271,6 +273,9 @@ func exitOfChains(chains []string) string {
 	}
 	proxies := tunnel.AllProxies()
 	for _, name := range slices.Backward(chains[1:]) {
+		if _, ok := adapterAs[*aiChain](proxies[name]); ok && len(chains) >= 3 {
+			return chainRouteKey(chains[0], chains[1])
+		}
 		if proxy := proxies[name]; proxy != nil && proxy.Type() == constant.LoadBalance {
 			return exitName(proxy)
 		}
@@ -284,5 +289,8 @@ func exitOfChains(chains []string) string {
 // A load balancer spreads connections without the route moving, so it is the
 // exit; the server counts since a provider can swap the node behind a name.
 func exitName(proxy constant.Proxy) string {
+	if gate, ok := adapterAs[*aiChain](proxy); ok {
+		return gate.routeKey()
+	}
 	return fmt.Sprintf("%q %s %s", proxy.Name(), proxy.Type(), proxy.Addr())
 }

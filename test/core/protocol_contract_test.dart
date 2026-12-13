@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:fl_clash/common/ai_chain.dart';
 import 'package:fl_clash/common/constant.dart';
 import 'package:fl_clash/core/event.dart';
 import 'package:fl_clash/core/desktop/model.dart';
@@ -13,6 +14,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 class _RecordingCoreHandler extends CoreHandlerInterface {
   final Map<CoreMethod, Object?> calls = {};
+  Map<String, String> chainSnapshot = {};
+  bool tunEnabled = true;
 
   @override
   Future<CoreLifecycleResult> start() async => const CoreLifecycleResult(
@@ -40,7 +43,8 @@ class _RecordingCoreHandler extends CoreHandlerInterface {
     final result = switch (method) {
       CoreMethod.coreInitialized => true,
       CoreMethod.networkSnapshot => {
-        'tun': true,
+        ...chainSnapshot,
+        'tun': tunEnabled,
         'device': 'utun42',
         'ipv6-off': true,
         'resolvers': ['198.18.0.2'],
@@ -726,6 +730,71 @@ void main() {
       'path': '/profiles/1.yaml',
       'overlay': 'mode: rule',
     });
+  });
+
+  test('AI hop credentials travel only in the setup IPC payload', () async {
+    final handler = _RecordingCoreHandler();
+    final profiles = [Profile.normal(label: 'A'), Profile.normal(label: 'B')];
+    final hops = {
+      for (final profile in profiles)
+        profile.id: {
+          'name': 'node',
+          'type': 'socks5',
+          'port': 1080,
+          'server': '${profile.id}.invalid',
+          'password': 'private-${profile.id}',
+        },
+    };
+    final catalog = await loadAiChainCatalog(
+      profiles: profiles,
+      readConfig: (id) async => {
+        'proxies': [hops[id]],
+      },
+    );
+    final chain = AiChain(
+      fronts: [catalog.nodes.first.ref],
+      exit: catalog.nodes.last.ref,
+    );
+    final params = SetupParams(
+      selectedMap: const {},
+      options: const CoreOptions(testUrl: 'test'),
+      aiChain: AiChainSetup(chain.id, catalog.resolve(chain)),
+    );
+    Map sent() =>
+        jsonDecode(jsonEncode(handler.calls[CoreMethod.configSetup])) as Map;
+    await handler.setupConfig(params);
+    expect(sent()['ai-chain'], {
+      'id': chain.id,
+      'fronts': [hops[profiles.first.id]],
+      'exit': hops[profiles.last.id],
+    });
+    expect(params.toJson(), isNot(contains('ai-chain')));
+    expect(jsonEncode(params.toJson()), isNot(contains('private-')));
+    expect(
+      SetupParams.fromJson(Map<String, dynamic>.from(sent())).aiChain,
+      isNull,
+    );
+    await handler.setupConfig(
+      params.copyWith(aiChain: AiChainSetup(chain.id, null)),
+    );
+    expect(sent()['ai-chain'], {'id': chain.id});
+    await handler.setupConfig(params.copyWith(aiChain: null));
+    expect(sent(), isNot(contains('ai-chain')));
+  });
+
+  test('AI chain status needs a binding id and a current path', () async {
+    final handler = _RecordingCoreHandler();
+    expect(await handler.aiChainStatus(), isNull);
+    handler.chainSnapshot = {'ai-chain-now': 'AI#1'};
+    expect(await handler.aiChainStatus(), isNull);
+    for (final now in ['AI#2', 'REJECT', 'UNAVAILABLE']) {
+      handler.chainSnapshot = {'ai-chain-id': 'fixture', 'ai-chain-now': now};
+      expect(await handler.aiChainStatus(), (id: 'fixture', now: now));
+      expect((await handler.networkSnapshot())?.device, 'utun42');
+    }
+    handler.tunEnabled = false;
+    handler.chainSnapshot = {'ai-chain-id': 'fixture', 'ai-chain-now': 'AI#1'};
+    expect(await handler.aiChainStatus(), (id: 'fixture', now: 'NO_TUN'));
   });
 
   test('readConfig preserves structured core errors', () async {

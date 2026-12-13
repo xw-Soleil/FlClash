@@ -4518,6 +4518,37 @@ class AppLocalizationsJa extends AppLocalizations {
   String get macEnvNoRunningAi => '実行中の AI クライアントやブラウザは検出されませんでした';
 
   @override
+  String get macEnvStopTitle => 'AI アプリがまだ起動しています';
+
+  @override
+  String get macEnvStopHint =>
+      'プロキシを停止するか FlClash を終了すると、これらのアプリが直接接続する可能性があります。該当するアプリを終了してから、もう一度確認してください。';
+
+  @override
+  String get macEnvStopKeep => 'プロキシを継続';
+
+  @override
+  String get macEnvStopRetry => '再確認';
+
+  @override
+  String get macEnvStopUnknown =>
+      'AI アプリが終了したか確認できません。直接接続を防ぐため、プロキシを稼働させたままにします。';
+
+  @override
+  String get macEnvStopOverride => 'それでも停止…';
+
+  @override
+  String get macEnvStopRisk =>
+      '停止後も起動中の AI アプリがローカルネットワーク経由で接続し、実際のグローバル IP アドレスが公開される可能性があります。続行しますか？';
+
+  @override
+  String get macEnvStopConfirm => '保護を停止';
+
+  @override
+  String get macEnvStopBrowser =>
+      'AI サービスへの接続があります。プロキシを停止するとアプリが直接接続する可能性があります。先にブラウザのタブと他のアプリを確認してください。';
+
+  @override
   String get macEnvScanNow => '再スキャン';
 
   @override
@@ -4583,6 +4614,73 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get macEnvDedicatedExit => 'AI 専用出口';
+
+  @override
+  String get aiChainTitle => 'AI プロキシチェーン';
+
+  @override
+  String get aiChainFront => '入口ノード';
+
+  @override
+  String get aiChainExit => '固定出口ノード';
+
+  @override
+  String get aiChainAddFront => '入口ノードを追加';
+
+  @override
+  String get aiChainPickExit => '出口ノードを選択';
+
+  @override
+  String get aiChainFrontHint => '優先順に追加してください。このリスト内でのみ切り替えます。';
+
+  @override
+  String get aiChainScope => 'AI 保護中は対象の通信に両方のノードが必要です。チェーンの切断時には対象の通信のみ遮断します。';
+
+  @override
+  String get aiChainRequired => '入口ノードを 1 つ以上と別の出口ノードを選択してください。';
+
+  @override
+  String get aiChainUnavailable => 'ノードが変更されたか見つかりません。選び直してください。';
+
+  @override
+  String get aiChainEmpty => '選択できるノードがありません。サブスクリプションを確認してください。';
+
+  @override
+  String get aiChainEnable => 'AI プロキシチェーンを有効にしますか？';
+
+  @override
+  String get aiChainReconnect =>
+      '有効にすると、AI 以外も含めてコア経由の既存の接続を終了します。ダウンロードや通話が中断される可能性があります。';
+
+  @override
+  String get aiChainDisable => 'AI プロキシチェーンをオフにしますか？';
+
+  @override
+  String get aiChainDisableHint =>
+      'AI 通信の 2 段階接続が解除されます。続ける前に AI 専用出口を確認してください。';
+
+  @override
+  String get aiChainBlocked => '確認中または接続不可 · AI 通信を遮断中';
+
+  @override
+  String get aiChainLoadFailed => 'サブスクリプションのノードを読み込めませんでした。';
+
+  @override
+  String get aiChainOff => 'AI 保護がオフのため、チェーンは無効です。';
+
+  @override
+  String get aiChainActive => '使用中';
+
+  @override
+  String get aiChainProbe =>
+      'TCP のみ対応。対象の UDP と QUIC は遮断されます。15 秒ごとにチェーン経由で www.gstatic.com/generate_204 に HTTPS で接続を確認します。固定出口の迂回を防ぐため、チェーンの動作中は外部コントローラーを無効にします。厳格モードではカスタムリスナーと静的トンネルを無効にし、TUN のルーティングと DNS を管理します。除外した Wi-Fi でもプロキシを一時停止しません。';
+
+  @override
+  String get aiChainTunMissing =>
+      'TUN が無効なため、アプリが直接接続する可能性があります。権限を確認し、プロキシを再起動してください。';
+
+  @override
+  String get aiChainSaveFailed => 'チェーンを適用できませんでした。サブスクリプションを確認して再試行してください。';
 
   @override
   String get macEnvExitChange => 'ノードを切り替え';

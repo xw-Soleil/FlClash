@@ -19,14 +19,18 @@ class CommonAction extends _$CommonAction {
       return;
     }
     unawaited(
-      globalState.safeRun(
-        () => ref
+      globalState.safeRun(() async {
+        if (!running &&
+            !await ref.read(systemActionProvider.notifier).allowUserStop()) {
+          return;
+        }
+        await ref
             .read(setupActionProvider.notifier)
             .setRunning(
               running,
               initialize: running && !ref.read(initProvider),
-            ),
-      ),
+            );
+      }),
     );
   }
 
@@ -319,6 +323,7 @@ class CommonAction extends _$CommonAction {
     MacosAppUpdate macos,
     UpdateReady download,
   ) async {
+    if (!await ref.read(systemActionProvider.notifier).allowUserStop()) return;
     try {
       final started = await macos.install(
         staged: download.path,

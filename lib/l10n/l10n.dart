@@ -8310,6 +8310,60 @@ abstract class AppLocalizations {
   /// **'No running AI clients or browsers detected'**
   String get macEnvNoRunningAi;
 
+  /// No description provided for @macEnvStopTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AI apps are still running'**
+  String get macEnvStopTitle;
+
+  /// No description provided for @macEnvStopHint.
+  ///
+  /// In en, this message translates to:
+  /// **'If you stop the proxy or quit FlClash, these apps may connect directly. Quit the apps first, then check again.'**
+  String get macEnvStopHint;
+
+  /// No description provided for @macEnvStopKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep proxy running'**
+  String get macEnvStopKeep;
+
+  /// No description provided for @macEnvStopRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Check again'**
+  String get macEnvStopRetry;
+
+  /// No description provided for @macEnvStopUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to confirm whether AI apps have quit. The proxy will stay on to prevent direct connections.'**
+  String get macEnvStopUnknown;
+
+  /// No description provided for @macEnvStopOverride.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop anyway…'**
+  String get macEnvStopOverride;
+
+  /// No description provided for @macEnvStopRisk.
+  ///
+  /// In en, this message translates to:
+  /// **'AI apps that are still running may switch to your local network and expose your public IP address. Continue?'**
+  String get macEnvStopRisk;
+
+  /// No description provided for @macEnvStopConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop protection'**
+  String get macEnvStopConfirm;
+
+  /// No description provided for @macEnvStopBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'Active AI connections detected. Apps may connect directly after the proxy stops. Check your browser tabs and other apps first.'**
+  String get macEnvStopBrowser;
+
   /// No description provided for @macEnvScanNow.
   ///
   /// In en, this message translates to:
@@ -8423,6 +8477,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Dedicated AI exit'**
   String get macEnvDedicatedExit;
+
+  /// No description provided for @aiChainTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AI proxy chain'**
+  String get aiChainTitle;
+
+  /// No description provided for @aiChainFront.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry proxy'**
+  String get aiChainFront;
+
+  /// No description provided for @aiChainExit.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed exit'**
+  String get aiChainExit;
+
+  /// No description provided for @aiChainAddFront.
+  ///
+  /// In en, this message translates to:
+  /// **'Add entry proxy'**
+  String get aiChainAddFront;
+
+  /// No description provided for @aiChainPickExit.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose exit proxy'**
+  String get aiChainPickExit;
+
+  /// No description provided for @aiChainFrontHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add entries in priority order. Switching is limited to this list.'**
+  String get aiChainFrontHint;
+
+  /// No description provided for @aiChainScope.
+  ///
+  /// In en, this message translates to:
+  /// **'While AI protection runs, matching requests must take both hops. A broken chain blocks only these requests.'**
+  String get aiChainScope;
+
+  /// No description provided for @aiChainRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Select at least one entry and a different exit.'**
+  String get aiChainRequired;
+
+  /// No description provided for @aiChainUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Node changed or missing. Choose it again.'**
+  String get aiChainUnavailable;
+
+  /// No description provided for @aiChainEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No other eligible nodes. Check your subscriptions.'**
+  String get aiChainEmpty;
+
+  /// No description provided for @aiChainEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable the AI proxy chain?'**
+  String get aiChainEnable;
+
+  /// No description provided for @aiChainReconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Enabling this chain closes existing connections through the core, including non-AI traffic. Downloads and calls may be interrupted.'**
+  String get aiChainReconnect;
+
+  /// No description provided for @aiChainDisable.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off the AI proxy chain?'**
+  String get aiChainDisable;
+
+  /// No description provided for @aiChainDisableHint.
+  ///
+  /// In en, this message translates to:
+  /// **'AI requests will no longer require both hops. Check the selected AI exit before you continue.'**
+  String get aiChainDisableHint;
+
+  /// No description provided for @aiChainBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking or unavailable · AI requests blocked'**
+  String get aiChainBlocked;
+
+  /// No description provided for @aiChainLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load subscription nodes.'**
+  String get aiChainLoadFailed;
+
+  /// No description provided for @aiChainOff.
+  ///
+  /// In en, this message translates to:
+  /// **'AI protection is off. The chain is inactive.'**
+  String get aiChainOff;
+
+  /// No description provided for @aiChainActive.
+  ///
+  /// In en, this message translates to:
+  /// **'In use'**
+  String get aiChainActive;
+
+  /// No description provided for @aiChainProbe.
+  ///
+  /// In en, this message translates to:
+  /// **'TCP only. Matching UDP and QUIC are blocked. An HTTPS check to www.gstatic.com/generate_204 tests the chain every 15 seconds. The external controller is disabled while the chain runs to prevent bypassing the fixed exit. Strict mode disables custom listeners and static tunnels and takes over TUN routing and DNS. Excluded Wi-Fi networks will no longer pause the proxy.'**
+  String get aiChainProbe;
+
+  /// No description provided for @aiChainTunMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'TUN is inactive. Apps may connect directly. Check permissions and restart the proxy.'**
+  String get aiChainTunMissing;
+
+  /// No description provided for @aiChainSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not apply this chain. Check the subscriptions and try again.'**
+  String get aiChainSaveFailed;
 
   /// No description provided for @macEnvExitChange.
   ///

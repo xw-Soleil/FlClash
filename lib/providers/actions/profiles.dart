@@ -38,6 +38,11 @@ class ProfilesAction extends _$ProfilesAction {
   }
 
   Future<void> deleteProfile(int id) async {
+    if (ref.read(currentProfileIdProvider) == id &&
+        ref.read(profilesProvider).length == 1 &&
+        !await ref.read(systemActionProvider.notifier).allowUserStop()) {
+      return;
+    }
     await ref.read(profilesProvider.notifier).del(id);
     await clearEffect(id);
     final currentProfileId = ref.read(currentProfileIdProvider);

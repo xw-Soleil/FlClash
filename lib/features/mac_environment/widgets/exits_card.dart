@@ -11,6 +11,9 @@ class AiExitsCard extends StatelessWidget {
     required this.onPick,
     required this.onOpenCleanIp,
     required this.onRefresh,
+    this.onChain,
+    this.chainSummary,
+    this.chainReady = false,
   });
 
   final MacEnvironmentState state;
@@ -21,10 +24,14 @@ class AiExitsCard extends StatelessWidget {
   final VoidCallback onPick;
   final VoidCallback onOpenCleanIp;
   final VoidCallback onRefresh;
+  final VoidCallback? onChain;
+  final Widget? chainSummary;
+  final bool chainReady;
 
   bool get showsProbes =>
       running &&
       state.cutOff == null &&
+      (chainSummary == null || chainReady) &&
       (!network.guarded || (!network.aiExitPending && network.aiExit != null));
 
   @override
@@ -51,6 +58,13 @@ class AiExitsCard extends StatelessWidget {
             title: strings.macEnvDedicatedExit,
             minTitleHeight: TonalButtonSize.compact.button,
             trailing: [
+              if (chainSummary == null)
+                TonalButton(
+                  size: TonalButtonSize.compact,
+                  glyph: AppGlyphs.link,
+                  label: strings.proxyChains,
+                  onPressed: state.busy ? null : onChain,
+                ),
               TonalButton(
                 size: TonalButtonSize.compact,
                 glyph: AppGlyphs.openExternal,
@@ -68,7 +82,9 @@ class AiExitsCard extends StatelessWidget {
                 ),
             ],
           ),
-          if (ready)
+          if (chainSummary case final summary?)
+            summary
+          else if (ready)
             _AiProxyChoice(
               name: network.aiExit,
               onPressed: state.busy ? null : onPick,

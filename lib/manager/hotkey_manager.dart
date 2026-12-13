@@ -154,7 +154,7 @@ class _HotKeyManagerState extends ConsumerState<HotKeyManager> {
       case HotAction.copyEnv:
         unawaited(systemAction.copyProxyEnv());
       case HotAction.exit:
-        unawaited(systemAction.handleExit());
+        unawaited(systemAction.requestUserExit());
     }
   }
 

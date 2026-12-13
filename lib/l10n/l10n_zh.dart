@@ -4462,6 +4462,33 @@ class AppLocalizationsZh extends AppLocalizations {
   String get macEnvNoRunningAi => '当前未检测到活跃的 AI 客户端或浏览器';
 
   @override
+  String get macEnvStopTitle => 'AI 应用仍在运行';
+
+  @override
+  String get macEnvStopHint => '停止代理或退出 FlClash 后，这些应用可能直接联网。请先退出相关应用，再重新检查。';
+
+  @override
+  String get macEnvStopKeep => '保持代理运行';
+
+  @override
+  String get macEnvStopRetry => '重新检查';
+
+  @override
+  String get macEnvStopUnknown => '暂时无法确认 AI 应用是否已退出。为避免直接联网，代理将继续运行。';
+
+  @override
+  String get macEnvStopOverride => '仍要停止…';
+
+  @override
+  String get macEnvStopRisk => '停止后仍在运行的 AI 应用可能改用本机网络，暴露真实出口。确定继续吗？';
+
+  @override
+  String get macEnvStopConfirm => '确认停止保护';
+
+  @override
+  String get macEnvStopBrowser => '检测到 AI 连接。停止代理后，应用可能直接联网。请先检查浏览器标签页和其他应用。';
+
+  @override
   String get macEnvScanNow => '重新扫描';
 
   @override
@@ -4523,6 +4550,70 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get macEnvDedicatedExit => 'AI 专用出口';
+
+  @override
+  String get aiChainTitle => 'AI 代理链';
+
+  @override
+  String get aiChainFront => '前置节点';
+
+  @override
+  String get aiChainExit => '固定落地节点';
+
+  @override
+  String get aiChainAddFront => '添加前置节点';
+
+  @override
+  String get aiChainPickExit => '选择落地节点';
+
+  @override
+  String get aiChainFrontHint => '按优先顺序添加，故障时只在列表内切换。';
+
+  @override
+  String get aiChainScope => 'AI 防护运行时，命中 AI 规则的请求必须经过两跳。断链时仅拦截这些请求，其他流量沿用原规则。';
+
+  @override
+  String get aiChainRequired => '至少选择一个前置节点和一个不同的落地节点。';
+
+  @override
+  String get aiChainUnavailable => '节点已更改或缺失，请重新选择。';
+
+  @override
+  String get aiChainEmpty => '没有其他符合条件的节点，请检查订阅。';
+
+  @override
+  String get aiChainEnable => '启用 AI 代理链？';
+
+  @override
+  String get aiChainReconnect => '首次启用时会断开内核中的现有连接，包括非 AI 流量。下载和通话可能中断。';
+
+  @override
+  String get aiChainDisable => '关闭 AI 代理链？';
+
+  @override
+  String get aiChainDisableHint => 'AI 请求将不再强制经过两跳。请在继续使用前检查 AI 专用出口。';
+
+  @override
+  String get aiChainBlocked => '正在核验或代理链不可用，已拦截 AI 请求';
+
+  @override
+  String get aiChainLoadFailed => '未能读取订阅节点。';
+
+  @override
+  String get aiChainOff => 'AI 防护已关闭，代理链未生效。';
+
+  @override
+  String get aiChainActive => '使用中';
+
+  @override
+  String get aiChainProbe =>
+      '仅支持 TCP，拦截匹配的 UDP 和 QUIC。每 15 秒经代理链访问 https://www.gstatic.com/generate_204。为防止绕过固定出口，代理链运行时会关闭外部控制器。严格模式会停用自定义监听和静态隧道，并接管 TUN 路由和 DNS。在已排除的 Wi-Fi 下也会保持代理运行。';
+
+  @override
+  String get aiChainTunMissing => 'TUN 未接管流量，应用可能直连。请检查权限并重启代理。';
+
+  @override
+  String get aiChainSaveFailed => '代理链设置未能生效，请检查订阅后重试。';
 
   @override
   String get macEnvExitChange => '切换节点';

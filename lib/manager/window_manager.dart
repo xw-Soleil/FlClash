@@ -19,7 +19,7 @@ class WindowManager extends ConsumerStatefulWidget {
   final Widget child;
 
   /// A request to quit from outside the window, such as SIGTERM from `kill`
-  /// or the session ending; exits like the tray's quit.
+  /// or the session ending. It must not wait for a modal dialog.
   final Stream<ProcessSignal>? terminateSignals;
 
   const WindowManager({super.key, this.terminateSignals, required this.child});
@@ -60,7 +60,7 @@ class _WindowContainerState extends ConsumerState<WindowManager>
     }, fireImmediately: true);
     desktopWindow.addListener(this);
     _terminateSubscription = widget.terminateSignals?.listen(
-      (_) => unawaited(onWindowShouldTerminate()),
+      (_) => unawaited(ref.read(systemActionProvider.notifier).handleExit()),
     );
   }
 
@@ -114,7 +114,7 @@ class _WindowContainerState extends ConsumerState<WindowManager>
 
   @override
   Future<void> onWindowShouldTerminate() async {
-    await ref.read(systemActionProvider.notifier).handleExit();
+    await ref.read(systemActionProvider.notifier).requestUserExit();
     super.onWindowShouldTerminate();
   }
 

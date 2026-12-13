@@ -308,7 +308,9 @@ class AccessControlState extends _$AccessControlState
 bool suspend(Ref ref) {
   final currentSSID = ref.watch(currentSSIDProvider);
   final excludeSSIDs = ref.watch(excludeSSIDsProvider);
-  return excludeSSIDs.contains(currentSSID);
+  if (!excludeSSIDs.contains(currentSSID)) return false;
+  return !ref.watch(aiGuardActiveProvider) ||
+      ref.watch(aiChainProvider) == null;
 }
 
 /// Keeps a start on screen for [minimumStart] so a fast restart does not flash.

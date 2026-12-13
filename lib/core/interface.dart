@@ -41,9 +41,7 @@ abstract class CoreHandlerInterface {
   }) async {
     return await handleWatch(
       onStart: () {
-        commonPrint.log(
-          'Invoke method ${method.wireName} ${DateTime.now()} $arguments',
-        );
+        commonPrint.log('Invoke method ${method.wireName} ${DateTime.now()}');
       },
       function: () => invokeMethod(
         method: method,
@@ -127,7 +125,10 @@ abstract class CoreHandlerInterface {
   Future<void> crash() => _command(CoreMethod.coreCrash);
 
   Future<void> setupConfig(SetupParams params) {
-    return _command(CoreMethod.configSetup, arguments: params.toJson());
+    return _command(
+      CoreMethod.configSetup,
+      arguments: {...params.toJson(), 'ai-chain': ?params.aiChain?.toWire()},
+    );
   }
 
   Future<void> updateConfig(UpdateParams params) {
@@ -353,13 +354,26 @@ abstract class CoreHandlerInterface {
 
   Future<void> reportNetworkChange() => _command(CoreMethod.networkChanged);
 
+  Future<Map?> _networkSnapshot() async =>
+      await _call(
+            CoreMethod.networkSnapshot,
+            timeout: const Duration(seconds: 2),
+          )
+          as Map?;
+
+  Future<({String id, String now})?> aiChainStatus() async {
+    final data = await _networkSnapshot();
+    if (data case {
+      'ai-chain-id': final String id,
+      'ai-chain-now': final String now,
+    }) {
+      return (id: id, now: data['tun'] == true ? now : 'NO_TUN');
+    }
+    return null;
+  }
+
   Future<CoreNetworkSnapshot?> networkSnapshot() async {
-    final data =
-        await _call(
-              CoreMethod.networkSnapshot,
-              timeout: const Duration(seconds: 2),
-            )
-            as Map?;
+    final data = await _networkSnapshot();
     if (data == null) return null;
     return (
       tun: data['tun'] as bool,

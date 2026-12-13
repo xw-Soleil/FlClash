@@ -4731,6 +4731,37 @@ class AppLocalizationsRu extends AppLocalizations {
       'Активные клиенты ИИ и браузеры не обнаружены';
 
   @override
+  String get macEnvStopTitle => 'Приложения ИИ ещё работают';
+
+  @override
+  String get macEnvStopHint =>
+      'После остановки прокси или выхода из FlClash эти приложения могут подключиться напрямую. Закройте их и повторите проверку.';
+
+  @override
+  String get macEnvStopKeep => 'Оставить прокси';
+
+  @override
+  String get macEnvStopRetry => 'Проверить снова';
+
+  @override
+  String get macEnvStopUnknown =>
+      'Не удалось проверить, закрыты ли приложения ИИ. Чтобы избежать прямых подключений, прокси продолжит работу.';
+
+  @override
+  String get macEnvStopOverride => 'Всё равно остановить…';
+
+  @override
+  String get macEnvStopRisk =>
+      'Открытые приложения ИИ могут перейти на локальную сеть и раскрыть ваш реальный публичный IP-адрес. Продолжить?';
+
+  @override
+  String get macEnvStopConfirm => 'Остановить защиту';
+
+  @override
+  String get macEnvStopBrowser =>
+      'Есть активные подключения к сервисам ИИ. После остановки прокси приложения могут подключиться напрямую. Сначала проверьте вкладки браузера и другие приложения.';
+
+  @override
   String get macEnvScanNow => 'Сканировать';
 
   @override
@@ -4798,6 +4829,79 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get macEnvDedicatedExit => 'Выход для ИИ';
+
+  @override
+  String get aiChainTitle => 'Цепочка прокси для ИИ';
+
+  @override
+  String get aiChainFront => 'Входной узел';
+
+  @override
+  String get aiChainExit => 'Фиксированный выход';
+
+  @override
+  String get aiChainAddFront => 'Добавить входной узел';
+
+  @override
+  String get aiChainPickExit => 'Выбрать выходной узел';
+
+  @override
+  String get aiChainFrontHint =>
+      'Добавьте узлы в порядке приоритета. Переключение возможно только между узлами списка.';
+
+  @override
+  String get aiChainScope =>
+      'При включённой защите ИИ выбранные запросы должны проходить через оба узла. При обрыве цепочки блокируются только эти запросы.';
+
+  @override
+  String get aiChainRequired =>
+      'Выберите хотя бы один входной узел и другой узел для выхода.';
+
+  @override
+  String get aiChainUnavailable =>
+      'Узел изменён или отсутствует. Выберите его заново.';
+
+  @override
+  String get aiChainEmpty => 'Нет других подходящих узлов. Проверьте подписки.';
+
+  @override
+  String get aiChainEnable => 'Включить цепочку прокси для ИИ?';
+
+  @override
+  String get aiChainReconnect =>
+      'При включении закроются текущие соединения ядра, включая трафик вне ИИ. Загрузки и звонки могут прерваться.';
+
+  @override
+  String get aiChainDisable => 'Отключить цепочку прокси для ИИ?';
+
+  @override
+  String get aiChainDisableHint =>
+      'Запросы ИИ смогут проходить без двух узлов. Перед продолжением проверьте выход для ИИ.';
+
+  @override
+  String get aiChainBlocked =>
+      'Проверка или сбой цепочки · Запросы ИИ заблокированы';
+
+  @override
+  String get aiChainLoadFailed => 'Не удалось загрузить узлы подписок.';
+
+  @override
+  String get aiChainOff => 'Защита ИИ отключена. Цепочка неактивна.';
+
+  @override
+  String get aiChainActive => 'Используется';
+
+  @override
+  String get aiChainProbe =>
+      'Только TCP. Соответствующий трафик UDP и QUIC блокируется. Цепочка проверяется каждые 15 секунд запросом HTTPS к www.gstatic.com/generate_204. Во время работы цепочки внешний контроллер отключён, чтобы исключить обход фиксированного выхода. В строгом режиме отключаются пользовательские слушатели и статические туннели, а управление маршрутизацией TUN и DNS переходит к FlClash. В исключённых сетях Wi-Fi прокси продолжит работать.';
+
+  @override
+  String get aiChainTunMissing =>
+      'TUN неактивен. Приложения могут подключиться напрямую. Проверьте разрешения и перезапустите прокси.';
+
+  @override
+  String get aiChainSaveFailed =>
+      'Не удалось применить цепочку. Проверьте подписки и повторите попытку.';
 
   @override
   String get macEnvExitChange => 'Сменить прокси';

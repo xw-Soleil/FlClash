@@ -113,10 +113,12 @@ class GuardChecklistCard extends StatelessWidget {
             title: strings.macEnvAiExit,
             value: !running
                 ? strings.macEnvProxyInactive
+                : status.network.aiChain && check.actual == null
+                ? status.chainStatus(strings)
                 : status.network.aiExitPending
                 ? strings.servicePending
                 : check.actual ?? strings.none,
-            hint: strings.macEnvAiExitDesc,
+            hint: status.network.aiChain ? null : strings.macEnvAiExitDesc,
           ),
           GuardCheckId.ipv6 => _CheckRow(
             status: check.status,

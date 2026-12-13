@@ -1,5 +1,6 @@
 import 'package:fl_clash/common/ai_guard_config.dart';
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yaml/yaml.dart';
@@ -36,19 +37,26 @@ const _profile = <String, dynamic>{
 Future<YamlMap> _build(
   Map<String, dynamic> rawConfig, {
   bool guard = true,
+  bool chain = false,
+  bool bypassPrivateRoute = false,
+  PatchClashConfig patch = const PatchClashConfig(),
+  ProfileOverrides overrides = const ProfileOverrides(),
 }) async {
   final result = await makeRealProfileTask(
     MakeRealProfileState(
       profilesPath: '/profiles',
       profileId: 1,
       rawConfig: rawConfig,
-      realPatchConfig: const PatchClashConfig(),
+      realPatchConfig: patch,
+      overrides: overrides,
+      bypassPrivateRoute: bypassPrivateRoute,
       appendSystemDns: false,
       proxyGroups: const [],
       rules: const [],
       addedRules: const [],
       defaultUA: 'FlClash-Test',
       aiGuard: guard,
+      aiChain: chain,
     ),
   );
   return loadYaml(result.yaml) as YamlMap;
@@ -78,6 +86,226 @@ void main() {
     expect(rules.sublist(aiGuardRules().length), _profile['rules']);
     expect(rules.where((rule) => rule.endsWith(',DIRECT')), ['MATCH,DIRECT']);
     expect((config['mode'], config['ipv6']), ('rule', false));
+  });
+
+  test('only a strict chain replaces a conflicting selector with REJECT and '
+      'backs up every guarded rule before any subscription rule', () async {
+    final profile = {
+      ..._profile,
+      'proxy-groups': [
+        ..._profile['proxy-groups'] as List,
+        {
+          'name': aiGuardGroupName,
+          'type': 'select',
+          'proxies': ['us', 'DIRECT'],
+          'include-all': true,
+          'empty-fallback': 'DIRECT',
+        },
+      ],
+    };
+    final strict = await _build(profile, chain: true);
+    final normal = await _build(profile);
+    final groups = strict['proxy-groups'] as YamlList;
+    expect(groups, hasLength(2));
+    expect(groups.last, {
+      'name': aiGuardGroupName,
+      'type': 'select',
+      'proxies': ['REJECT'],
+      'empty-fallback': 'REJECT',
+    });
+    expect(normal['proxy-groups'].last['include-all'], isTrue);
+
+    final shared = [
+      for (final domain in aiGuardDomains) 'DOMAIN-SUFFIX,$domain',
+      ...aiGuardProcessRules,
+    ];
+    final guarded = [
+      ...shared,
+      r'PROCESS-PATH-REGEX,/ChatGPT\.app/Contents/',
+      r'PROCESS-PATH-REGEX,/Codex\.app/Contents/',
+      'PROCESS-NAME,codex',
+    ];
+    expect(strict['rules'], [
+      for (final rule in guarded) '$rule,$aiGuardGroupName',
+      for (final rule in guarded) '$rule,REJECT',
+      ..._profile['rules'] as List,
+    ]);
+    expect(normal['rules'], [
+      for (final rule in shared) '$rule,$aiGuardGroupName',
+      ..._profile['rules'] as List,
+    ]);
+  });
+
+  test('only a strict chain prevents profiles and overrides from narrowing '
+      'TUN routes and DNS capture', () async {
+    const profile = {
+      'interface-name': 'utun9',
+      'external-controller-unix': '/tmp/controller',
+      'tun': {
+        'enable': false,
+        'auto-route': false,
+        'auto-detect-interface': false,
+        'strict-route': false,
+        'dns-mode': 'disabled',
+        'dns-hijack': [],
+        'route-address': ['10.0.0.0/8'],
+        'route-address-set': ['local'],
+        'route-exclude-address-set': ['global'],
+        'inet4-route-address': ['10.0.0.0/8'],
+        'inet6-route-exclude-address': ['::/0'],
+        'exclude-interface': ['en0'],
+        'include-uid-range': ['1:5'],
+        'exclude-dst-port': [443],
+        'exclude-src-port-range': ['1:65535'],
+        'file-descriptor': 42,
+      },
+      'listeners': [
+        {'type': 'tun', 'name': 'second', 'auto-route': true},
+        {'type': 'http', 'name': 'service', 'port': 8123},
+      ],
+      'tunnels': ['tcp,127.0.0.1:8124,chatgpt.com:443,DIRECT'],
+      'dns': {'enable': true, 'fake-ip-range': '10.0.0.1/16'},
+    };
+    const patch = PatchClashConfig(
+      tun: Tun(enable: true, device: 'utun5', stack: TunStack.mixed),
+      interfaceNameMode: InterfaceNameMode.follow,
+      externalController: ExternalControllerStatus.open,
+      secret: 'test',
+    );
+    const overrides = ProfileOverrides(
+      tun: ProfileTun(
+        mtu: 1420,
+        routeExcludeAddress: ['0.0.0.0/0'],
+        includeInterface: ['lo0'],
+        dnsHijack: ['127.0.0.1:53'],
+      ),
+      tunOverrideKeys: {
+        TunOverrideKey.mtu,
+        TunOverrideKey.routeExcludeAddress,
+        TunOverrideKey.includeInterface,
+        TunOverrideKey.dnsHijack,
+      },
+    );
+    for (final bypass in [false, true]) {
+      final strict = await _build(
+        profile,
+        chain: true,
+        patch: patch,
+        overrides: overrides,
+        bypassPrivateRoute: bypass,
+      );
+      expect(strict['tun'], {
+        'enable': true,
+        'device': 'utun5',
+        'stack': 'mixed',
+        'mtu': 1420,
+        'auto-route': true,
+        'auto-detect-interface': true,
+        'strict-route': true,
+        'dns-hijack': ['any:53'],
+        'dns-mode': 'native',
+        if (bypass) 'route-exclude-address': privateRouteAddress,
+      });
+      expect(strict['listeners'], isEmpty);
+      expect(strict['tunnels'], isEmpty);
+      expect(strict['dns']['fake-ip-range'], '198.18.0.1/16');
+      expect(strict['interface-name'], '');
+      expect(strict['find-process-mode'], 'always');
+      expect(strict['external-controller'], '');
+      expect(strict['external-controller-unix'], '');
+    }
+    final normal = await _build(profile, patch: patch, overrides: overrides);
+    expect(normal['tun']['route-exclude-address'], ['0.0.0.0/0']);
+    expect(normal['tun']['dns-hijack'], ['127.0.0.1:53']);
+    expect(normal['tun']['dns-mode'], 'disabled');
+    expect(normal['dns']['fake-ip-range'], '10.0.0.1/16');
+    expect(normal['interface-name'], 'utun9');
+    expect(normal['listeners'], profile['listeners']);
+    expect(normal['tunnels'], profile['tunnels']);
+    expect(normal['find-process-mode'], 'strict');
+    expect(normal['external-controller'], ExternalControllerStatus.open.value);
+  });
+
+  test('strict routing strips host overrides and aliases on either side of '
+      'a protected domain without disturbing local records', () async {
+    const retained = {
+      'intranet.example': ['10.0.0.2', '10.0.0.3'],
+      '*.corp.example': '10.0.0.4',
+      'printer.lan': 'printer.corp.example',
+      'near-match.example': 'notopenai.com',
+      'openai.com.example': '192.0.2.1',
+    };
+    const hosts = {
+      ...retained,
+      'chatgpt.com': 'unrelated.example',
+      '+.CLAUDE.AI': '192.0.2.2',
+      '*.anthropic.com': ['192.0.2.3', '192.0.2.4'],
+      '.google.com': '192.0.2.5',
+      'api.*.com': '192.0.2.6',
+      '+.*': '192.0.2.7',
+      'alias.example': 'OPENAI.COM.',
+      'other-alias.example': ['api.claude.ai'],
+    };
+    const patch = PatchClashConfig(
+      hosts: {'api.chatgpt.com': '192.0.2.8', 'local.example': 'chatgpt.com'},
+    );
+    final strict = await _build(
+      {
+        'hosts': {...hosts},
+      },
+      chain: true,
+      patch: patch,
+    );
+    expect(strict['hosts'], retained);
+    final normal = await _build({
+      'hosts': {...hosts},
+    });
+    expect(normal['hosts'], hosts);
+  });
+
+  test('a blocked chain cannot grant itself TUN authorization', () {
+    final config = <String, dynamic>{'tun': const Tun().coreJson};
+    applyAiGuardConfig(config, strict: true);
+    expect(config['tun']['enable'], isFalse);
+    expect(config['tun']['auto-detect-interface'], isTrue);
+    expect(config['tun']['dns-hijack'], ['any:53']);
+    expect(config['tun']['dns-mode'], 'native');
+  });
+
+  test('only a strict chain disables HTTP/3 for DNS while both guard modes '
+      'prioritize protected resolvers over the subscription', () async {
+    final policyKey = aiGuardDomains.map((domain) => '+.$domain').join(',');
+    final profile = {
+      ..._profile,
+      'dns': {
+        ..._profile['dns'] as Map,
+        'prefer-h3': true,
+        'nameserver-policy': {
+          '+.example.org': ['192.0.2.10'],
+          policyKey: ['192.0.2.11'],
+        },
+      },
+    };
+    for (final chain in [true, false]) {
+      final config = await _build(profile, chain: chain);
+      final dns = config['dns'] as YamlMap;
+      expect(dns['prefer-h3'], !chain);
+      expect(dns['enhanced-mode'], 'fake-ip');
+      expect(dns['fake-ip-filter'], ['+.lan', 'geosite:cn']);
+      final policy = dns['nameserver-policy'] as YamlMap;
+      expect(policy.keys.first, policyKey);
+      expect(policy[policyKey], isNotEmpty);
+      expect(
+        policy[policyKey],
+        everyElement(
+          allOf(
+            startsWith('https://'),
+            endsWith('#${Uri.encodeComponent(aiGuardGroupName)}'),
+          ),
+        ),
+      );
+      expect(policy['+.example.org'], ['192.0.2.10']);
+    }
   });
 
   test(

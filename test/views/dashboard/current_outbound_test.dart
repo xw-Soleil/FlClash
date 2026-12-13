@@ -5,6 +5,9 @@ import 'package:fl_clash/common/service_probe.dart'
 import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/core/interface.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/features/mac_environment/ai_stop_guard.dart';
+import 'package:fl_clash/features/mac_environment/mac_environment_provider.dart';
+import 'package:fl_clash/features/mac_environment/widgets/ai_stop_dialog.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/ip_quality.dart';
 import 'package:fl_clash/providers/outbound_ip.dart';
@@ -542,6 +545,7 @@ void main() {
     ProviderContainer containerWith({
       List<Profile> profiles = const [_profile],
       bool suspended = false,
+      AiStopGuard? guard,
     }) => ProviderContainer(
       overrides: [
         initProvider.overrideWithBuild((_, _) => true),
@@ -549,6 +553,7 @@ void main() {
         outboundIpProbeProvider.overrideWith(_Ips.new),
         ipQualityProvider.overrideWith((_, _) async => _residential),
         setupActionProvider.overrideWith(_RecordingSetupAction.new),
+        aiStopGuardProvider.overrideWithValue(guard),
         suspendProvider.overrideWithValue(suspended),
       ],
     );
@@ -589,6 +594,7 @@ void main() {
           container.read(setupActionProvider.notifier) as _RecordingSetupAction;
 
       await tester.tap(startButton());
+      await tester.pump();
       expect(action.requests, [false]);
       expect(container.read(isStartProvider), isFalse);
       await tester.pumpAndSettle();
@@ -599,6 +605,51 @@ void main() {
       expect(container.read(isStartProvider), isTrue);
       await tester.pumpAndSettle();
       expect(find.byTooltip('Stop'), findsOneWidget);
+    });
+
+    testWidgets('the dashboard keeps the proxy on until a clean rescan', (
+      tester,
+    ) async {
+      var active = true;
+      container = containerWith(
+        guard: AiStopGuard(
+          readProcesses: () async => [
+            if (active)
+              (
+                label: 'ChatGPT',
+                path: '/Applications/ChatGPT.app/Contents/MacOS/ChatGPT',
+                pid: 128,
+                uid: 501,
+                started: null,
+                owned: true,
+                helper: false,
+              ),
+          ],
+          readConnections: () async => [],
+          prompt: showAiStopDialog,
+        ),
+      );
+      container.read(runTimeProvider.notifier).value = 1;
+      container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+      await pumpCard(tester);
+      final action =
+          container.read(setupActionProvider.notifier) as _RecordingSetupAction;
+      await tester.tap(startButton());
+      await tester.pumpAndSettle();
+      expect(find.text('ChatGPT'), findsOneWidget);
+      expect(find.text('PID 128'), findsOneWidget);
+      expect(action.requests, isEmpty);
+      expect(container.read(isStartProvider), isTrue);
+      await tester.tap(find.text('Keep proxy running'));
+      await tester.pumpAndSettle();
+      expect(action.requests, isEmpty);
+      await tester.tap(startButton());
+      await tester.pumpAndSettle();
+      active = false;
+      await tester.tap(find.text('Check again'));
+      await tester.pumpAndSettle();
+      expect(action.requests, [false]);
+      expect(container.read(isStartProvider), isFalse);
     });
 
     testWidgets('a suspended tunnel swaps in the Wi-Fi off glyph and says so', (

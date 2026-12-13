@@ -37,6 +37,7 @@ class StoreAction extends _$StoreAction {
   }
 
   Future handleClear() async {
+    if (!await ref.read(systemActionProvider.notifier).allowUserStop()) return;
     debouncer.cancel(FunctionTag.savePreferences);
     final profileIds = ref
         .read(profilesProvider)

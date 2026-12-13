@@ -614,7 +614,7 @@ final class SuspendProvider extends $FunctionalProvider<bool, bool, bool>
   }
 }
 
-String _$suspendHash() => r'9ab9210f4f3c70f63d9858d492a9c09b3fb24bf1';
+String _$suspendHash() => r'e5dd737f4635abe11f33ab5bc3c65c75a9d25fcd';
 
 /// Keeps a start on screen for [minimumStart] so a fast restart does not flash.
 

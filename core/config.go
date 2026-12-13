@@ -14,12 +14,14 @@ import (
 	"github.com/metacubex/mihomo/component/age"
 	"github.com/metacubex/mihomo/component/auth"
 	"github.com/metacubex/mihomo/component/dialer"
+	"github.com/metacubex/mihomo/component/process"
 	"github.com/metacubex/mihomo/component/resolver"
 	"github.com/metacubex/mihomo/config"
 	"github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/hub"
 	"github.com/metacubex/mihomo/hub/executor"
 	"github.com/metacubex/mihomo/hub/route"
+	"github.com/metacubex/mihomo/listener"
 	authStore "github.com/metacubex/mihomo/listener/auth"
 	LC "github.com/metacubex/mihomo/listener/config"
 	"github.com/metacubex/mihomo/log"
@@ -141,19 +143,22 @@ func applyConfig(params *SetupParams) error {
 	configMu.Lock()
 	defer configMu.Unlock()
 
+	previous := chainFor(currentConfig)
+	if params.AIChain != nil || previous != nil {
+		// ParseRawConfig can expose the next mode before publishing its rules.
+		tunnel.OnInnerLoading()
+		listener.PatchInboundListeners(nil, tunnel.Tunnel, true)
+		listener.PatchTunnel(nil, tunnel.Tunnel)
+	}
+	previous.stop()
 	applyOptions(params.Options)
 	cfg, err := loadSetupConfig(params)
+	if err == nil && params.AIChain != nil {
+		err = installAIChain(cfg, params.AIChain)
+	}
 	if err != nil {
-		// The fallback is what keeps the listeners serving while the host
-		// reports the error, but it applies a config with no proxies in it.
-		// From the UI that is indistinguishable from a subscription that went
-		// dead: the profile still lists every node, every delay test answers
-		// Timeout, and nothing routes. Name the real cause in the log.
-		logError(
-			"config apply failed, falling back to the built-in default - no proxies will be available: %v",
-			err,
-		)
-		fallback, fallbackErr := config.ParseRawConfig(config.DefaultRawConfig())
+		logError("config apply failed: %v", err)
+		fallback, fallbackErr := rejectedConfig(params.AIChain != nil || previous != nil, currentConfig)
 		if fallbackErr != nil {
 			return err
 		}
@@ -161,17 +166,21 @@ func applyConfig(params *SetupParams) error {
 	}
 
 	currentConfig = cfg
+	desktopIngress.strict.Store(chainFor(cfg) != nil)
 	hub.ApplyConfig(cfg)
+	if params.AIChain != nil && previous == nil {
+		handleCloseConnections()
+	}
 	currentRuleTable.observe()
 	patchSelectGroup(params.SelectedMap)
 	updateListeners(cfg)
+	syncAIChain(cfg)
 	// After the listeners: a probe sent while the TUN is rebuilt carries the
 	// older epoch, and its failure goes with it.
 	bumpRouteEpoch()
 	reconcileGeoUpdater()
 	scheduleLoadMemoryRelease()
 	if err != nil {
-		// The host tells this apart from a call that failed: the default config runs.
 		return &MethodError{Code: "config_rejected", Message: err.Error()}
 	}
 	return nil
@@ -185,13 +194,14 @@ func updateConfig(params *UpdateParams) error {
 	}
 
 	general := currentConfig.General
+	strict := chainFor(currentConfig) != nil
 	if params.MixedPort != nil {
 		general.MixedPort = *params.MixedPort
 	}
 	if params.AllowLan != nil {
 		general.AllowLan = *params.AllowLan
 	}
-	if params.FindProcessMode != nil {
+	if params.FindProcessMode != nil && (!strict || *params.FindProcessMode != process.FindProcessOff) {
 		general.FindProcessMode = *params.FindProcessMode
 		tunnel.SetFindProcessMode(general.FindProcessMode)
 	}
@@ -204,7 +214,7 @@ func updateConfig(params *UpdateParams) error {
 		adapter.UnifiedDelay.Store(general.UnifiedDelay)
 	}
 	routeChange := routeUnchanged
-	if params.Mode != nil {
+	if params.Mode != nil && !strict {
 		if general.Mode != *params.Mode {
 			routeChange = routeMoved
 		}
@@ -217,7 +227,7 @@ func updateConfig(params *UpdateParams) error {
 	}
 	// Turning IPv6 on moves a direct dial to another exit address while the
 	// route it takes stays the same.
-	if params.IPv6 != nil {
+	if params.IPv6 != nil && !strict {
 		if general.IPv6 != *params.IPv6 {
 			routeChange = routeReset
 		}
@@ -225,9 +235,20 @@ func updateConfig(params *UpdateParams) error {
 		resolver.DisableIPv6 = !general.IPv6
 	}
 	if params.Tun != nil {
-		patchTun(&general.Tun, params.Tun)
+		patch := *params.Tun
+		if strict {
+			patch.Enable = patch.Enable || general.Tun.Enable
+			patch.AutoRoute = nil
+		}
+		previous := general.Tun
+		patchTun(&general.Tun, &patch)
+		if strict && (general.Tun.Device != previous.Device || general.Tun.Stack != previous.Stack) {
+			chainFor(currentConfig).stop()
+		}
 	}
-	patchController(params)
+	if !strict {
+		patchController(params)
+	}
 	if params.Authentication != nil {
 		applyAuthentication(currentConfig, *params.Authentication)
 	}
@@ -236,6 +257,7 @@ func updateConfig(params *UpdateParams) error {
 	}
 
 	updateListeners(currentConfig)
+	syncAIChain(currentConfig)
 	for geoType, link := range params.GeoXUrl {
 		setGeoResourceUrl(geoType, link)
 	}

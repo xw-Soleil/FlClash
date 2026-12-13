@@ -17,7 +17,15 @@ func handleNetworkSnapshot() *NetworkSnapshot {
 	if !isRunning.Load() || currentConfig == nil {
 		return nil
 	}
-	return networkSnapshot(listener.GetTunConf(), resolver.DisableIPv6)
+	snapshot := networkSnapshot(listener.GetTunConf(), resolver.DisableIPv6)
+	if chain := chainFor(currentConfig); chain != nil {
+		snapshot.AIChainID = chain.params.ID
+		snapshot.AIChainNow = chain.Now()
+		if !snapshot.Tun || chain.cancel == nil {
+			snapshot.AIChainNow = "UNAVAILABLE"
+		}
+	}
+	return snapshot
 }
 
 func networkSnapshot(active LC.Tun, ipv6Off bool) *NetworkSnapshot {
@@ -94,7 +102,12 @@ func handleClearDnsCache() {
 // moves so the probes left on the old network, which hang or were just
 // closed, give up their slots and their answers.
 func handleNetworkChanged() {
-	handleClearDnsCache()
+	configMu.Lock()
+	chain := chainFor(currentConfig)
+	chain.stop()
+	dns.ClearAll()
+	syncAIChain(currentConfig)
+	configMu.Unlock()
 	bumpRouteEpoch()
 }
 

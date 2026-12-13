@@ -604,7 +604,9 @@ class ProcessMacSettingsAdapter extends MacSettingsAdapter {
   @override
   Future<List<MacProcess>> detectAiProcesses() async {
     if (!isMacOS) return [];
-    final processes = parseMacProcesses(await _processTable(), _clients);
+    final table = await _processTable();
+    if (table.isEmpty) throw _invalid('ps');
+    final processes = parseMacProcesses(table, _clients);
     final order = _clients.values.toList();
     processes.sort((a, b) {
       final byName = order.indexOf(a.label).compareTo(order.indexOf(b.label));

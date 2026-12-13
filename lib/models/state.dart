@@ -222,6 +222,7 @@ abstract class MakeRealProfileState with _$MakeRealProfileState {
     @Default(false) bool safeMode,
     @Default([]) List<MitmModuleSource> mitmModules,
     @Default(false) bool aiGuard,
+    @Default(false) bool aiChain,
     @Default(false) bool isMacOS,
   }) = _MakeRealProfileState;
 }
