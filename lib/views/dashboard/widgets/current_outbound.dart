@@ -16,10 +16,11 @@ import 'package:fl_clash/views/dashboard/style.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prism_ui/prism_ui.dart';
 import 'package:prism_ui/shapes/shapes.dart';
 
 import 'card.dart';
-import 'package:prism_ui/prism_ui.dart';
+import 'proxy_groups.dart';
 
 const _builtinOutbounds = {'DIRECT', 'REJECT', 'REJECT-DROP', 'PASS'};
 
@@ -118,38 +119,56 @@ class _CurrentOutboundCardState extends ConsumerState<CurrentOutboundCard> {
                 shape: AppShape.all(dashboardCardRadius(density)),
                 textDirection: Directionality.of(context),
               ),
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  PositionedDirectional(
-                    end: metrics.decorationEnd,
-                    top: metrics.decorationTop,
-                    child: TweenAnimationBuilder<double>(
-                      tween: Tween(end: isStart ? 1 : 0),
-                      duration: context.motionDuration(_morphDuration),
-                      curve: Curves.easeOutBack,
-                      builder: (_, progress, _) => Transform.rotate(
-                        angle: _decorationTurn * progress,
-                        child: Transform.scale(
-                          scale: 1 + _decorationGrowth * progress,
-                          child: ShapeBadge(
-                            shape: MaterialShapes.cookie12Sided,
-                            color: Color.lerp(
-                              colors.tone,
-                              Color.alphaBlend(
-                                colorScheme.primary.withValues(alpha: 0.1),
-                                colors.card,
-                              ),
-                              progress.clamp(0, 1),
-                            )!,
-                            size: metrics.decorationSize,
-                          ),
+              child: density.isDesktop
+                  ? RepaintBoundary(
+                      child: CustomPaint(
+                        painter: _RouteGlobe(
+                          color: isStart && !suspended
+                              ? colorScheme.primary
+                              : colorScheme.outline,
+                          inset:
+                              metrics.padding
+                                  .resolve(Directionality.of(context))
+                                  .right +
+                              metrics.buttonSlot / 2,
+                          rtl: Directionality.of(context) == TextDirection.rtl,
                         ),
                       ),
+                    )
+                  : Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        PositionedDirectional(
+                          end: metrics.decorationEnd,
+                          top: metrics.decorationTop,
+                          child: TweenAnimationBuilder<double>(
+                            tween: Tween(end: isStart ? 1 : 0),
+                            duration: context.motionDuration(_morphDuration),
+                            curve: Curves.easeOutBack,
+                            builder: (_, progress, _) => Transform.rotate(
+                              angle: _decorationTurn * progress,
+                              child: Transform.scale(
+                                scale: 1 + _decorationGrowth * progress,
+                                child: ShapeBadge(
+                                  shape: MaterialShapes.cookie12Sided,
+                                  color: Color.lerp(
+                                    colors.tone,
+                                    Color.alphaBlend(
+                                      colorScheme.primary.withValues(
+                                        alpha: 0.1,
+                                      ),
+                                      colors.card,
+                                    ),
+                                    progress.clamp(0, 1),
+                                  )!,
+                                  size: metrics.decorationSize,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
-              ),
             ),
           ),
           Padding(
@@ -161,17 +180,26 @@ class _CurrentOutboundCardState extends ConsumerState<CurrentOutboundCard> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      DashboardCardHeader(
-                        glyph: AppGlyphs.status,
-                        title: appLocalizations.status,
-                        leading: [
-                          DashboardChip(
+                      if (density.isDesktop)
+                        _ConnectionHeader(
+                          chip: DashboardChip(
                             label: chipLabel,
                             tone: chipTone,
                             dot: isStart,
                           ),
-                        ],
-                      ),
+                        )
+                      else
+                        DashboardCardHeader(
+                          glyph: AppGlyphs.status,
+                          title: appLocalizations.status,
+                          leading: [
+                            DashboardChip(
+                              label: chipLabel,
+                              tone: chipTone,
+                              dot: isStart,
+                            ),
+                          ],
+                        ),
                       SizedBox(height: metrics.ipTop),
                       _ExitRow(
                         info: ipInfo,
@@ -240,7 +268,7 @@ class _OutboundMetrics {
       cellGap: 28,
       badgeSize: 48,
       ip: AppTextStyle.title1,
-      buttonSize: 104,
+      buttonSize: 80,
       buttonSlot: 120,
       decorationSize: 290,
       decorationEnd: -64,
@@ -253,7 +281,7 @@ class _OutboundMetrics {
       cellGap: 22,
       badgeSize: 40,
       ip: AppTextStyle.title2,
-      buttonSize: 84,
+      buttonSize: 68,
       buttonSlot: 100,
       decorationSize: 250,
       decorationEnd: -64,
@@ -361,7 +389,23 @@ class _ExitRow extends StatelessWidget {
                     metrics.ip.leading * DashboardDensityScope.scaleOf(context),
                 child: Align(
                   alignment: AlignmentDirectional.centerStart,
-                  child: ip,
+                  child: large || info == null
+                      ? ip
+                      : Row(
+                          spacing: 8,
+                          children: [
+                            Text(
+                              appLocalizations.dashboardProbeIp,
+                              style: DashboardText.label(context),
+                            ),
+                            Expanded(
+                              child: Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: ip,
+                              ),
+                            ),
+                          ],
+                        ),
                 ),
               ),
               const SizedBox(height: 4),
@@ -554,7 +598,9 @@ class _CountryBadgeState extends State<_CountryBadge>
             child: AnimatedBuilder(
               animation: _turns,
               builder: (_, child) => ShapeBadge(
-                shape: MaterialShapes.clover4Leaf,
+                shape: DashboardDensityScope.of(context).isDesktop
+                    ? MaterialShapes.circle
+                    : MaterialShapes.clover4Leaf,
                 color: color,
                 size: size,
                 rotation: _turns.value * 2 * math.pi,
@@ -799,7 +845,9 @@ class _StartToggleState extends ConsumerState<_StartToggle>
               builder: (_, overlay, child) => AnimatedBuilder(
                 animation: _progress,
                 builder: (_, child) {
-                  final progress = _progress.value;
+                  final progress = DashboardDensityScope.of(context).isDesktop
+                      ? 0.0
+                      : _progress.value;
                   final color = Color.alphaBlend(
                     ink.withValues(alpha: overlay),
                     fill,
@@ -947,4 +995,187 @@ class _MorphClipper extends CustomClipper<Path> {
   @override
   bool shouldReclip(_MorphClipper oldClipper) =>
       oldClipper.progress != progress;
+}
+
+class _ConnectionHeader extends ConsumerWidget {
+  const _ConnectionHeader({required this.chip});
+
+  final Widget chip;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final groups = ref
+        .watch(visibleGroupsStateProvider)
+        .value
+        .where((group) => group.all.isNotEmpty && group.name.isNotEmpty);
+    final global = ref.watch(
+      patchClashConfigProvider.select((config) => config.mode == Mode.global),
+    );
+    final selected = global
+        ? GroupName.GLOBAL.name
+        : ref.watch(
+            currentProfileProvider.select(
+              (profile) => profile?.currentGroupName,
+            ),
+          );
+    final group =
+        groups.where((item) => item.name == selected).firstOrNull ??
+        groups.firstOrNull;
+    if (group == null) {
+      return DashboardCardHeader(
+        glyph: AppGlyphs.status,
+        title: context.appLocalizations.status,
+        leading: [chip],
+      );
+    }
+    final pick = ref.watch(selectedProxyNameProvider(group.name));
+    final name = group.all.any((proxy) => proxy.name == pick) ? pick : null;
+    final delay = name == null || isBuiltinOutbound(name)
+        ? null
+        : ref.watch(
+            delayProvider(proxyName: group.name, testUrl: group.testUrl),
+          );
+    final strings = context.appLocalizations;
+    final description = [
+      '${strings.proxyGroup} · ${group.name}',
+      if (name != null) '${strings.proxyNode} · $name',
+      if (delay != null && delay > 0) '${strings.delay} · $delay ms',
+    ].join(' · ');
+    return Row(
+      spacing: 12,
+      children: [
+        chip,
+        Flexible(
+          child: Tooltip(
+            message: description,
+            child: PressRegion(
+              shape: AppShape.sm,
+              onTap: () => showProxiesSheet(context, groupName: group.name),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 4,
+                children: [
+                  Flexible(
+                    child: EmojiText(
+                      [?name, group.name].join(' · '),
+                      style:
+                          (DashboardDensityScope.of(context).isCompact
+                                  ? AppTextStyle.footnote
+                                  : AppTextStyle.subheadline)
+                              .of(context, emphasized: true)
+                              .copyWith(color: context.colorScheme.primary),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (delay != null && delay > 0)
+                    Text('$delay ms', style: DashboardText.label(context)),
+                  GlyphIcon(
+                    AppGlyphs.chevronForward,
+                    size: 16,
+                    color: context.colorScheme.primary,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _RouteGlobe extends CustomPainter {
+  const _RouteGlobe({
+    required this.color,
+    required this.inset,
+    required this.rtl,
+  });
+
+  final Color color;
+  final double inset;
+  final bool rtl;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    if (rtl) {
+      canvas.translate(size.width, 0);
+      canvas.scale(-1, 1);
+    }
+    canvas.translate(size.width - inset, size.height / 2);
+    final radius = math.min(
+      size.width * 0.20,
+      math.min(inset * 1.42, size.height * 0.63),
+    );
+    final rect = Rect.fromCircle(center: Offset.zero, radius: radius);
+    canvas.drawCircle(
+      Offset.zero,
+      radius,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            color.withValues(alpha: 0.16),
+            color.withValues(alpha: 0.055),
+            color.withValues(alpha: 0),
+          ],
+        ).createShader(rect),
+    );
+    canvas.rotate(-math.pi / 9);
+    final stroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.85
+      ..color = color.withValues(alpha: 0.11);
+    canvas.drawCircle(Offset.zero, radius, stroke);
+    for (final ratio in const [0.34, 0.64, 0.88]) {
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset.zero,
+          width: radius * 2 * ratio,
+          height: radius * 2,
+        ),
+        stroke,
+      );
+    }
+    for (final ratio in const [-0.84, -0.60, -0.32, 0.0, 0.32, 0.60, 0.84]) {
+      final y = radius * ratio;
+      final x = radius * math.sqrt(1 - ratio * ratio);
+      canvas.drawLine(Offset(-x, y), Offset(x, y), stroke);
+    }
+    final orbit = Rect.fromCenter(
+      center: Offset.zero,
+      width: radius * 2.38,
+      height: radius * 1.04,
+    );
+    canvas.rotate(-0.37);
+    canvas.drawOval(
+      orbit,
+      stroke
+        ..color = color.withValues(alpha: 0.32)
+        ..strokeWidth = 1.15,
+    );
+    for (final angle in const [1.92, 3.94, 5.15]) {
+      final point = Offset(
+        orbit.width * 0.5 * math.cos(angle),
+        orbit.height * 0.5 * math.sin(angle),
+      );
+      canvas.drawCircle(
+        point,
+        5,
+        Paint()..color = color.withValues(alpha: 0.12),
+      );
+      canvas.drawCircle(
+        point,
+        2.4,
+        Paint()..color = color.withValues(alpha: 0.8),
+      );
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_RouteGlobe oldDelegate) =>
+      oldDelegate.color != color ||
+      oldDelegate.inset != inset ||
+      oldDelegate.rtl != rtl;
 }

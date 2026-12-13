@@ -134,7 +134,8 @@ void main() {
     expect(horizontal.position.maxScrollExtent, 0);
 
     vertical.jumpTo(140 * editorLineHeight);
-    await settle(tester, 2);
+    // The renderer can defer shaping the long line, then resize on the next frame.
+    await settle(tester);
 
     expect(
       horizontal.position.maxScrollExtent,

@@ -12,6 +12,10 @@ import 'package:path/path.dart' as p;
 
 export 'browser_language_verifier.dart' show BrowserLanguageVerifier;
 
+class _ExternalChange implements Exception {
+  const _ExternalChange();
+}
+
 class MacEnvironmentController {
   MacEnvironmentController(String dataDir, this.adapter)
     : _file = File(p.join(dataDir, 'environment-v2.json')),
@@ -86,26 +90,36 @@ class MacEnvironmentController {
     return remaining;
   }
 
-  Future<EnvironmentSnapshot> current() => _serial(() async {
-    final journal = await _journal();
-    final values = <String, Object?>{};
-    final errors = <String, String>{};
-    for (final key in {
-      'timezone',
-      'autoTimezone',
-      'languages',
-      'locale',
-      'chromePolicy',
-      ...journal.target.keys.where((k) => k.contains(':')),
-    }) {
-      try {
-        values[key] = await adapter.read(key);
-      } catch (error) {
-        errors[key] = error.toString();
-      }
-    }
-    return EnvironmentSnapshot(journal, values, errors);
-  });
+  Future<EnvironmentSnapshot> current({String? chromeProfile}) =>
+      _serial(() async {
+        final journal = await _journal();
+        final values = <String, Object?>{};
+        final errors = <String, String>{};
+        for (final key in {
+          'timezone',
+          'autoTimezone',
+          'languages',
+          'locale',
+          'chromePolicy',
+          if (chromeProfile != null) 'chrome:$chromeProfile',
+          ...journal.target.keys.where((k) => k.contains(':')),
+        }) {
+          try {
+            if (key == 'chromePolicy') {
+              final managed = await adapter.managedChromeLanguages();
+              if (managed != null) {
+                values['chromeManaged'] = true;
+                values[key] = managed;
+                continue;
+              }
+            }
+            values[key] = await adapter.read(key);
+          } catch (error) {
+            errors[key] = error.toString();
+          }
+        }
+        return EnvironmentSnapshot(journal, values, errors);
+      });
 
   Future<void> applyRegion(
     EnvironmentRegion region, {
@@ -122,8 +136,9 @@ class MacEnvironmentController {
     String? chromeProfile,
     ChromeLanguageMode chromeLanguageMode = ChromeLanguageMode.policy,
   }) => _serial(() async {
+    final journal = await _journal();
     await _rememberHome(
-      (await _journal()).original['timezone'] ?? await adapter.read('timezone'),
+      journal.original['timezone'] ?? await adapter.read('timezone'),
     );
     var timezone = profile.timezone;
     if (!await adapter.hasTimezone(timezone)) {
@@ -140,16 +155,29 @@ class MacEnvironmentController {
             .where((r) => r.countryCode == profile.countryCode)
             .firstOrNull;
     final language = profile.language;
-    final chromeLanguages = [language, language.split('-').first];
+    final managed = await adapter.managedChromeLanguages() != null;
+    final chromeLanguages = profile.chromeLanguages;
+    final releasePolicy =
+        !managed &&
+        chromeLanguageMode == ChromeLanguageMode.profile &&
+        journal.original.containsKey('chromePolicy') &&
+        _equality.equals(
+          await adapter.read('chromePolicy'),
+          journal.target['chromePolicy'],
+        );
     await _change(
       {
         'autoTimezone': false,
         'timezone': timezone,
         'languages': [language],
         'locale': profile.locale,
-        if (chromeLanguageMode == ChromeLanguageMode.policy)
-          'chromePolicy': chromeLanguages
-        else if (chromeProfile != null && chromeProfile.isNotEmpty)
+        if (releasePolicy) 'chromePolicy': journal.original['chromePolicy'],
+        if (!managed && chromeLanguageMode == ChromeLanguageMode.policy)
+          'chromePolicy': chromeLanguages,
+        if (!managed &&
+            chromeLanguageMode == ChromeLanguageMode.profile &&
+            chromeProfile != null &&
+            chromeProfile.isNotEmpty)
           'chrome:$chromeProfile': chromeLanguages.join(','),
       },
       region: region,
@@ -172,9 +200,27 @@ class MacEnvironmentController {
     }
   }
 
-  Future<void> _restoreValue(String key, Object? value) async {
+  Future<bool> _needsRestore(
+    String key,
+    Object? value,
+    Map<String, Object?> target,
+  ) async {
+    if (_writeOnly(key)) return true;
+    final current = await adapter.read(key);
+    if (_equality.equals(current, value)) return false;
+    if (!target.containsKey(key) || !_equality.equals(current, target[key])) {
+      throw const _ExternalChange();
+    }
+    return true;
+  }
+
+  Future<void> _restoreValue(
+    String key,
+    Object? value,
+    Map<String, Object?> target,
+  ) async {
+    if (!await _needsRestore(key, value, target)) return;
     if (_writeOnly(key)) return adapter.write(key, value);
-    if (_equality.equals(await adapter.read(key), value)) return;
     await adapter.preflight([key]);
     await adapter.write(key, value);
     await _verify(key, value);
@@ -190,8 +236,25 @@ class MacEnvironmentController {
     final before = <String, Object?>{
       for (final key in values.keys) key: await adapter.read(key),
     };
+    final priorLanguages = before['languages'];
+    if (priorLanguages is List &&
+        priorLanguages.isNotEmpty &&
+        priorLanguages.first == (values['languages'] as List).first) {
+      values['languages'] = priorLanguages;
+    }
+    final original = Map.of(old.original);
+    for (final entry in before.entries) {
+      final key = entry.key;
+      if (old.target.containsKey(key) &&
+          !_equality.equals(old.target[key], entry.value)) {
+        original.remove(key);
+      }
+      if (!_equality.equals(entry.value, values[key])) {
+        original.putIfAbsent(key, () => entry.value);
+      }
+    }
     final next = EnvironmentJournal(
-      original: {...before, ...old.original},
+      original: original,
       target: {...old.target, ...values},
       region: region?.code ?? (countryCode == null ? old.region : null),
       countryCode: countryCode ?? region?.countryCode ?? old.countryCode,
@@ -212,17 +275,14 @@ class MacEnvironmentController {
       }
     } catch (error) {
       final pending = {for (final key in attempted) key: before[key]};
-      await _restoreBatch(pending);
+      await _restoreBatch(pending, values);
       final failed = pending.keys;
       final environment = failed.contains('timezone') ? next : old;
       await _save(
         EnvironmentJournal(
           original: {
             ...old.original,
-            for (final key in failed.where(
-              (key) => !old.original.containsKey(key),
-            ))
-              key: before[key],
+            for (final key in failed) key: original[key],
           },
           target: {...old.target, for (final k in failed) k: values[k]},
           region: environment.region,
@@ -244,7 +304,8 @@ class MacEnvironmentController {
   /// Each `_restore*` removes from [remaining] the keys it put back; what is
   /// left in the map is still owed.
   Future<List<String>> _restoreUserKeys(
-    Map<String, Object?> remaining, {
+    Map<String, Object?> remaining,
+    Map<String, Object?> target, {
     Future<void> Function()? saveProgress,
   }) async {
     final errors = <String>[];
@@ -255,7 +316,9 @@ class MacEnvironmentController {
         .reversed;
     for (final key in userKeys) {
       try {
-        await _restoreValue(key, remaining[key]);
+        await _restoreValue(key, remaining[key], target);
+      } on _ExternalChange {
+        errors.add(currentAppLocalizations.macEnvPreserved(key));
       } catch (error) {
         errors.add('$key — $error');
         continue;
@@ -270,9 +333,12 @@ class MacEnvironmentController {
   Future<Map<String, Object?>> _privilegedBatch(
     Map<String, Object?> remaining,
     List<String> errors,
-  ) async {
+    Map<String, Object?> target, {
+    bool settleOnly = false,
+  }) async {
     final batch = <String, Object?>{};
     for (final key in _privilegedKeys(remaining)) {
+      if (!remaining.containsKey(key)) continue;
       if (key == 'autoTimezone' &&
           remaining.containsKey('timezone') &&
           !batch.containsKey('timezone')) {
@@ -283,12 +349,16 @@ class MacEnvironmentController {
       }
       final value = remaining[key];
       try {
-        if (!_writeOnly(key) &&
-            _equality.equals(await adapter.read(key), value)) {
-          remaining.remove(key);
-        } else {
+        if (await _needsRestore(key, value, target)) {
           batch[key] = value;
+        } else {
+          remaining.remove(key);
         }
+      } on _ExternalChange {
+        if (settleOnly) continue;
+        remaining.remove(key);
+        if (key == 'timezone') remaining.remove('autoTimezone');
+        errors.add(currentAppLocalizations.macEnvPreserved(key));
       } catch (error) {
         errors.add('$key — $error');
       }
@@ -297,14 +367,16 @@ class MacEnvironmentController {
   }
 
   Future<List<String>> _restoreBatch(
-    Map<String, Object?> remaining, {
+    Map<String, Object?> remaining,
+    Map<String, Object?> target, {
     Future<void> Function()? saveUserProgress,
   }) async {
     final errors = await _restoreUserKeys(
       remaining,
+      target,
       saveProgress: saveUserProgress,
     );
-    final batch = await _privilegedBatch(remaining, errors);
+    final batch = await _privilegedBatch(remaining, errors, target);
     if (batch.isEmpty) return errors;
     Object? batchError;
     try {
@@ -341,6 +413,9 @@ class MacEnvironmentController {
         (key, _) =>
             journal.original.containsKey(key) && !remaining.containsKey(key),
       );
+    if (remaining.keys.every((key) => key.startsWith('dns:'))) {
+      target.removeWhere((key, _) => !key.startsWith('dns:'));
+    }
     final applied = target.containsKey('timezone');
     return _save(
       EnvironmentJournal(
@@ -359,7 +434,7 @@ class MacEnvironmentController {
     await _rememberHome(journal.original['timezone']);
     final remaining = await _owed(journal);
     if (remaining.isEmpty) return;
-    await _privilegedBatch(remaining, []);
+    await _privilegedBatch(remaining, [], journal.target, settleOnly: true);
     await _saveRemaining(journal, remaining);
   });
 
@@ -378,14 +453,25 @@ class MacEnvironmentController {
             currentAppLocalizations.macEnvPending('timezone'),
           );
         }
-        await _restoreValue(exactKey, remaining[exactKey]);
+        await _restoreValue(exactKey, remaining[exactKey], journal.target);
+      } on _ExternalChange {
+        remaining.remove(exactKey);
+        if (exactKey == 'timezone') remaining.remove('autoTimezone');
+        await save();
+        throw MessageException(
+          currentAppLocalizations.macEnvPreserved(exactKey),
+        );
       } catch (error) {
         throw MessageException('$exactKey — $error');
       }
       remaining.remove(exactKey);
       return save();
     }
-    final errors = await _restoreBatch(remaining, saveUserProgress: save);
+    final errors = await _restoreBatch(
+      remaining,
+      journal.target,
+      saveUserProgress: save,
+    );
     await save();
     if (errors.isNotEmpty) throw MessageException(errors.join('\n'));
   });
@@ -399,9 +485,10 @@ class MacEnvironmentController {
     if (remaining.isEmpty) return;
     await _restoreUserKeys(
       remaining,
+      journal.target,
       saveProgress: () => _saveRemaining(journal, remaining),
     );
-    final batch = await _privilegedBatch(remaining, []);
+    final batch = await _privilegedBatch(remaining, [], journal.target);
     await _saveRemaining(journal, remaining);
     if (batch.isNotEmpty) await adapter.writeManyDetached(batch);
   });

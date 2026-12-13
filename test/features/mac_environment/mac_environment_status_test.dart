@@ -1,6 +1,8 @@
+import 'package:fl_clash/features/mac_environment/mac_dns_path.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_models.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_provider.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_status.dart';
+import 'package:fl_clash/features/mac_environment/mac_proxy_observation.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +16,25 @@ const _newYork = EnvironmentProfile(
   exitIp: '198.51.100.42',
 );
 const _safe = GuardNetworkChecks(tun: true, ipv6Off: true);
+const _guarded = GuardNetworkChecks(
+  tun: false,
+  ipv6Off: false,
+  guarded: true,
+  aiExit: 'node',
+);
+const _core = (
+  tun: true,
+  ipv6Off: true,
+  device: 'utun45',
+  resolvers: ['198.18.0.2'],
+);
+const _path = MacDnsPath(core: _core, routes: {'198.18.0.2': 'utun45'});
+const _browser = BrowserCheck(
+  acceptLanguage: 'en-US',
+  languages: ['en-US'],
+  timezone: 'America/New_York',
+  chrome: true,
+);
 
 EnvironmentSnapshot _system({
   String timezone = 'America/New_York',
@@ -38,12 +59,13 @@ AiExitObservation _observed({
   proxyRunning: true,
   mixedPort: 7890,
   traces: {
-    AiTraceTarget.claude: AiExitTraceResult(
-      target: AiTraceTarget.claude,
-      stage: AiTraceStage.ok,
-      ip: '198.51.100.42',
-      ipChange: change,
-    ),
+    for (final target in AiTraceTarget.values)
+      target: AiExitTraceResult(
+        target: target,
+        stage: AiTraceStage.ok,
+        ip: '198.51.100.42',
+        ipChange: change,
+      ),
   },
   routeSample: AiRouteSample(sampled: true, proxyCount: 3, directCount: direct),
 );
@@ -120,8 +142,12 @@ void main() {
         snapshot: _system(),
         detectedExitProfile: _newYork,
         observation: _observed(),
+        dnsPath: _path,
+        proxies: const MacProxyObservation(),
+        browserCheck: _browser,
         prefs: const EnvironmentGuardPrefs(enabled: true),
       ),
+      network: _guarded,
     );
 
     expect(status.tone, AiGuardTone.protected);
@@ -131,6 +157,81 @@ void main() {
       status.checks.every((check) => check.status == GuardCheckStatus.ok),
       isTrue,
     );
+  });
+
+  test(
+    'a managed language can still match when only the browser time zone differs',
+    () {
+      final strings = lookupAppLocalizations(const Locale('en'));
+      final status = _resolve(
+        MacEnvironmentState(
+          snapshot: _system(extra: const {'chromeManaged': true}),
+          detectedExitProfile: _newYork,
+          browserCheck: const BrowserCheck(
+            acceptLanguage: 'en-US',
+            languages: ['en-US'],
+            timezone: 'Europe/London',
+            chrome: true,
+          ),
+        ),
+      );
+      expect(status.chromePolicyConflict, isFalse);
+      expect(status.reviewHeadline(strings), strings.macEnvBrowserReview);
+    },
+  );
+
+  test('browser results can contradict the stored preference', () {
+    final base = MacEnvironmentState(
+      snapshot: _system(),
+      detectedExitProfile: _newYork,
+    );
+    for (final check in const [
+      BrowserCheck(
+        acceptLanguage: 'ja-JP',
+        languages: ['en-US'],
+        timezone: 'America/New_York',
+        chrome: true,
+      ),
+      BrowserCheck(
+        acceptLanguage: 'en-US',
+        languages: ['ja-JP'],
+        timezone: 'America/New_York',
+        chrome: true,
+      ),
+      BrowserCheck(
+        acceptLanguage: 'en-US',
+        languages: ['en-US'],
+        timezone: 'Asia/Tokyo',
+        chrome: true,
+      ),
+    ]) {
+      final status = _resolve(base.copyWith(browserCheck: check));
+      expect(status[GuardCheckId.chrome].status, GuardCheckStatus.warning);
+    }
+    final other = _resolve(
+      base.copyWith(
+        browserCheck: const BrowserCheck(
+          acceptLanguage: 'en-US',
+          languages: ['en-US'],
+          timezone: 'America/New_York',
+          chrome: false,
+        ),
+      ),
+    );
+    expect(other[GuardCheckId.chrome].status, GuardCheckStatus.unknown);
+  });
+
+  test('an unexpected locale or automatic timezone needs attention', () {
+    final status = _resolve(
+      MacEnvironmentState(
+        snapshot: _system(
+          extra: const {'locale': 'en_GB', 'autoTimezone': true},
+        ),
+        detectedExitProfile: _newYork,
+      ),
+    );
+    expect(status[GuardCheckId.language].expected, 'en_US');
+    expect(status[GuardCheckId.timezone].status, GuardCheckStatus.warning);
   });
 
   test('each setting off the exit names what it should be', () {
@@ -164,10 +265,10 @@ void main() {
       running: false,
     );
 
-    expect(status[GuardCheckId.chrome].status, GuardCheckStatus.ok);
+    expect(status[GuardCheckId.chrome].status, GuardCheckStatus.unknown);
     expect(status[GuardCheckId.chrome].actual, 'en-US');
     expect(status.chromeFollowsSystem, isTrue);
-    expect(status.tone, AiGuardTone.protected);
+    expect(status.tone, AiGuardTone.idle);
   });
 
   test('a Chrome profile that sets its own language is judged by it', () {
@@ -192,7 +293,7 @@ void main() {
     final picked = _resolve(
       state(mode: ChromeLanguageMode.profile, picked: 'Default'),
     );
-    expect(picked[GuardCheckId.chrome].status, GuardCheckStatus.ok);
+    expect(picked[GuardCheckId.chrome].status, GuardCheckStatus.unknown);
 
     final other = _resolve(
       state(mode: ChromeLanguageMode.profile, picked: 'Work'),
@@ -200,7 +301,7 @@ void main() {
     expect(other[GuardCheckId.chrome].expected, 'en-US');
 
     final forced = _resolve(state(policy: const ['en-US', 'en']));
-    expect(forced[GuardCheckId.chrome].status, GuardCheckStatus.ok);
+    expect(forced[GuardCheckId.chrome].status, GuardCheckStatus.unknown);
     expect(forced[GuardCheckId.chrome].actual, 'en-US');
   });
 
@@ -261,105 +362,189 @@ void main() {
     expect(found.headline(strings), strings.macEnvStatusAttention);
   });
 
-  test('this app\'s TUN and IPv6 only count while its proxy runs', () {
-    const open = GuardNetworkChecks(tun: false, ipv6Off: false);
-    MacEnvironmentState state(bool enabled) => MacEnvironmentState(
-      snapshot: _system(),
-      detectedExitProfile: _newYork,
-      observation: _observed(),
-      dns: const ['192.168.1.1'],
-      prefs: EnvironmentGuardPrefs(enabled: enabled),
-    );
-
-    final stopped = _resolve(state(true), network: open, running: false);
-    expect(stopped.tone, AiGuardTone.protected);
-    expect(stopped[GuardCheckId.tun].status, GuardCheckStatus.unknown);
-    expect(stopped[GuardCheckId.ipv6].status, GuardCheckStatus.unknown);
-    expect(stopped[GuardCheckId.dns].status, GuardCheckStatus.unknown);
-    expect(stopped.network.tun, isFalse);
-    expect(stopped.issues, 0);
-
-    final off = _resolve(state(false), network: open);
-    expect(off.tone, AiGuardTone.protected);
-    expect(off[GuardCheckId.tun].status, GuardCheckStatus.warning);
-    expect(off[GuardCheckId.ipv6].status, GuardCheckStatus.warning);
-    expect(off[GuardCheckId.dns].actual, '192.168.1.1');
-    expect(off.dnsOwner, GuardDnsOwner.system);
-    expect(off.issues, 3);
-
-    expect(_resolve(state(true), network: open).tone, AiGuardTone.attention);
-    final own = _resolve(state(true));
-    expect(own.dnsOwner, GuardDnsOwner.tun);
-    expect(own[GuardCheckId.dns].actual, isNull);
-  });
-
-  test('the system proxy carrying the traffic is protection enough; with '
-      'neither it nor TUN the guard says so', () {
-    final state = MacEnvironmentState(
-      snapshot: _system(),
-      detectedExitProfile: _newYork,
-      observation: _observed(),
-      dns: const ['192.168.1.1'],
-      prefs: const EnvironmentGuardPrefs(enabled: true),
-    );
-    const viaSystemProxy = GuardNetworkChecks(
-      tun: false,
-      ipv6Off: true,
-      systemProxy: true,
-    );
-    expect((viaSystemProxy.captured, viaSystemProxy.ok), (true, true));
-    final carried = _resolve(state, network: viaSystemProxy);
-    expect(carried.tone, AiGuardTone.protected);
-    expect(carried[GuardCheckId.tun].status, GuardCheckStatus.unknown);
-    expect(carried[GuardCheckId.dns].status, GuardCheckStatus.unknown);
-    expect(carried.issues, 0);
-
-    const neither = GuardNetworkChecks(tun: false, ipv6Off: true);
-    expect((neither.captured, neither.ok), (false, false));
-    final bypassed = _resolve(state, network: neither);
-    expect(bypassed.tone, AiGuardTone.attention);
-    expect(bypassed[GuardCheckId.tun].status, GuardCheckStatus.warning);
-    expect(bypassed[GuardCheckId.dns].status, GuardCheckStatus.warning);
-
-    const both = GuardNetworkChecks(
-      tun: true,
-      ipv6Off: true,
-      systemProxy: true,
-    );
-    expect(
-      _resolve(state, network: both)[GuardCheckId.tun].status,
-      GuardCheckStatus.ok,
-    );
-  });
-
-  test('a resolver in the TUN block belongs to some proxy\'s TUN', () {
-    const noTun = GuardNetworkChecks(tun: false, ipv6Off: true);
-    MacEnvironmentState state(String resolver) => MacEnvironmentState(
-      snapshot: _system(),
-      detectedExitProfile: _newYork,
-      dns: [resolver],
-    );
-
-    for (final running in [false, true]) {
-      final status = _resolve(
-        state('198.18.0.2'),
-        network: noTun,
-        running: running,
+  test(
+    'neither desired guard settings nor a system proxy are live evidence',
+    () {
+      final state = MacEnvironmentState(
+        snapshot: _system(),
+        detectedExitProfile: _newYork,
+        observation: _observed(),
+        dns: const ['198.18.0.2'],
+        browserCheck: _browser,
+        prefs: const EnvironmentGuardPrefs(enabled: true),
       );
-      expect(status.dnsOwner, GuardDnsOwner.otherTun);
-      expect(status[GuardCheckId.dns].status, GuardCheckStatus.ok);
-      expect(status[GuardCheckId.dns].actual, '198.18.0.2');
-    }
-    expect(
-      _resolve(state('198.19.255.1'), network: noTun).dnsOwner,
-      GuardDnsOwner.otherTun,
-    );
-    for (final resolver in ['198.180.0.2', '198.20.0.2', '8.8.8.8', '::1']) {
-      final status = _resolve(state(resolver), network: noTun);
-      expect(status.dnsOwner, GuardDnsOwner.system);
-      expect(status[GuardCheckId.dns].status, GuardCheckStatus.warning);
+      for (final network in [
+        _guarded,
+        const GuardNetworkChecks(tun: true, ipv6Off: true, systemProxy: true),
+      ]) {
+        final unknown = _resolve(state, network: network);
+        expect(unknown.tone, AiGuardTone.attention);
+        expect(unknown[GuardCheckId.tun].status, GuardCheckStatus.unknown);
+        expect(unknown[GuardCheckId.ipv6].status, GuardCheckStatus.unknown);
+        expect(unknown[GuardCheckId.dns].status, GuardCheckStatus.unknown);
+        expect(unknown.dnsOwner, GuardDnsOwner.unknown);
+      }
+      final live = state.copyWith(
+        dnsPath: _path,
+        proxies: const MacProxyObservation(),
+      );
+      expect(
+        _resolve(live, network: _guarded, running: false).tone,
+        AiGuardTone.idle,
+      );
+      expect(
+        _resolve(
+          live.copyWith(prefs: const EnvironmentGuardPrefs()),
+          network: _guarded,
+        ).tone,
+        AiGuardTone.idle,
+      );
+      expect(_resolve(live, network: _guarded).tone, AiGuardTone.protected);
+      for (final sample in [
+        const AiRouteSample(sampled: true),
+        const AiRouteSample(sampled: true, unknownCount: 1),
+      ]) {
+        final incomplete = AiExitObservation(
+          checkedAt: DateTime.now(),
+          proxyRunning: true,
+          mixedPort: 7890,
+          traces: _observed().traces,
+          routeSample: sample,
+        );
+        expect(
+          _resolve(
+            live.copyWith(observation: incomplete),
+            network: _guarded,
+          ).tone,
+          AiGuardTone.attention,
+        );
+      }
+      final noTun = _resolve(
+        state.copyWith(
+          dnsPath: const MacDnsPath(
+            core: (
+              tun: false,
+              ipv6Off: false,
+              device: '',
+              resolvers: <String>[],
+            ),
+            routes: {'198.18.0.2': 'utun72'},
+          ),
+        ),
+        network: _guarded,
+      );
+      expect(noTun[GuardCheckId.tun].status, GuardCheckStatus.warning);
+      expect(noTun[GuardCheckId.ipv6].status, GuardCheckStatus.warning);
+      expect(noTun[GuardCheckId.dns].status, GuardCheckStatus.warning);
+      expect(noTun.dnsOwner, GuardDnsOwner.otherTun);
+    },
+  );
+
+  test('resolver and route must both match this Core', () {
+    for (final (routes, expected) in <(Map<String, String?>, GuardDnsOwner)>[
+      ({'198.18.0.2': 'utun45'}, GuardDnsOwner.tun),
+      ({'198.18.0.2': 'utun46'}, GuardDnsOwner.otherTun),
+      ({'198.18.0.2': 'en0'}, GuardDnsOwner.system),
+      ({'198.18.0.2': 'utun45', '192.0.2.1': 'en0'}, GuardDnsOwner.mixed),
+      ({'198.18.0.2': null}, GuardDnsOwner.unknown),
+      ({'198.18.0.3': 'utun45'}, GuardDnsOwner.unknown),
+    ]) {
+      final state = MacEnvironmentState(
+        dnsPath: MacDnsPath(core: _core, routes: routes),
+      );
+      final status = _resolve(state, network: _guarded);
+      expect(status.dnsOwner, expected);
+      expect(
+        status[GuardCheckId.dns].status == GuardCheckStatus.ok,
+        expected == GuardDnsOwner.tun,
+      );
     }
   });
+
+  test('the checklist distinguishes lower priority DNS from unknown order', () {
+    const config = '''
+resolver #1
+  nameserver[0] : 198.18.0.2
+  flags : Supplemental, Request A records
+  reach : 0x00000002
+  order : 1
+resolver #2
+  nameserver[0] : 192.0.2.1
+  if_index : 3 (en0)
+  flags : Request A records
+  reach : 0x00000002
+  order : 200000
+''';
+    for (final (order, owner, expected) in [
+      ('200000', GuardDnsOwner.preferredTun, GuardCheckStatus.ok),
+      ('1', GuardDnsOwner.mixed, GuardCheckStatus.warning),
+      ('?', GuardDnsOwner.unknown, GuardCheckStatus.unknown),
+    ]) {
+      final result = _resolve(
+        MacEnvironmentState(
+          dnsPath: MacDnsPath(
+            core: _core,
+            plan: parseMacDnsPlan(config.replaceFirst('200000', order)),
+            routes: const {'198.18.0.2': 'utun45', '192.0.2.1': 'en0'},
+          ),
+        ),
+      );
+      expect(result.dnsOwner, owner);
+      expect(result[GuardCheckId.dns].status, expected);
+    }
+  });
+
+  test(
+    'a background helper is neutral and confirmed ownership is an error',
+    () {
+      const helpers = MacProxyObservation(helpers: ['easyAI', 'Clash Verge']);
+      final state = MacEnvironmentState(
+        snapshot: _system(),
+        detectedExitProfile: _newYork,
+        observation: _observed(),
+        dnsPath: _path,
+        browserCheck: _browser,
+        proxies: helpers,
+        prefs: const EnvironmentGuardPrefs(enabled: true),
+      );
+      expect(_resolve(state, network: _guarded).tone, AiGuardTone.protected);
+      final unverified = _resolve(
+        state.copyWith(proxies: const MacProxyObservation(available: false)),
+        network: _guarded,
+      );
+      expect(unverified.tone, AiGuardTone.attention);
+      expect(
+        unverified[GuardCheckId.conflicts].status,
+        GuardCheckStatus.unknown,
+      );
+      final other = state.copyWith(
+        proxies: const MacProxyObservation(
+          confirmed: ['easyAI'],
+          possible: ['Surge'],
+        ),
+      );
+      expect(
+        _resolve(other, network: _guarded)[GuardCheckId.conflicts].status,
+        GuardCheckStatus.warning,
+      );
+      final occupied = _resolve(
+        other,
+        network: const GuardNetworkChecks(
+          tun: true,
+          ipv6Off: true,
+          systemProxy: true,
+          guarded: true,
+          aiExit: 'node',
+        ),
+      );
+      expect(occupied.tone, AiGuardTone.attention);
+      expect(occupied[GuardCheckId.conflicts].status, GuardCheckStatus.error);
+      expect(
+        occupied.reviewHeadline(lookupAppLocalizations(const Locale('en'))),
+        'System proxy points to easyAI',
+      );
+    },
+  );
 
   test('a drifting exit, a competing proxy and an error ask for attention', () {
     final base = MacEnvironmentState(
@@ -375,7 +560,7 @@ void main() {
     expect(drift[GuardCheckId.exit].status, GuardCheckStatus.warning);
 
     final crowded = base.copyWith(
-      conflictProxyApps: const ['Clash Verge', 'Surge'],
+      proxies: const MacProxyObservation(possible: ['Clash Verge', 'Surge']),
     );
     final conflict = _resolve(crowded);
     expect(conflict.tone, AiGuardTone.attention);
@@ -383,7 +568,7 @@ void main() {
     expect(conflict[GuardCheckId.conflicts].actual, 'Clash Verge, Surge');
 
     final elsewhere = _resolve(crowded, running: false);
-    expect(elsewhere.tone, AiGuardTone.protected);
+    expect(elsewhere.tone, AiGuardTone.idle);
     expect(elsewhere[GuardCheckId.conflicts].status, GuardCheckStatus.unknown);
     expect(elsewhere[GuardCheckId.conflicts].actual, 'Clash Verge, Surge');
 
@@ -399,7 +584,7 @@ void main() {
         snapshot: _system(timezone: 'Asia/Shanghai'),
         detectedExitProfile: _newYork,
         observation: _observed(direct: 1),
-        conflictProxyApps: const ['Surge'],
+        proxies: const MacProxyObservation(possible: ['Surge']),
       ),
     );
 

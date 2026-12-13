@@ -1704,6 +1704,24 @@ abstract class AppLocalizations {
   /// **'Sort'**
   String get sort;
 
+  /// No description provided for @proxyGroupColumns.
+  ///
+  /// In en, this message translates to:
+  /// **'Group columns'**
+  String get proxyGroupColumns;
+
+  /// No description provided for @proxyGroupsSingle.
+  ///
+  /// In en, this message translates to:
+  /// **'Single'**
+  String get proxyGroupsSingle;
+
+  /// No description provided for @proxyGroupsAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get proxyGroupsAuto;
+
   /// No description provided for @columns.
   ///
   /// In en, this message translates to:
@@ -3773,6 +3791,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Restart'**
   String get restart;
+
+  /// No description provided for @macMenuBar.
+  ///
+  /// In en, this message translates to:
+  /// **'macOS menu bar'**
+  String get macMenuBar;
+
+  /// No description provided for @macMenuBarHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Click the FlClash icon at the top of your screen to toggle the proxy, choose a node or open the main window.'**
+  String get macMenuBarHint;
+
+  /// No description provided for @macMenuBarCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check icon position again'**
+  String get macMenuBarCheck;
+
+  /// No description provided for @macMenuBarOffscreen.
+  ///
+  /// In en, this message translates to:
+  /// **'The FlClash icon is off screen. Check the space in the menu bar or reveal the icon in your menu bar manager.'**
+  String get macMenuBarOffscreen;
+
+  /// No description provided for @macMenuBarCompact.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off speed statistics to use less space.'**
+  String get macMenuBarCompact;
+
+  /// No description provided for @macMenuBarUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'The icon position could not be verified.'**
+  String get macMenuBarUnknown;
 
   /// No description provided for @speedStatistics.
   ///
@@ -7755,7 +7809,7 @@ abstract class AppLocalizations {
   /// No description provided for @macEnvStatusProtected.
   ///
   /// In en, this message translates to:
-  /// **'Protected & consistent'**
+  /// **'Current checks passed'**
   String get macEnvStatusProtected;
 
   /// No description provided for @macEnvStatusAttention.
@@ -7781,6 +7835,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'AI exit probes'**
   String get macEnvAiExits;
+
+  /// No description provided for @macEnvProcessProtected.
+  ///
+  /// In en, this message translates to:
+  /// **'Only verified processes owned by your account can be stopped.'**
+  String get macEnvProcessProtected;
+
+  /// No description provided for @macEnvProcessChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The process exited or its identity changed. Scan again.'**
+  String get macEnvProcessChanged;
+
+  /// No description provided for @macEnvQuitFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The process is still running. Scan again.'**
+  String get macEnvQuitFailed;
+
+  /// No description provided for @macEnvReveal.
+  ///
+  /// In en, this message translates to:
+  /// **'Show in Finder'**
+  String get macEnvReveal;
+
+  /// No description provided for @macEnvForceQuit.
+  ///
+  /// In en, this message translates to:
+  /// **'Force Quit'**
+  String get macEnvForceQuit;
+
+  /// No description provided for @macEnvQuitWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'All connections for this process will close immediately. Unsaved work may be lost.'**
+  String get macEnvQuitWarning;
+
+  /// No description provided for @macEnvAppHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Open apps may be idle. See live connections in Apps & connections for actual routes.'**
+  String get macEnvAppHint;
+
+  /// No description provided for @macEnvProxyProcesses.
+  ///
+  /// In en, this message translates to:
+  /// **'Other proxy processes'**
+  String get macEnvProxyProcesses;
+
+  /// No description provided for @macEnvHelperHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Helpers may stay active or restart. The conflict check looks up system proxy ownership. System and other users’ processes are view only.'**
+  String get macEnvHelperHint;
+
+  /// No description provided for @macEnvAutoVerify.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically check browser'**
+  String get macEnvAutoVerify;
+
+  /// No description provided for @macEnvAutoVerifyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'When the proxy is running and settings match, open a local tab once to read browser languages and time zone. An IP change alone will not reopen it.'**
+  String get macEnvAutoVerifyHint;
+
+  /// No description provided for @macEnvReverify.
+  ///
+  /// In en, this message translates to:
+  /// **'Check again'**
+  String get macEnvReverify;
+
+  /// No description provided for @macEnvReadOnlyProcess.
+  ///
+  /// In en, this message translates to:
+  /// **'View only'**
+  String get macEnvReadOnlyProcess;
+
+  /// No description provided for @macEnvProcessHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Look up the app behind every new connection for more accurate icons. Existing connections need to reconnect.'**
+  String get macEnvProcessHint;
+
+  /// No description provided for @macEnvAppRoutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Apps & routes'**
+  String get macEnvAppRoutes;
+
+  /// No description provided for @macEnvUnknownSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown source'**
+  String get macEnvUnknownSource;
+
+  /// No description provided for @macEnvSampleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Local connections refresh every 4 seconds. Open apps can be idle and brief connections may be missed.'**
+  String get macEnvSampleHint;
+
+  /// No description provided for @macEnvOtherRoutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Other AI app connections'**
+  String get macEnvOtherRoutes;
+
+  /// No description provided for @macEnvOtherRoutesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'These destinations match neither an AI domain nor the AI exit and are excluded from the sample above.'**
+  String get macEnvOtherRoutesHint;
+
+  /// No description provided for @macEnvLocalBrowserHint.
+  ///
+  /// In en, this message translates to:
+  /// **'This one-time page sends your browser language and time zone to FlClash on this computer. You can close it after the check.'**
+  String get macEnvLocalBrowserHint;
+
+  /// No description provided for @macEnvSampleFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read current connections'**
+  String get macEnvSampleFailed;
 
   /// No description provided for @macEnvAiRoutes.
   ///
@@ -7851,7 +8031,7 @@ abstract class AppLocalizations {
   /// No description provided for @macEnvChromePolicy.
   ///
   /// In en, this message translates to:
-  /// **'Policy (no quit needed)'**
+  /// **'User preference'**
   String get macEnvChromePolicy;
 
   /// No description provided for @macEnvChromeProfileMode.
@@ -8079,7 +8259,7 @@ abstract class AppLocalizations {
   /// No description provided for @macEnvDiagnosticsHint.
   ///
   /// In en, this message translates to:
-  /// **'Concurrently checks core ports, staged AI proxy paths, DNS resolution, competing proxies, and system environment.'**
+  /// **'Checks proxy ports, AI routes, DNS and system settings. Connection samples can miss short requests. Browser secure DNS is outside this check.'**
   String get macEnvDiagnosticsHint;
 
   /// No description provided for @macEnvDiagCorePorts.
@@ -8235,8 +8415,62 @@ abstract class AppLocalizations {
   /// No description provided for @macEnvAiExitDesc.
   ///
   /// In en, this message translates to:
-  /// **'AI domains and the Claude apps go only through this group, never directly'**
+  /// **'Rules route AI domains and Claude apps through this group'**
   String get macEnvAiExitDesc;
+
+  /// No description provided for @macEnvDedicatedExit.
+  ///
+  /// In en, this message translates to:
+  /// **'Dedicated AI exit'**
+  String get macEnvDedicatedExit;
+
+  /// No description provided for @macEnvExitChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change proxy'**
+  String get macEnvExitChange;
+
+  /// No description provided for @macEnvExitDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable AI Protection to choose a dedicated proxy'**
+  String get macEnvExitDisabled;
+
+  /// No description provided for @macEnvExitStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Start the proxy to switch nodes'**
+  String get macEnvExitStopped;
+
+  /// No description provided for @macEnvExitRetest.
+  ///
+  /// In en, this message translates to:
+  /// **'Retest exit'**
+  String get macEnvExitRetest;
+
+  /// No description provided for @dashboardProbeIp.
+  ///
+  /// In en, this message translates to:
+  /// **'Probe IP'**
+  String get dashboardProbeIp;
+
+  /// No description provided for @macEnvExitEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No AI proxies are available. Check your subscription.'**
+  String get macEnvExitEmpty;
+
+  /// No description provided for @macEnvExitBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Block AI traffic'**
+  String get macEnvExitBlock;
+
+  /// No description provided for @macEnvExitPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not confirm the AI exit. Verify it again.'**
+  String get macEnvExitPending;
 
   /// No description provided for @macEnvAiExitPick.
   ///
@@ -8279,6 +8513,324 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Restart proxy'**
   String get macEnvRestartProxy;
+
+  /// No description provided for @macEnvDnsPriority.
+  ///
+  /// In en, this message translates to:
+  /// **'FlClash DNS has priority. Network DNS remains configured.'**
+  String get macEnvDnsPriority;
+
+  /// No description provided for @macEnvDnsProbeSame.
+  ///
+  /// In en, this message translates to:
+  /// **'The system and TUN returned the same IPv4 addresses.'**
+  String get macEnvDnsProbeSame;
+
+  /// No description provided for @macEnvDnsProbeMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'IPv4 answers differ. Caching or address rotation may affect the result.'**
+  String get macEnvDnsProbeMismatch;
+
+  /// No description provided for @macEnvDnsProbeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not compare system and TUN IPv4 answers.'**
+  String get macEnvDnsProbeFailed;
+
+  /// No description provided for @macEnvProxyClear.
+  ///
+  /// In en, this message translates to:
+  /// **'No proxy conflict detected'**
+  String get macEnvProxyClear;
+
+  /// No description provided for @macEnvProxyHelpers.
+  ///
+  /// In en, this message translates to:
+  /// **'Background helpers · {apps}'**
+  String macEnvProxyHelpers(Object apps);
+
+  /// No description provided for @macEnvProxyOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'System proxy points to {apps}'**
+  String macEnvProxyOwner(Object apps);
+
+  /// No description provided for @macEnvProxyUnverified.
+  ///
+  /// In en, this message translates to:
+  /// **'Proxy ownership unverified'**
+  String get macEnvProxyUnverified;
+
+  /// No description provided for @macEnvDnsUnverified.
+  ///
+  /// In en, this message translates to:
+  /// **'DNS path unverified'**
+  String get macEnvDnsUnverified;
+
+  /// No description provided for @macEnvDnsMixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Multiple DNS paths'**
+  String get macEnvDnsMixed;
+
+  /// No description provided for @macEnvDnsNoRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'No query observed during this check'**
+  String get macEnvDnsNoRecord;
+
+  /// No description provided for @macEnvDnsFakeIp.
+  ///
+  /// In en, this message translates to:
+  /// **'The system and TUN returned the same address in the Fake-IP range. The Core can answer locally. Upstream DNS was not verified.'**
+  String get macEnvDnsFakeIp;
+
+  /// No description provided for @macEnvDnsPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'System resolution works. The upstream path is unverified.'**
+  String get macEnvDnsPartial;
+
+  /// No description provided for @macEnvDnsResolved.
+  ///
+  /// In en, this message translates to:
+  /// **'System lookup and Core upstream observed'**
+  String get macEnvDnsResolved;
+
+  /// No description provided for @macEnvDnsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'System DNS lookup failed'**
+  String get macEnvDnsFailed;
+
+  /// No description provided for @macEnvBrowserDnsUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Browser secure DNS was not tested'**
+  String get macEnvBrowserDnsUnknown;
+
+  /// No description provided for @macEnvGuardRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Requested by AI Protection'**
+  String get macEnvGuardRequest;
+
+  /// No description provided for @macEnvDnsProbeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Test uses example.com and sends a separate query to each listed server.'**
+  String get macEnvDnsProbeHint;
+
+  /// No description provided for @macEnvDaemon.
+  ///
+  /// In en, this message translates to:
+  /// **'Time zone service'**
+  String get macEnvDaemon;
+
+  /// No description provided for @macEnvDaemonOff.
+  ///
+  /// In en, this message translates to:
+  /// **'With administrator approval, FlClash can change and restore the system time zone and its automatic setting without repeated password prompts. This service does not change DNS or browser settings.'**
+  String get macEnvDaemonOff;
+
+  /// No description provided for @macEnvDaemonSigned.
+  ///
+  /// In en, this message translates to:
+  /// **'Requires a notarized Developer ID build with Hardened Runtime. This build asks for administrator permission when needed.'**
+  String get macEnvDaemonSigned;
+
+  /// No description provided for @macEnvDaemonVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Requires macOS 13 or later. Administrator permission will be requested when needed.'**
+  String get macEnvDaemonVersion;
+
+  /// No description provided for @macEnvDaemonRegister.
+  ///
+  /// In en, this message translates to:
+  /// **'Register service'**
+  String get macEnvDaemonRegister;
+
+  /// No description provided for @macEnvDaemonPending.
+  ///
+  /// In en, this message translates to:
+  /// **'An administrator must approve FlClash in System Settings › Login Items. Recheck after approval.'**
+  String get macEnvDaemonPending;
+
+  /// No description provided for @macEnvDaemonActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected. The service can change and restore the system time zone and automatic time zone setting.'**
+  String get macEnvDaemonActive;
+
+  /// No description provided for @macEnvDaemonFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The time zone service could not complete the request. Check approval and re-register the service if needed.'**
+  String get macEnvDaemonFailed;
+
+  /// No description provided for @enterpriseDns.
+  ///
+  /// In en, this message translates to:
+  /// **'Enterprise DNS'**
+  String get enterpriseDns;
+
+  /// No description provided for @enterpriseDnsDomains.
+  ///
+  /// In en, this message translates to:
+  /// **'Internal domains'**
+  String get enterpriseDnsDomains;
+
+  /// No description provided for @enterpriseDnsServers.
+  ///
+  /// In en, this message translates to:
+  /// **'Private DNS servers'**
+  String get enterpriseDnsServers;
+
+  /// No description provided for @enterpriseDnsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Separate entries with commas. FlClash sends queries for these domains and their subdomains through the selected interface. In rule mode, their traffic goes direct.'**
+  String get enterpriseDnsHint;
+
+  /// No description provided for @enterpriseDnsScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to the company network or VPN first. Turn this off before leaving. Interface names can be reused. Only DNS handled by FlClash is covered.'**
+  String get enterpriseDnsScope;
+
+  /// No description provided for @enterpriseDnsDomainError.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a domain such as corp.example without wildcards.'**
+  String get enterpriseDnsDomainError;
+
+  /// No description provided for @enterpriseDnsAiError.
+  ///
+  /// In en, this message translates to:
+  /// **'AI protection reserves this domain.'**
+  String get enterpriseDnsAiError;
+
+  /// No description provided for @enterpriseDnsServerError.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a private IPv4 address or an address in 100.64.0.0/10.'**
+  String get enterpriseDnsServerError;
+
+  /// No description provided for @enterpriseDnsInterfaceError.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a connected IPv4 interface. Reopen this form after connecting.'**
+  String get enterpriseDnsInterfaceError;
+
+  /// No description provided for @enterpriseDnsConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'This interface shares a name with a proxy or group. Choose another interface.'**
+  String get enterpriseDnsConflict;
+
+  /// No description provided for @macEnvChromeManaged.
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome languages are controlled by a system policy. Check ForcedLanguages at chrome://policy.'**
+  String get macEnvChromeManaged;
+
+  /// No description provided for @macEnvChromeGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Sets preferred web languages. If the old language persists, quit and reopen Chrome, then check again.'**
+  String get macEnvChromeGuide;
+
+  /// No description provided for @macEnvBrowserPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the local browser check…'**
+  String get macEnvBrowserPending;
+
+  /// No description provided for @macEnvBrowserUnverified.
+  ///
+  /// In en, this message translates to:
+  /// **'Browser not verified'**
+  String get macEnvBrowserUnverified;
+
+  /// No description provided for @macEnvPreserved.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept a newer change to {key}.'**
+  String macEnvPreserved(Object key);
+
+  /// No description provided for @importSubscription.
+  ///
+  /// In en, this message translates to:
+  /// **'Import subscription'**
+  String get importSubscription;
+
+  /// No description provided for @macEnvRegionTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Region & language'**
+  String get macEnvRegionTab;
+
+  /// No description provided for @macEnvTimeReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the system time zone'**
+  String get macEnvTimeReview;
+
+  /// No description provided for @macEnvLocaleReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Language or region mismatch'**
+  String get macEnvLocaleReview;
+
+  /// No description provided for @macEnvBrowserReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome language or time zone mismatch'**
+  String get macEnvBrowserReview;
+
+  /// No description provided for @macEnvPolicyReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome language locked by policy'**
+  String get macEnvPolicyReview;
+
+  /// No description provided for @macEnvRouteReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Check AI routing'**
+  String get macEnvRouteReview;
+
+  /// No description provided for @macEnvOnlyProxied.
+  ///
+  /// In en, this message translates to:
+  /// **'All samples proxied'**
+  String get macEnvOnlyProxied;
+
+  /// No description provided for @macEnvConflictReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Another proxy detected'**
+  String get macEnvConflictReview;
+
+  /// No description provided for @macEnvCheckProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Some checks are incomplete'**
+  String get macEnvCheckProgress;
+
+  /// No description provided for @macEnvPassCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} passed'**
+  String macEnvPassCount(Object count);
+
+  /// No description provided for @macEnvFollowBrief.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask before changes. Restore on disconnect.'**
+  String get macEnvFollowBrief;
 }
 
 class _AppLocalizationsDelegate

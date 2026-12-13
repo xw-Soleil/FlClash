@@ -4,9 +4,44 @@ import (
 	"github.com/metacubex/mihomo/component/resolver"
 	"github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/dns"
+	"github.com/metacubex/mihomo/listener"
+	LC "github.com/metacubex/mihomo/listener/config"
 	"github.com/metacubex/mihomo/tunnel"
 	"github.com/metacubex/mihomo/tunnel/statistic"
+	tun "github.com/metacubex/sing-tun"
 )
+
+func handleNetworkSnapshot() *NetworkSnapshot {
+	configMu.Lock()
+	defer configMu.Unlock()
+	if !isRunning.Load() || currentConfig == nil {
+		return nil
+	}
+	return networkSnapshot(listener.GetTunConf(), resolver.DisableIPv6)
+}
+
+func networkSnapshot(active LC.Tun, ipv6Off bool) *NetworkSnapshot {
+	snapshot := &NetworkSnapshot{Tun: active.Enable, IPv6Off: ipv6Off, Resolvers: []string{}}
+	if !active.Enable {
+		return snapshot
+	}
+	snapshot.Device = active.Device
+	options := tun.Options{
+		Inet4Address: active.Inet4Address,
+		Inet6Address: active.Inet6Address,
+		DNSMode:      active.DNSMode,
+		AutoRoute:    active.AutoRoute,
+	}
+	if active.FileDescriptor == 0 && options.DNSModeOrDefault() != tun.DNSModeDisabled {
+		servers, err := options.DNSServerAddress()
+		if err == nil {
+			for _, server := range servers {
+				snapshot.Resolvers = append(snapshot.Resolvers, server.String())
+			}
+		}
+	}
+	return snapshot
+}
 
 func handleGetTraffic(params TrafficParams) Traffic {
 	up, down := statistic.DefaultManager.NowTraffic(params.OnlyProxy)

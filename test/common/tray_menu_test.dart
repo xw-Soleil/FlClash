@@ -87,6 +87,9 @@ Map<String, Object?> _item(TrayContent? content, String label) {
   return _items(content).firstWhere((item) => item['label'] == label);
 }
 
+List<Map<String, Object?>> _children(TrayContent? content, String label) =>
+    (_item(content, label)['items'] as List).cast<Map<String, Object?>>();
+
 List<String> _labels(TrayContent? content) {
   return _items(
     content,
@@ -241,7 +244,8 @@ void main() {
     expect(host.shown, hasLength(1));
 
     final content = host.shown.single;
-    expect(content.toolTip, appName);
+    expect(content.toolTip, contains(currentAppLocalizations.running));
+    expect(content.toolTip, contains(currentAppLocalizations.tun));
     expect(content.menu, isNotEmpty);
     expect(content.image.pngs, hasLength(Tray.variantScales.length));
     expect(content.image.pngs, everyElement(isNotEmpty));
@@ -257,10 +261,12 @@ void main() {
     expect(content.image.template, isFalse);
     expect(
       content.image.pngs.first,
-      File('assets/images/tray/unix/status_3.png').readAsBytesSync(),
+      File('assets/images/tray/macos/status_tun_color.png').readAsBytesSync(),
     );
     expect(
-      _item(showCall(), currentAppLocalizations.monochromeIcon)['checked'],
+      _children(showCall(), currentAppLocalizations.macMenuBar).singleWhere(
+        (item) => item['label'] == currentAppLocalizations.monochromeIcon,
+      )['checked'],
       isFalse,
     );
   });
@@ -299,9 +305,11 @@ void main() {
       ),
     );
 
-    final submenu = _items(
+    expect(_labels(showCall()), isNot(contains('Proxy')));
+    final submenu = _children(
       showCall(),
-    ).firstWhere((item) => item['type'] == 'submenu');
+      currentAppLocalizations.proxyGroup,
+    ).singleWhere((item) => item['type'] == 'submenu');
     expect(submenu['label'], 'Proxy');
     final children = (submenu['items'] as List).cast<Map<String, Object?>>();
     expect(children.map((item) => item['label']), contains('A'));
@@ -355,7 +363,10 @@ void main() {
       );
       await update(_trayState(groups: [group]));
 
-      final submenu = _item(showCall(), 'Proxy');
+      final submenu = _children(
+        showCall(),
+        currentAppLocalizations.proxyGroup,
+      ).singleWhere((item) => item['label'] == 'Proxy');
       expect(submenu['detail'], '120');
       final children = (submenu['items'] as List).cast<Map<String, Object?>>();
       expect(children.map((item) => item['detail']), [
@@ -367,7 +378,7 @@ void main() {
     },
   );
 
-  test('a delay test entry follows the groups', () async {
+  test('a delay test entry tops the nested list of groups', () async {
     await update(
       _trayState(
         groups: [_proxyGroup],
@@ -380,11 +391,62 @@ void main() {
       ),
     );
 
-    final items = _items(showCall());
-    final index = items.indexWhere((item) => item['type'] == 'submenu');
-    expect(items[index + 1]['label'], HotAction.delayTest.label);
-    expect(items[index + 1]['detail'], '⌃⇧D');
+    final items = _children(showCall(), currentAppLocalizations.proxyGroup);
+    expect(items.first['label'], HotAction.delayTest.label);
+    expect(items.first['detail'], '⌃⇧D');
   });
+
+  test('many groups keep one entry below the system and TUN toggles', () async {
+    final labels = currentAppLocalizations;
+    await update(
+      _trayState(
+        isStart: true,
+        groups: [
+          for (var i = 0; i < 35; i++) _proxyGroup.copyWith(name: 'G$i'),
+        ],
+      ),
+    );
+    final root = _labels(showCall());
+    expect(root.where((label) => label == labels.proxyGroup), hasLength(1));
+    expect(root, isNot(contains('G0')));
+    expect(root.indexOf(labels.tun), lessThan(root.indexOf(labels.proxyGroup)));
+    expect(
+      root.indexOf(labels.systemProxy),
+      lessThan(root.indexOf(labels.proxyGroup)),
+    );
+    expect(
+      _children(
+        showCall(),
+        labels.proxyGroup,
+      ).where((e) => e['type'] == 'submenu'),
+      hasLength(35),
+    );
+  });
+
+  test(
+    'suspension masks a running combined icon and reports suspension',
+    () async {
+      final state = _trayState(
+        isStart: true,
+        systemProxy: true,
+        tunEnable: true,
+      );
+      await update(state);
+      final labels = currentAppLocalizations;
+      expect(showCall()!.toolTip, contains(labels.systemProxy));
+      expect(showCall()!.toolTip, contains(labels.tun));
+      expect(
+        showCall()!.image.pngs.first,
+        File(MacTrayStatus.both.asset(true)).readAsBytesSync(),
+      );
+      await update(state.copyWith(suspended: true));
+      expect(showCall()!.toolTip, contains(labels.suspended));
+      expect(
+        showCall()!.image.pngs.first,
+        File(MacTrayStatus.stopped.asset(true)).readAsBytesSync(),
+      );
+    },
+  );
 
   group('a platform that is not macOS', () {
     late AppTray windows;

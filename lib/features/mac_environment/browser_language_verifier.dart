@@ -20,6 +20,51 @@ class BrowserLanguageVerifier {
   final Future<void> Function(Uri) openBrowser;
   final ProcessRunner runner;
   final Duration timeout;
+  void Function()? _cancel;
+
+  int _generation = 0;
+  void cancel() {
+    _generation++;
+    _cancel?.call();
+  }
+
+  static final _language = RegExp(r'^[a-zA-Z]{1,8}(?:-[a-zA-Z0-9]{1,8}){0,6}$');
+
+  static Future<BrowserCheck?> _readResult(
+    HttpRequest request,
+    String header,
+    bool chrome,
+  ) async {
+    if (request.headers.contentType?.mimeType != 'application/json' ||
+        request.contentLength < 1 ||
+        request.contentLength > 4096) {
+      return null;
+    }
+    final data = jsonDecode(
+      await utf8.decoder
+          .bind(request)
+          .join()
+          .timeout(const Duration(seconds: 3)),
+    );
+    if (data is! Map) return null;
+    final languages = data['languages'];
+    final zone = data['zone'];
+    if (zone is! String ||
+        zone.length > 100 ||
+        !validTimezone(zone) ||
+        languages is! List ||
+        languages.length > 32 ||
+        languages.any((v) => v is! String || !_language.hasMatch(v))) {
+      return null;
+    }
+    final primary = header.split(',').first.split(';').first.trim();
+    return BrowserCheck(
+      acceptLanguage: _language.hasMatch(primary) ? primary : '',
+      languages: List.unmodifiable(languages.cast<String>()),
+      timezone: zone,
+      chrome: chrome,
+    );
+  }
 
   static Future<void> _openDefault(Uri url) async {
     if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
@@ -38,21 +83,70 @@ class BrowserLanguageVerifier {
     EnvironmentRegion? region, {
     EnvironmentProfile? profile,
     String? chromeProfile,
+    bool preferChrome = false,
+    bool background = false,
+    void Function(BrowserCheck?)? onResult,
   }) async {
+    cancel();
     if (chromeProfile != null && !validChromeProfile(chromeProfile)) {
       throw MessageException(
         currentAppLocalizations.macEnvInvalid(chromeProfile),
       );
     }
+    final generation = _generation;
     final path = '/${_token()}';
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    final timer = Timer(timeout, () => server.close(force: true));
+    if (generation != _generation) {
+      await server.close(force: true);
+      return;
+    }
+    final origin = 'http://127.0.0.1:${server.port}';
+    final resultPath = '/${_token()}';
     var served = false;
+    var finished = false;
+    var receiving = false;
+    var capturedHeader = '';
+    var chrome = false;
+    late final Timer timer;
+    void finish({BrowserCheck? result, bool notify = false}) {
+      if (finished) return;
+      finished = true;
+      _cancel = null;
+      timer.cancel();
+      unawaited(server.close(force: true));
+      if (notify) onResult?.call(result);
+    }
+
+    _cancel = finish;
+    timer = Timer(timeout, () => finish(notify: true));
     server.listen((request) async {
       final response = request.response..persistentConnection = false;
+      final local =
+          request.headers.host == server.address.address &&
+          request.headers.port == server.port;
       final valid =
-          !served && request.method == 'GET' && request.uri.toString() == path;
+          local &&
+          !served &&
+          request.method == 'GET' &&
+          request.uri.toString() == path;
       try {
+        if (local &&
+            served &&
+            !receiving &&
+            onResult != null &&
+            request.method == 'POST' &&
+            request.uri.toString() == resultPath &&
+            request.headers.value('origin') == origin) {
+          receiving = true;
+          final result = await _readResult(request, capturedHeader, chrome);
+          response.statusCode = result == null
+              ? HttpStatus.badRequest
+              : HttpStatus.noContent;
+          await response.close();
+          if (result != null) finish(result: result, notify: true);
+          receiving = false;
+          return;
+        }
         if (!valid) {
           response.statusCode = HttpStatus.notFound;
           await response.close();
@@ -66,10 +160,16 @@ class BrowserLanguageVerifier {
           ..set('Referrer-Policy', 'no-referrer')
           ..set(
             'Content-Security-Policy',
-            "default-src 'none'; script-src 'nonce-$nonce'; frame-ancestors 'none'",
+            "default-src 'none'; script-src 'nonce-$nonce'; connect-src 'self'; frame-ancestors 'none'",
           );
         final strings = currentAppLocalizations;
         final header = request.headers['accept-language']?.join(', ') ?? '';
+        capturedHeader = header;
+        final agent = request.headers['user-agent']?.join(' ') ?? '';
+        chrome =
+            agent.contains('Chrome/') &&
+            !agent.contains('Edg/') &&
+            !agent.contains('OPR/');
         final escape = const HtmlEscape().convert;
         final country = profile == null
             ? region?.label(strings) ?? strings.none
@@ -79,8 +179,9 @@ class BrowserLanguageVerifier {
         String js(String? value) =>
             jsonEncode(value).replaceAll('<', r'\u003c');
         response.write(
-          '''<!doctype html><meta charset="utf-8"><title>${escape(strings.macEnvBrowser)}</title>
-<h1>${escape(strings.macEnvVerify)}</h1>
+          '''<!doctype html><meta charset="utf-8"><title>FlClash · ${escape(strings.macEnvVerify)}</title>
+<h1>FlClash · ${escape(strings.macEnvVerify)}</h1>
+<p>${escape(strings.macEnvLocalBrowserHint)}</p>
 <p>${escape(strings.country)}: ${escape(country)}</p>
 <dl><dt>Accept-Language</dt><dd id="header">${escape(header)}</dd>
 <dt>navigator.languages</dt><dd id="languages"></dd>
@@ -97,18 +198,26 @@ if (language) {
     navigator.languages[0]?.toLowerCase() === language.toLowerCase() && zone === ${js(profile?.timezone ?? region?.timezone)};
   byId('match').textContent = match ? ${js(strings.macEnvMatch)} : ${js(strings.macEnvMismatch)};
 }
+${onResult == null ? '' : '''
+fetch(${js(resultPath)}, {
+  method: 'POST', headers: {'Content-Type':'application/json'},
+  credentials: 'omit', body: JSON.stringify({zone, languages: navigator.languages.slice(0, 32)})
+})${background ? '.then(response => { if (response.ok) window.close(); })' : ''}.catch(() => {});
+'''}
 </script>''',
         );
         await response.close();
-      } on IOException {
-        return;
+      } on Object {
+        receiving = false;
+        if (valid) finish(notify: true);
+        try {
+          response.statusCode = HttpStatus.badRequest;
+          await response.close();
+        } catch (_) {}
       } finally {
-        if (valid) {
-          timer.cancel();
-          await server.close(force: true);
-        }
+        if (valid && onResult == null) finish();
       }
-    }, onDone: timer.cancel);
+    }, onError: (Object _) => finish(notify: true));
     final url = Uri(
       scheme: 'http',
       host: server.address.address,
@@ -116,25 +225,32 @@ if (language) {
       path: path,
     );
     try {
-      if (chromeProfile == null) {
+      if (chromeProfile == null && !preferChrome && !background) {
         await openBrowser(url);
       } else {
         final result = await runner('/usr/bin/open', [
-          '-na',
-          'Google Chrome',
-          '--args',
-          '--profile-directory=$chromeProfile',
+          if (background) '-g',
+          if (chromeProfile == null && preferChrome) ...[
+            '-b',
+            'com.google.Chrome',
+          ] else if (chromeProfile != null) ...[
+            '-na',
+            'Google Chrome',
+            '--args',
+            '--profile-directory=$chromeProfile',
+          ],
           url.toString(),
         ]);
         if (result.exitCode != 0) {
           throw MessageException(
-            currentAppLocalizations.macEnvInvalid(chromeProfile),
+            currentAppLocalizations.macEnvInvalid(
+              chromeProfile ?? 'Google Chrome',
+            ),
           );
         }
       }
     } catch (_) {
-      timer.cancel();
-      await server.close(force: true);
+      finish();
       rethrow;
     }
   }

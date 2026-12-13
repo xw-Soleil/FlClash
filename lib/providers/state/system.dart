@@ -93,13 +93,18 @@ TrayState trayState(Ref ref) {
   final safeMode = ref.watch(safeModeProvider);
   final suspended = ref.watch(suspendProvider);
   final hotKeys = _trayHotKeys(ref);
+  final guarded = ref.watch(aiGuardActiveProvider);
+  final tunAuthorized =
+      ref.watch(authorizedTunEnableProvider) ==
+      TunAuthorizationState.authorized;
 
   return TrayState(
-    mode: clashConfig.mode,
+    mode: guarded ? Mode.rule : clashConfig.mode,
     port: clashConfig.mixedPort,
     autoLaunch: appSetting.autoLaunch,
     systemProxy: systemProxy,
-    tunEnable: clashConfig.tunEnable,
+    tunEnable: (guarded || clashConfig.tunEnable) && tunAuthorized && !safeMode,
+    tunLocked: guarded,
     isStart: isStart,
     suspended: isStart && suspended,
     groups: groups,

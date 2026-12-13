@@ -477,16 +477,17 @@ void main() {
   });
 
   group('a separate core', () {
-    testWidgets('alone shrinks the button to a check that opens its card', (
+    testWidgets('labels the core check and opens the matching status card', (
       tester,
     ) async {
       await pumpButton(tester, separateCore: true);
 
       expect(find.byGlyph(AppGlyphs.check), findsOneWidget);
+      expect(find.text('Core running'), findsOneWidget);
 
       await open(tester);
 
-      expect(find.text('Core running'), findsOneWidget);
+      expect(front('Core running'), findsOneWidget);
       expect(front('Force restart'), findsOneWidget);
     });
 

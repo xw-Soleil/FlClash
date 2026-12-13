@@ -1,5 +1,7 @@
 import 'package:collection/collection.dart';
+import 'package:fl_clash/common/ai_guard_config.dart';
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/features/connection/tracker_app.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -99,75 +101,134 @@ class TrackerInfoItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final selection = TrackerSelection.maybeOf(context);
+    final selection = context
+        .dependOnInheritedWidgetOfExactType<TrackerSelection>();
     if (selection == null) {
       return _buildRow(context, selected: false);
     }
     return TrackerSelected(
       id: trackerInfo.id,
-      builder: (context, selected) => _buildRow(context, selected: selected),
+      builder: (context, selected) => _buildRow(
+        context,
+        selected: selected,
+        desktop: true,
+        columns: selection.showColumns,
+      ),
     );
   }
 
-  Widget _buildRow(BuildContext context, {required bool selected}) {
+  Widget _buildRow(
+    BuildContext context, {
+    required bool selected,
+    bool desktop = false,
+    bool columns = false,
+  }) {
     final colorScheme = context.colorScheme;
     final metadata = trackerInfo.metadata;
     final secondary = colorScheme.onSurfaceVariant;
     final failure = trackerInfo.failure;
-    final row = DecorationListItem(
-      isSelected: selected,
-      leading: TrackerAppWell(trackerInfo: trackerInfo, size: 40),
-      title: Text(
-        metadata.host.isNotEmpty
-            ? metadata.host
-            : trackerEndpointText(
-                metadata.destinationIP,
-                metadata.destinationPort,
-              ),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: AppTextStyle.subheadline.of(context),
-      ),
-      subtitle: DefaultTextStyle.merge(
-        style: AppTextStyle.caption1
-            .of(context)
-            .toTabular
-            .copyWith(color: secondary),
-        child: failure != null
-            ? RecordLabelLine(
-                labels: trackerLabels(context, trackerInfo),
-                underTitle: true,
-              )
-            : TrackerLifetime(
-                trackerInfo: trackerInfo,
-                builder: (lifetime) => RecordLabelLine(
-                  underTitle: true,
-                  labels: [
-                    if (trackerInfo.chains.lastOrNull case final node?
-                        when node.isNotEmpty)
-                      RecordLabel(label: node),
-                    RecordLabel(label: lifetime),
-                    ...trackerLabels(context, trackerInfo, failure: false),
-                  ],
-                ),
-              ),
-      ),
-      trailing: switch ((traffic, latest)) {
-        (final traffic?, final latest?) => ListenableBuilder(
-          listenable: traffic,
-          builder: (context, _) {
-            final trackerInfo = latest();
-            return MemoBuilder(
-              inputs: [trackerInfo],
-              builder: (_) => TrackerTraffic(trackerInfo: trackerInfo),
-            );
-          },
-        ),
-        _ => TrackerTraffic(trackerInfo: trackerInfo),
-      },
-      onPressed: () =>
-          openTrackerInfo(context, latest?.call() ?? trackerInfo, detailTitle),
+    final title = Text(
+      trackerCopyText(trackerInfo),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: AppTextStyle.subheadline.of(context),
     );
+    final raw = trackerInfo.chains.lastOrNull ?? '';
+    final policy = desktop ? _policyLabel(context, raw) : raw;
+    final process = desktop
+        ? trackerApp(metadata).name
+        : metadata.process.trim();
+    final labels = trackerLabels(context, trackerInfo);
+    final icon = TrackerAppWell(
+      trackerInfo: trackerInfo,
+      size: desktop ? 32 : 40,
+      forRequest: desktop,
+    );
+    final activity = switch ((traffic, latest)) {
+      (final traffic?, final latest?) => ListenableBuilder(
+        listenable: traffic,
+        builder: (context, _) {
+          final trackerInfo = latest();
+          return MemoBuilder(
+            inputs: [trackerInfo],
+            builder: (_) => TrackerTraffic(trackerInfo: trackerInfo),
+          );
+        },
+      ),
+      _ => TrackerTraffic(trackerInfo: trackerInfo),
+    };
+    void open() =>
+        openTrackerInfo(context, latest?.call() ?? trackerInfo, detailTitle);
+    final row = columns
+        ? DecorationListItem(
+            isSelected: selected,
+            minHeight: 46,
+            minVerticalPadding: 6,
+            contentPadding: RequestColumns.insets,
+            title: DefaultTextStyle(
+              style: AppTextStyle.footnote
+                  .of(context)
+                  .toTabular
+                  .copyWith(color: secondary),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              child: RequestColumns(
+                icon: icon,
+                destination: labels.isEmpty
+                    ? title
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          title,
+                          RecordLabelLine(underTitle: true, labels: labels),
+                        ],
+                      ),
+                source: Text(process.isEmpty ? '—' : process),
+                policy: policy.isEmpty
+                    ? const Text('—')
+                    : RecordLabel(label: policy),
+                duration: TrackerLifetime(
+                  trackerInfo: trackerInfo,
+                  builder: (time) => Text(time),
+                ),
+                traffic: activity,
+              ),
+            ),
+            onPressed: open,
+          )
+        : DecorationListItem(
+            isSelected: selected,
+            leading: icon,
+            horizontalTitleGap: desktop ? 10 : null,
+            title: title,
+            subtitle: DefaultTextStyle.merge(
+              style: AppTextStyle.caption1
+                  .of(context)
+                  .toTabular
+                  .copyWith(color: secondary),
+              child: failure != null
+                  ? RecordLabelLine(labels: labels, underTitle: true)
+                  : TrackerLifetime(
+                      trackerInfo: trackerInfo,
+                      builder: (lifetime) => RecordLabelLine(
+                        underTitle: true,
+                        labels: [
+                          if (policy.isNotEmpty) RecordLabel(label: policy),
+                          RecordLabel(label: lifetime),
+                          ...labels,
+                          if (desktop && process.isNotEmpty)
+                            Text(
+                              process,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                        ],
+                      ),
+                    ),
+            ),
+            trailing: activity,
+            onPressed: open,
+          );
     return ContextMenuRegion(
       menuBuilder: (context) => trackerInfoMenuItems(
         context,
@@ -175,6 +236,104 @@ class TrackerInfoItem extends StatelessWidget {
         onClose: onClose,
       ),
       child: selected ? RecordSelectedRow(child: row) : row,
+    );
+  }
+}
+
+String _policyLabel(BuildContext context, String name) {
+  final labels = context.appLocalizations;
+  switch (name) {
+    case aiGuardGroupName:
+      return labels.macEnvAiExit;
+    case 'DIRECT':
+      return labels.direct;
+    case 'REJECT':
+      return labels.macEnvRouteRejected;
+    default:
+      final match = emojiPattern.matchAsPrefix(name);
+      if (match == null) return name;
+      final text = name.substring(match.end).trimLeft();
+      return text.isEmpty ? name : text;
+  }
+}
+
+class RequestColumns extends StatelessWidget {
+  const RequestColumns({
+    super.key,
+    required this.icon,
+    required this.destination,
+    required this.source,
+    required this.policy,
+    required this.duration,
+    required this.traffic,
+  });
+
+  static const insets = EdgeInsets.symmetric(horizontal: 14);
+  final Widget icon;
+  final Widget destination;
+  final Widget source;
+  final Widget policy;
+  final Widget duration;
+  final Widget traffic;
+
+  static Widget header(BuildContext context) {
+    final labels = context.appLocalizations;
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: context.listInsets.margin,
+        vertical: 4,
+      ),
+      child: Padding(
+        padding: insets,
+        child: DefaultTextStyle(
+          style: AppTextStyle.caption1
+              .of(context, emphasized: true)
+              .copyWith(color: context.colorScheme.onSurfaceVariant),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          child: RequestColumns(
+            icon: const SizedBox(width: 32),
+            destination: Text(labels.destination),
+            source: Text(labels.process),
+            policy: Text(labels.strategy),
+            duration: Text(labels.duration),
+            traffic: Text(labels.traffic),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      spacing: 10,
+      children: [
+        icon,
+        Expanded(flex: 21, child: destination),
+        Expanded(flex: 10, child: source),
+        Expanded(
+          flex: 11,
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: policy,
+          ),
+        ),
+        SizedBox(
+          width: 68,
+          child: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: duration,
+          ),
+        ),
+        SizedBox(
+          width: 78,
+          child: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: traffic,
+          ),
+        ),
+      ],
     );
   }
 }

@@ -19,6 +19,7 @@ class ThemeView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
+    final mobile = ViewScope.isMobileOf(context);
     return BaseScaffold(
       title: appLocalizations.theme,
       body: ListView(
@@ -27,16 +28,20 @@ class ThemeView extends StatelessWidget {
           bottom: 32 + context.bottomInset,
         ),
         children: [
-          const ThemeLivePreview(),
-          const SizedBox(height: infoSectionSpacing),
+          if (mobile) ...const [
+            ThemeLivePreview(),
+            SizedBox(height: infoSectionSpacing),
+          ],
           const _ThemeModeItem(),
           const SizedBox(height: infoSectionSpacing),
           const _PureBlackItem(),
           const SizedBox(height: infoSectionSpacing),
           const _PrimaryColorItem(),
           const SizedBox(height: infoSectionSpacing),
-          const _NavigationBarItem(),
-          const SizedBox(height: infoSectionSpacing),
+          if (mobile) ...const [
+            _NavigationBarItem(),
+            SizedBox(height: infoSectionSpacing),
+          ],
           const _TabAnimationItem(),
           const SizedBox(height: infoSectionSpacing),
           const _LiquidGlassItem(),
@@ -63,38 +68,41 @@ class _ThemeModeItem extends ConsumerWidget {
     final themeMode = ref.watch(
       themeSettingProvider.select((state) => state.themeMode),
     );
-    final floatingBar = ref.watch(_floatingBarProvider);
-    final liquidGlass = ref.watch(_liquidGlassProvider);
-    final light = MiniScreen(
-      colorScheme: ref.watch(genColorSchemeProvider(Brightness.light)),
-      floatingBar: floatingBar,
-      liquidGlass: liquidGlass,
-    );
-    final dark = MiniScreen(
-      colorScheme: ref.watch(genColorSchemeProvider(Brightness.dark)),
-      floatingBar: floatingBar,
-      liquidGlass: liquidGlass,
-    );
+    final mobile = ViewScope.isMobileOf(context);
+    Widget screen(Brightness brightness) {
+      final colors = ref.watch(genColorSchemeProvider(brightness));
+      return mobile
+          ? MiniScreen(
+              colorScheme: colors,
+              floatingBar: ref.watch(_floatingBarProvider),
+              liquidGlass: ref.watch(_liquidGlassProvider),
+            )
+          : MiniDesktop(colorScheme: colors);
+    }
+
+    final light = screen(Brightness.light);
+    final dark = screen(Brightness.dark);
+    Widget preview(Widget screen) =>
+        mobile ? MiniScreenThumb(screen: screen) : screen;
     return PreviewChoiceGroup<ThemeMode>(
+      windowPreviews: true,
       info: Info(label: appLocalizations.themeMode, glyph: AppGlyphs.sun),
       value: themeMode,
       choices: [
         PreviewChoice(
           value: ThemeMode.system,
           label: appLocalizations.auto,
-          pictogram: MiniScreenThumb(
-            screen: MiniSplitScreen(light: light, dark: dark),
-          ),
+          pictogram: preview(MiniSplitScreen(light: light, dark: dark)),
         ),
         PreviewChoice(
           value: ThemeMode.light,
           label: appLocalizations.light,
-          pictogram: MiniScreenThumb(screen: light),
+          pictogram: preview(light),
         ),
         PreviewChoice(
           value: ThemeMode.dark,
           label: appLocalizations.dark,
-          pictogram: MiniScreenThumb(screen: dark),
+          pictogram: preview(dark),
         ),
       ],
       onChanged: (value) {
@@ -1144,29 +1152,30 @@ class _CustomColorPreview extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final floatingBar = ref.watch(_floatingBarProvider);
-    final liquidGlass = ref.watch(_liquidGlassProvider);
+    final mobile = ViewScope.isMobileOf(context);
     final level = context.raisedSurfaceLevel;
-    Widget screen(Brightness brightness) => ExcludeSemantics(
-      child: SizedBox.fromSize(
-        size: _screenSize * _scale,
-        child: ClipRSuperellipse(
-          borderRadius: AppRadius.md,
-          child: FittedBox(
-            child: SizedBox.fromSize(
-              size: _screenSize,
-              child: MiniScreen(
-                colorScheme: ref.watch(
-                  genColorSchemeProvider(brightness, color: color),
-                ),
-                floatingBar: floatingBar,
-                liquidGlass: liquidGlass,
-              ),
-            ),
+    final size = mobile ? _screenSize : const Size(96, 56);
+    Widget screen(Brightness brightness) {
+      final colors = ref.watch(
+        genColorSchemeProvider(brightness, color: color),
+      );
+      return ExcludeSemantics(
+        child: SizedBox.fromSize(
+          size: size * _scale,
+          child: ClipRSuperellipse(
+            borderRadius: AppRadius.sm,
+            child: mobile
+                ? MiniScreen(
+                    colorScheme: colors,
+                    floatingBar: ref.watch(_floatingBarProvider),
+                    liquidGlass: ref.watch(_liquidGlassProvider),
+                  )
+                : MiniDesktop(colorScheme: colors),
           ),
         ),
-      ),
-    );
+      );
+    }
+
     return Container(
       padding: EdgeInsets.all(context.listInsets.leading),
       decoration: ShapeDecoration(

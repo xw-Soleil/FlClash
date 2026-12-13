@@ -9,10 +9,12 @@ import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/views/config/general.dart';
 import 'package:fl_clash/views/font_family.dart';
 import 'package:fl_clash/views/theme.dart';
 import 'package:fl_clash/views/theme_preview.dart';
 import 'package:fl_clash/widgets/widgets.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,8 +37,14 @@ void main() {
 
   tearDown(() => container.dispose());
 
-  Future<void> pumpThemeView(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1400, 2400);
+  Future<void> pumpThemeView(
+    WidgetTester tester, {
+    double width = 1400,
+    Widget page = const ThemeView(),
+  }) async {
+    final size = Size(width, 2400);
+    container.read(viewSizeProvider.notifier).value = size;
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -44,13 +52,79 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const TestApp(child: ThemeView()),
+        child: TestApp(child: page),
       ),
     );
     await tester.pumpAndSettle();
   }
 
   ThemeProps readTheme() => container.read(themeSettingProvider);
+
+  testWidgets('a desktop shows window previews without phone navigation', (
+    tester,
+  ) async {
+    await pumpThemeView(tester, width: 744);
+    expect(find.byType(MiniDesktop), findsWidgets);
+    expect(find.byType(MiniScreen), findsNothing);
+    expect(find.text('Docked'), findsNothing);
+    expect(find.text('Floating'), findsNothing);
+    expect(find.text('macOS menu bar'), findsNothing);
+  });
+
+  testWidgets('menu bar controls belong to general settings', (tester) async {
+    await pumpThemeView(tester, width: 744, page: const GeneralView());
+    if (!Platform.isMacOS) {
+      expect(find.text('macOS menu bar'), findsNothing);
+      return;
+    }
+    expect(find.text('macOS menu bar'), findsOneWidget);
+    final initial = container.read(appSettingProvider);
+    await tester.tap(find.text('Speed statistics'));
+    await tester.pumpAndSettle();
+    expect(
+      container.read(appSettingProvider).showTrayTitle,
+      !initial.showTrayTitle,
+    );
+    await tester.tap(find.text('Monochrome icon'));
+    await tester.pumpAndSettle();
+    expect(
+      container.read(appSettingProvider).monochromeTrayIcon,
+      !initial.monochromeTrayIcon,
+    );
+  });
+
+  testWidgets(
+    'the menu bar warns only for an offscreen icon and rechecks on request',
+    (tester) async {
+      const channel = MethodChannel('com.follow.clash/menuBar');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      bool? onScreen = false;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        expect(call.method, 'iconOnScreen');
+        return onScreen;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      await pumpThemeView(tester, width: 744, page: const GeneralView());
+      final hint = find.textContaining('icon is off screen');
+      expect(hint, findsOneWidget);
+      expect(find.textContaining('Turn off speed'), findsOneWidget);
+      await tester.tap(find.text('Speed statistics'));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Turn off speed'), findsNothing);
+      onScreen = true;
+      await tester.tap(find.byTooltip('Check icon position again'));
+      await tester.pumpAndSettle();
+      expect(hint, findsNothing);
+      expect(find.textContaining('Click the FlClash icon'), findsOneWidget);
+      onScreen = null;
+      await tester.tap(find.byTooltip('Check icon position again'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('could not be verified'), findsOneWidget);
+    },
+    skip: !Platform.isMacOS,
+  );
 
   group('theme mode', () {
     testWidgets('defaults to following the system', (tester) async {
@@ -309,7 +383,7 @@ void main() {
     AppSettingProps readSetting() => container.read(appSettingProvider);
 
     testWidgets('picks a floating or docked bottom bar', (tester) async {
-      await pumpThemeView(tester);
+      await pumpThemeView(tester, width: 390);
 
       expect(readSetting().floatingNavigationBar, isTrue);
 
@@ -339,7 +413,7 @@ void main() {
     testWidgets('the preview switches to the destination tapped', (
       tester,
     ) async {
-      await pumpThemeView(tester);
+      await pumpThemeView(tester, width: 390);
       Finder inPreview(Type type) => find.descendant(
         of: find.byType(ThemeLivePreview),
         matching: find.byType(type),

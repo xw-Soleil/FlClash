@@ -2130,6 +2130,19 @@ Map<String, Object?> _withLegacyGeneralOverrideKeys(Map<String, Object?> json) {
 }
 
 @freezed
+abstract class EnterpriseDns with _$EnterpriseDns {
+  const factory EnterpriseDns({
+    @Default(false) bool enabled,
+    @Default([]) List<String> domains,
+    @Default([]) List<String> servers,
+    @Default('') String interfaceName,
+  }) = _EnterpriseDns;
+
+  factory EnterpriseDns.fromJson(Map<String, Object?> json) =>
+      _$EnterpriseDnsFromJson(json);
+}
+
+@freezed
 abstract class PatchClashConfig with _$PatchClashConfig {
   const factory PatchClashConfig({
     @Default(defaultMixedPort)
@@ -2166,6 +2179,7 @@ abstract class PatchClashConfig with _$PatchClashConfig {
     @Default(true) @JsonKey(name: 'tcp-concurrent') bool tcpConcurrent,
     @Default(defaultTun) @JsonKey(fromJson: Tun.safeFormJson) Tun tun,
     @Default(defaultDns) @JsonKey(fromJson: Dns.safeDnsFromJson) Dns dns,
+    @Default(EnterpriseDns()) EnterpriseDns enterpriseDns,
     @Default({})
     @JsonKey(name: _dnsOverrideKeysJsonKey, fromJson: _dnsOverrideKeysFromJson)
     Set<DnsOverrideKey> dnsOverrideKeys,

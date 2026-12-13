@@ -17,7 +17,7 @@ const trayScales = [1, 2, 3, 4];
 const appIconSource = 'assets/images/icon.png';
 const appIconOutput = 'windows/runner/resources/app_icon.ico';
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   final rsvgConvert = await _findExecutable('rsvg-convert');
   if (rsvgConvert == null) {
     stderr.writeln(
@@ -31,6 +31,8 @@ Future<void> main() async {
   final tempDir = await Directory.systemTemp.createTemp('status_icons_');
   final renderer = _Renderer(rsvgConvert, tempDir);
   try {
+    await _writeMacModes(renderer, tempDir);
+    if (args.contains('--macos-modes-only')) return;
     for (final name in statusIconNames) {
       final source = File('$sourceDir/$name.svg');
       if (!source.existsSync()) {
@@ -67,6 +69,47 @@ Future<void> main() async {
     if (tempDir.existsSync()) {
       await tempDir.delete(recursive: true);
     }
+  }
+}
+
+Future<void> _writeMacModes(_Renderer renderer, Directory tempDir) async {
+  const letterS =
+      '<path d="M11 3C9 1 2 1 2 5C2 10 11 7 11 12C11 16 4 17 1.5 14"/>';
+  const letterT = '<path d="M1 2H12M6.5 2V15.5"/>';
+  const marks = {
+    'running': '<path fill="#0AAB72" stroke="none" d="M22 9L35 18L22 27Z"/>',
+    'systemProxy':
+        '<g transform="translate(20 9)" stroke="#1684EA">$letterS</g>',
+    'tun': '<g transform="translate(20 9)" stroke="#9862FA">$letterT</g>',
+    'both':
+        '<g transform="translate(16 10) scale(.70 .93)" stroke-width="4">'
+        '<g stroke="#1684EA">$letterS</g>'
+        '<g transform="translate(14 0)" stroke="#9862FA">$letterT</g></g>',
+  };
+  final original = await File('$sourceDir/glyph.svg').readAsString();
+  final glyph = original.substring(
+    original.indexOf('<defs>'),
+    original.indexOf('</svg>'),
+  );
+  for (final MapEntry(key: mode, value: mark) in marks.entries) {
+    final name = 'status_$mode';
+    final source = File('${tempDir.path}/$name.svg');
+    final transform = mode == 'both'
+        ? 'translate(-2 8.4) scale(.08)'
+        : 'translate(-2 6) scale(.1)';
+    await source.writeAsString(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36">'
+      '<g transform="$transform">$glyph</g>'
+      '<g fill="none" stroke-width="3.5" stroke-linecap="round">$mark</g>'
+      '</svg>',
+    );
+    await _writeTrayVariants(renderer, source, '${name}_color', macosOutputDir);
+    await _writeTrayVariants(
+      renderer,
+      await renderer.monochrome(source),
+      name,
+      macosOutputDir,
+    );
   }
 }
 

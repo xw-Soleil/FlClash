@@ -17,7 +17,7 @@ class DiagnosticsCenterCard extends StatelessWidget {
     final strings = context.appLocalizations;
     final colors = context.colorScheme;
     final report = state.diagnostics;
-    return _ElevatedCard(
+    return _GuardCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 16,
@@ -90,6 +90,33 @@ class DiagnosticsCenterCard extends StatelessWidget {
                     _DiagnosticCheckTile(check: check),
                 ],
               ),
+            ),
+          ],
+          if (state.proxies.processes.isNotEmpty) ...[
+            _SectionHeader(
+              glyph: AppGlyphs.appsList,
+              title: strings.macEnvProxyProcesses,
+              trailing: [
+                Consumer(
+                  builder: (_, ref, _) => TonalButton(
+                    size: TonalButtonSize.compact,
+                    glyph: AppGlyphs.refresh,
+                    label: strings.macEnvScanNow,
+                    onPressed: state.busy || state.diagnosing
+                        ? null
+                        : () => unawaited(
+                            ref
+                                .read(macEnvironmentProvider.notifier)
+                                .scanProcesses(),
+                          ),
+                  ),
+                ),
+              ],
+            ),
+            _ProcessList(
+              items: state.proxies.processes,
+              busy: state.busy || state.diagnosing,
+              hint: strings.macEnvHelperHint,
             ),
           ],
         ],

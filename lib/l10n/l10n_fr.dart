@@ -872,6 +872,15 @@ class AppLocalizationsFr extends AppLocalizations {
   String get sort => 'Trier';
 
   @override
+  String get proxyGroupColumns => 'Colonnes de groupes';
+
+  @override
+  String get proxyGroupsSingle => 'Une';
+
+  @override
+  String get proxyGroupsAuto => 'Auto';
+
+  @override
   String get columns => 'Colonnes';
 
   @override
@@ -2060,6 +2069,28 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get restart => 'Redémarrer';
+
+  @override
+  String get macMenuBar => 'Barre des menus macOS';
+
+  @override
+  String get macMenuBarHint =>
+      'Cliquez sur l’icône FlClash en haut de l’écran pour activer ou désactiver le proxy, choisir un nœud ou ouvrir la fenêtre principale.';
+
+  @override
+  String get macMenuBarCheck => 'Revérifier la position de l’icône';
+
+  @override
+  String get macMenuBarOffscreen =>
+      'L’icône FlClash est hors écran. Vérifiez la place disponible dans la barre des menus ou affichez l’icône dans votre gestionnaire de barre des menus.';
+
+  @override
+  String get macMenuBarCompact =>
+      'Désactivez les statistiques de débit pour gagner de la place.';
+
+  @override
+  String get macMenuBarUnknown =>
+      'La position de l’icône n’a pas pu être vérifiée.';
 
   @override
   String get speedStatistics => 'Statistiques de débit';
@@ -4465,7 +4496,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get macEnvTabDiagnostics => 'Diagnostics';
 
   @override
-  String get macEnvStatusProtected => 'Protégé et cohérent';
+  String get macEnvStatusProtected => 'Vérifications réussies';
 
   @override
   String get macEnvStatusAttention => 'Vérification requise';
@@ -4478,6 +4509,80 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get macEnvAiExits => 'Sorties IA dédiées';
+
+  @override
+  String get macEnvProcessProtected =>
+      'Seuls les processus vérifiés de votre compte peuvent être arrêtés.';
+
+  @override
+  String get macEnvProcessChanged =>
+      'Le processus a pris fin ou a changé. Relancez la détection.';
+
+  @override
+  String get macEnvQuitFailed =>
+      'Le processus est encore actif. Relancez la détection.';
+
+  @override
+  String get macEnvReveal => 'Afficher dans le Finder';
+
+  @override
+  String get macEnvForceQuit => 'Forcer à quitter';
+
+  @override
+  String get macEnvQuitWarning =>
+      'Les connexions seront interrompues immédiatement. Le travail non enregistré risque d’être perdu.';
+
+  @override
+  String get macEnvAppHint =>
+      'Les apps ouvertes peuvent être inactives. Consultez les connexions en direct pour connaître le trajet réel.';
+
+  @override
+  String get macEnvProxyProcesses => 'Autres processus proxy';
+
+  @override
+  String get macEnvHelperHint =>
+      'Les services peuvent redémarrer. Le rapport indique le propriétaire du proxy système. Les processus système et ceux des autres comptes sont en lecture seule.';
+
+  @override
+  String get macEnvAutoVerify => 'Vérifier le navigateur automatiquement';
+
+  @override
+  String get macEnvAutoVerifyHint =>
+      'Une fois le proxy actif et les réglages concordants, un onglet local vérifie la langue et le fuseau horaire. Un changement d’IP seul ne le rouvre pas.';
+
+  @override
+  String get macEnvReverify => 'Revérifier';
+
+  @override
+  String get macEnvReadOnlyProcess => 'Lecture seule';
+
+  @override
+  String get macEnvProcessHint =>
+      'Identifie l’app de chaque nouvelle connexion pour afficher la bonne icône. Les connexions existantes doivent être rétablies.';
+
+  @override
+  String get macEnvAppRoutes => 'Apps et routes';
+
+  @override
+  String get macEnvUnknownSource => 'Source inconnue';
+
+  @override
+  String get macEnvSampleHint =>
+      'Les connexions locales sont relevées toutes les 4 secondes. Une app ouverte peut être inactive et les connexions brèves peuvent passer inaperçues.';
+
+  @override
+  String get macEnvOtherRoutes => 'Autres connexions des apps IA';
+
+  @override
+  String get macEnvOtherRoutesHint =>
+      'Ces destinations ne correspondent à aucun domaine IA et n’utilisent pas la sortie IA. Elles sont exclues de l’échantillon ci-dessus.';
+
+  @override
+  String get macEnvLocalBrowserHint =>
+      'Cette page à usage unique transmet la langue et le fuseau horaire du navigateur à FlClash sur cet ordinateur. Vous pouvez la fermer après la vérification.';
+
+  @override
+  String get macEnvSampleFailed => 'Impossible de lire les connexions en cours';
 
   @override
   String get macEnvAiRoutes => 'Trafic IA en direct';
@@ -4515,7 +4620,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get macEnvChromeMode => 'Mode langue Chrome';
 
   @override
-  String get macEnvChromePolicy => 'Stratégie (sans quitter)';
+  String get macEnvChromePolicy => 'Préférence utilisateur';
 
   @override
   String get macEnvChromeProfileMode => 'Fichier de profil';
@@ -4655,7 +4760,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get macEnvDiagnosticsHint =>
-      'Vérifie les ports locaux, les chemins proxy IA, le DNS, les proxys concurrents et l\'environnement système.';
+      'Vérifie les ports proxy, les chemins IA, le DNS et les réglages système. Les connexions brèves peuvent passer inaperçues. Le DNS sécurisé du navigateur est exclu.';
 
   @override
   String get macEnvDiagCorePorts => 'Cœur et ports locaux';
@@ -4746,7 +4851,37 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get macEnvAiExitDesc =>
-      'Les domaines IA et les apps Claude ne passent que par ce groupe, jamais en direct';
+      'Les règles dirigent les domaines IA et les applications Claude vers ce groupe';
+
+  @override
+  String get macEnvDedicatedExit => 'Sortie IA dédiée';
+
+  @override
+  String get macEnvExitChange => 'Changer de proxy';
+
+  @override
+  String get macEnvExitDisabled =>
+      'Activez la protection IA pour choisir un proxy dédié';
+
+  @override
+  String get macEnvExitStopped => 'Démarrez le proxy pour changer de nœud';
+
+  @override
+  String get macEnvExitRetest => 'Retester la sortie';
+
+  @override
+  String get dashboardProbeIp => 'IP mesurée';
+
+  @override
+  String get macEnvExitEmpty =>
+      'Aucun proxy IA disponible. Vérifiez votre abonnement.';
+
+  @override
+  String get macEnvExitBlock => 'Bloquer le trafic IA';
+
+  @override
+  String get macEnvExitPending =>
+      'Sortie IA non confirmée. Relancez la vérification.';
 
   @override
   String get macEnvAiExitPick => 'Choisir le proxy';
@@ -4772,4 +4907,197 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get macEnvRestartProxy => 'Redémarrer le proxy';
+
+  @override
+  String get macEnvDnsPriority =>
+      'Le DNS de FlClash est prioritaire. Le DNS du réseau reste configuré.';
+
+  @override
+  String get macEnvDnsProbeSame =>
+      'Le système et le TUN ont renvoyé les mêmes adresses IPv4.';
+
+  @override
+  String get macEnvDnsProbeMismatch =>
+      'Les réponses IPv4 diffèrent. Le cache ou la rotation des adresses peuvent influer sur le résultat.';
+
+  @override
+  String get macEnvDnsProbeFailed =>
+      'Impossible de comparer les réponses IPv4 du système et du TUN.';
+
+  @override
+  String get macEnvProxyClear => 'Aucun conflit de proxy détecté';
+
+  @override
+  String macEnvProxyHelpers(Object apps) {
+    return 'Services en arrière-plan · $apps';
+  }
+
+  @override
+  String macEnvProxyOwner(Object apps) {
+    return 'Le proxy système pointe vers $apps';
+  }
+
+  @override
+  String get macEnvProxyUnverified => 'Propriétaire du proxy non vérifié';
+
+  @override
+  String get macEnvDnsUnverified => 'Chemin DNS non vérifié';
+
+  @override
+  String get macEnvDnsMixed => 'Plusieurs chemins DNS';
+
+  @override
+  String get macEnvDnsNoRecord => 'Aucune requête observée pendant ce test';
+
+  @override
+  String get macEnvDnsFakeIp =>
+      'Le système et TUN ont renvoyé la même adresse de la plage Fake-IP. Le cœur peut répondre localement. Le DNS en amont n’a pas été vérifié.';
+
+  @override
+  String get macEnvDnsPartial =>
+      'La résolution système fonctionne. Le chemin en amont reste à vérifier.';
+
+  @override
+  String get macEnvDnsResolved =>
+      'Résolution système et requête en amont du noyau observées';
+
+  @override
+  String get macEnvDnsFailed => 'Échec de la résolution DNS système';
+
+  @override
+  String get macEnvBrowserDnsUnknown =>
+      'Le DNS sécurisé du navigateur n’a pas été testé';
+
+  @override
+  String get macEnvGuardRequest => 'Demandé par la protection IA';
+
+  @override
+  String get macEnvDnsProbeHint =>
+      'Le test utilise example.com et interroge chaque serveur séparément.';
+
+  @override
+  String get macEnvDaemon => 'Service de fuseau horaire';
+
+  @override
+  String get macEnvDaemonOff =>
+      'Avec l’accord d’un administrateur, FlClash peut modifier et rétablir le fuseau horaire du système et son réglage automatique sans redemander le mot de passe. Ce service ne modifie ni le DNS ni le navigateur.';
+
+  @override
+  String get macEnvDaemonSigned =>
+      'Une version notariée et signée avec Developer ID et Hardened Runtime est requise. Cette version demande une autorisation d’administrateur au besoin.';
+
+  @override
+  String get macEnvDaemonVersion =>
+      'Nécessite macOS 13 ou version ultérieure. Une autorisation d’administrateur sera demandée au besoin.';
+
+  @override
+  String get macEnvDaemonRegister => 'Enregistrer le service';
+
+  @override
+  String get macEnvDaemonPending =>
+      'Un administrateur doit autoriser FlClash dans Réglages Système › Ouverture. Vérifiez à nouveau après autorisation.';
+
+  @override
+  String get macEnvDaemonActive =>
+      'Connecté. Le service peut modifier et rétablir le fuseau horaire du système et son réglage automatique.';
+
+  @override
+  String get macEnvDaemonFailed =>
+      'Le service de fuseau horaire n’a pas pu traiter la demande. Vérifiez l’autorisation et réenregistrez le service si nécessaire.';
+
+  @override
+  String get enterpriseDns => 'DNS d’entreprise';
+
+  @override
+  String get enterpriseDnsDomains => 'Domaines internes';
+
+  @override
+  String get enterpriseDnsServers => 'Serveurs DNS privés';
+
+  @override
+  String get enterpriseDnsHint =>
+      'Séparez les entrées par des virgules. FlClash résout ces domaines et leurs sous-domaines via l’interface choisie. En mode règles, leur trafic passe en direct.';
+
+  @override
+  String get enterpriseDnsScope =>
+      'Connectez-vous d’abord au réseau d’entreprise ou au VPN. Désactivez cette option avant de vous déconnecter. Les noms d’interface peuvent être réutilisés. Seules les requêtes DNS gérées par FlClash sont concernées.';
+
+  @override
+  String get enterpriseDnsDomainError =>
+      'Saisissez un domaine comme corp.example sans caractères génériques.';
+
+  @override
+  String get enterpriseDnsAiError =>
+      'Ce domaine est réservé à la protection IA.';
+
+  @override
+  String get enterpriseDnsServerError =>
+      'Utilisez une adresse IPv4 privée ou une adresse du réseau 100.64.0.0/10.';
+
+  @override
+  String get enterpriseDnsInterfaceError =>
+      'Choisissez une interface IPv4 connectée. Rouvrez ce formulaire après la connexion.';
+
+  @override
+  String get enterpriseDnsConflict =>
+      'Cette interface porte le nom d’un proxy ou d’un groupe. Choisissez-en une autre.';
+
+  @override
+  String get macEnvChromeManaged =>
+      'La stratégie système impose les langues de Chrome. Vérifiez ForcedLanguages sur chrome://policy.';
+
+  @override
+  String get macEnvChromeGuide =>
+      'Si l’ancienne langue persiste, quittez Chrome, rouvrez-le et relancez la vérification.';
+
+  @override
+  String get macEnvBrowserPending =>
+      'En attente de la vérification locale du navigateur…';
+
+  @override
+  String get macEnvBrowserUnverified => 'Navigateur non vérifié';
+
+  @override
+  String macEnvPreserved(Object key) {
+    return 'Modification plus récente de $key conservée.';
+  }
+
+  @override
+  String get importSubscription => 'Importer un abonnement';
+
+  @override
+  String get macEnvRegionTab => 'Région et langue';
+
+  @override
+  String get macEnvTimeReview => 'Vérifiez le fuseau horaire du système';
+
+  @override
+  String get macEnvLocaleReview => 'Langue ou région différente';
+
+  @override
+  String get macEnvBrowserReview => 'Langue ou fuseau de Chrome différent';
+
+  @override
+  String get macEnvPolicyReview => 'Langue de Chrome imposée par une règle';
+
+  @override
+  String get macEnvRouteReview => 'Vérifiez le routage IA';
+
+  @override
+  String get macEnvOnlyProxied => 'Tous les échantillons via le proxy';
+
+  @override
+  String get macEnvConflictReview => 'Autre proxy détecté';
+
+  @override
+  String get macEnvCheckProgress => 'Certains contrôles restent à faire';
+
+  @override
+  String macEnvPassCount(Object count) {
+    return '$count réussis';
+  }
+
+  @override
+  String get macEnvFollowBrief =>
+      'Demande confirmation et rétablit les réglages à la déconnexion.';
 }

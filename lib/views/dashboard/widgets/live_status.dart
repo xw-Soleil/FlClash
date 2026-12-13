@@ -104,7 +104,7 @@ void showLiveStatusPreview(BuildContext context) {
 }
 
 /// The dashboard's bar button: it wears the most important live status and
-/// counts the rest. A running core alone shrinks it to a check, and with an
+/// counts the rest. A running core alone shows a check, and with an
 /// in-app core it is gone while nothing is happening.
 class LiveStatusButton extends ConsumerWidget {
   const LiveStatusButton({super.key, this.separateCore});
@@ -172,18 +172,35 @@ class _RunningCoreButton extends StatelessWidget {
     final pane = TonalButtonTheme.glassOf(context)
         ? LiquidGlassStyle.tinted(colorScheme, fill)
         : null;
+    final style = ButtonStyle.from(
+      backgroundColor: pane == null ? fill : Colors.transparent,
+      foregroundColor: colorScheme.onSuccessContainer,
+      backgroundBuilder: pane == null
+          ? null
+          : LiquidGlass.buttonBackground((_) => pane),
+      pressLook: PressLook.none,
+    );
+    const glyph = GlyphIcon(AppGlyphs.check, fill: 1);
+    final strings = context.appLocalizations;
+    if (MediaQuery.sizeOf(context).width >= 780) {
+      return Tooltip(
+        message: strings.liveStatus,
+        child: FilledButton.icon(
+          onPressed: onPressed,
+          style: style,
+          icon: glyph,
+          label: Text(
+            strings.coreRunning,
+            style: AppTextStyle.footnote.of(context, emphasized: true),
+          ),
+        ),
+      );
+    }
     return IconButton.filled(
-      tooltip: context.appLocalizations.liveStatus,
-      style: ButtonStyle.from(
-        backgroundColor: pane == null ? fill : Colors.transparent,
-        foregroundColor: colorScheme.onSuccessContainer,
-        backgroundBuilder: pane == null
-            ? null
-            : LiquidGlass.buttonBackground((_) => pane),
-        pressLook: PressLook.none,
-      ),
+      tooltip: strings.liveStatus,
+      style: style,
       onPressed: onPressed,
-      icon: const GlyphIcon(AppGlyphs.check, fill: 1),
+      icon: glyph,
     );
   }
 }

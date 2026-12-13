@@ -410,6 +410,25 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('preloading guard preferences leaves setup to bootstrap', (
+    tester,
+  ) async {
+    final setup = _ApplyRecordingSetupAction();
+    final container = await _pumpCoreManager(
+      tester,
+      _coreInterface(),
+      overrides: [setupActionProvider.overrideWith(() => setup)],
+    );
+    container.read(aiGuardActiveProvider.notifier).value = true;
+    await tester.pump();
+    expect(setup.applies, 0);
+    container.read(initProvider.notifier).value = true;
+    container.read(aiGuardActiveProvider.notifier).value = false;
+    await tester.pump();
+    expect(setup.applies, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('a setting only a setup carries re-applies the profile', (
     tester,
   ) async {

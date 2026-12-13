@@ -36,12 +36,21 @@ class _Prompts extends GuardPrompts {
   Completer<bool>? hold;
   final asked = <(EnvironmentProfile, GuardChange)>[];
   final homes = <String?>[];
+  final restoreErrors = <String>[];
+  final retry = Completer<bool>();
+  @override
+  Future<bool> retryRestore(String error) {
+    restoreErrors.add(error);
+    return retry.future;
+  }
+
   final restores = <(GuardRestoreCause, GuardChange, List<String>)>[];
   @override
   Future<bool> confirmChange(
     EnvironmentProfile exit,
     GuardChange change, {
     String? home,
+    (String, String)? detail,
   }) {
     asked.add((exit, change));
     homes.add(home);
@@ -59,11 +68,11 @@ class _Prompts extends GuardPrompts {
 class _Setup extends SetupAction {
   bool stopped = false;
   bool succeed = true;
-  bool wants = false;
+  bool? wants = false;
   @override
   void build() {}
   @override
-  bool get wantsRunning => wants;
+  bool get wantsRunning => wants ?? super.wantsRunning;
   @override
   Future<bool> setRunning(bool running, {bool initialize = false}) async {
     expect(running, false);
@@ -115,13 +124,20 @@ class _Ips extends OutboundIpProbe {
 
 class _Verifier extends BrowserLanguageVerifier {
   EnvironmentProfile? opened;
+  final launches = <bool>[];
+  void Function(BrowserCheck?)? finish;
   @override
   Future<void> open(
     EnvironmentRegion? region, {
     EnvironmentProfile? profile,
     String? chromeProfile,
+    bool preferChrome = false,
+    bool background = false,
+    void Function(BrowserCheck?)? onResult,
   }) async {
     opened = profile;
+    launches.add(background);
+    finish = onResult;
   }
 }
 
@@ -266,6 +282,73 @@ void main() {
   });
 
   test(
+    'browser checks are opt-in, reused for a new IP, and reset on stop',
+    () async {
+      final run = container.read(runTimeProvider.notifier);
+      run.value = 1;
+      await actions.refresh();
+      await actions.syncToExitIp();
+      await idle();
+      expect(verifier.launches, isEmpty);
+      await actions.setEnabled(true);
+      await actions.setAutoVerifyBrowser(true);
+      expect((await f.controller.readPrefs()).autoVerifyBrowser, isTrue);
+      expect(verifier.launches, [true]);
+      expect(state().browserCheck, isNull);
+      const result = BrowserCheck(
+        acceptLanguage: 'en-US',
+        languages: ['en-US', 'en'],
+        timezone: 'America/New_York',
+        chrome: true,
+      );
+      verifier.finish!(result);
+      for (final target in AiTraceTarget.values) {
+        traces[target] = 'ip=192.0.2.5\nloc=US';
+      }
+      await actions.refresh();
+      expect(state().detectedExitProfile?.exitIp, '192.0.2.5');
+      expect(state().browserCheck, same(result));
+      expect(verifier.launches, [true]);
+      await actions.openBrowser();
+      expect(verifier.launches, [true, false]);
+      run.value = null;
+      verifier.finish!(result);
+      expect(state().browserCheck, isNull);
+      expect(state().checkingBrowser, isFalse);
+    },
+  );
+
+  test(
+    'automatic verification waits for consent, never loops on timeout, and follows settings',
+    () async {
+      prompts.hold = Completer<bool>();
+      await actions.setAutoVerifyBrowser(true);
+      await actions.setEnabled(true);
+      container.read(runTimeProvider.notifier).value = 1;
+      await eventually(() => prompts.asked.isNotEmpty);
+      expect(verifier.launches, isEmpty);
+      prompts.hold!.complete(true);
+      await eventually(() => verifier.launches.isNotEmpty);
+      verifier.finish!(null);
+      await idle();
+      await actions.refresh();
+      expect(state().browserCheck, isNull);
+      expect(verifier.launches, [true]);
+      for (final t in AiTraceTarget.values) {
+        traces[t] = 'ip=192.0.2.10\nloc=KR';
+      }
+      await actions.refreshObservation();
+      await eventually(() => verifier.launches.length == 2);
+      expect(verifier.opened?.timezone, 'Asia/Seoul');
+      await actions.setAutoVerifyBrowser(false);
+      expect(state().checkingBrowser, isFalse);
+      expect((await f.controller.readPrefs()).autoVerifyBrowser, isFalse);
+      await actions.refresh();
+      expect(verifier.launches, [true, true]);
+    },
+  );
+
+  test(
     'manual sync resolves an exit, prioritizes successful traces and verifies the applied city',
     () async {
       await expectLater(
@@ -303,6 +386,48 @@ void main() {
         state().diagnostics!.checks.last.detail,
         contains('exitTimezone: America/New_York ≠ Asia/Seoul'),
       );
+    },
+  );
+
+  test(
+    'a Chrome-only mismatch still asks for consent before writing',
+    () async {
+      f.mac.values.addAll({
+        'timezone': 'America/New_York',
+        'autoTimezone': false,
+        'languages': ['en-US'],
+        'locale': 'en_US',
+      });
+      final hold = prompts.hold = Completer();
+      await actions.refresh();
+      await actions.setEnabled(true);
+      container.read(runTimeProvider.notifier).value = 1;
+      await eventually(() => prompts.asked.isNotEmpty);
+      expect(f.mac.writes, isEmpty);
+      hold.complete(true);
+      await until((s) => !s.busy && s.hasPendingRestore);
+      expect(f.mac.writes, ['chromePolicy']);
+      await actions.selectProfile('Default');
+      expect((await f.controller.readPrefs()).chromeProfile, 'Default');
+      await actions.selectProfile(null);
+      expect((await f.controller.readPrefs()).chromeProfile, isNull);
+    },
+  );
+
+  test(
+    'approval for a previous exit expires even if the proxy stays up',
+    () async {
+      final hold = prompts.hold = Completer();
+      await actions.refresh();
+      await actions.setEnabled(true);
+      container.read(runTimeProvider.notifier).value = 1;
+      await eventually(() => prompts.asked.isNotEmpty);
+      traces = {AiTraceTarget.claude: 'ip=192.0.2.10\nloc=KR'};
+      await actions.refreshObservation();
+      hold.complete(true);
+      await idle();
+      expect(state().detectedExitProfile?.timezone, 'Asia/Seoul');
+      expect(f.mac.writes, isEmpty);
     },
   );
 
@@ -519,28 +644,25 @@ void main() {
     },
   );
 
-  test('the switch starts off, turns core IPv6 off when enabled and puts the '
+  test('the switch starts off, keeps the user network settings and puts the '
       'environment back when disabled', () async {
     GuardNetworkChecks checks() => container.read(guardNetworkChecksProvider);
     await actions.refresh();
     expect(state().prefs.enabled, false);
-    expect(
-      (checks().tun, checks().ipv6Off, checks().ok),
-      (false, false, false),
-    );
+    expect((checks().tun, checks().ipv6Off), (false, false));
     expect(checks().systemProxy, true);
     container
         .read(networkSettingProvider.notifier)
         .update((setting) => setting.copyWith(systemProxy: false));
-    expect((checks().systemProxy, checks().captured), (false, false));
+    expect(checks().systemProxy, false);
     container.read(runTimeProvider.notifier).value = 1;
     await actions.refreshObservation();
     expect(f.mac.writes, isEmpty);
     await actions.setEnabled(true);
-    expect(checks().ipv6Off, true);
+    expect((checks().tun, checks().ipv6Off), (false, false));
     expect(container.read(patchClashConfigProvider).ipv6, false);
     actions.enableTun();
-    expect(checks().ok, true);
+    expect(checks().tun, true);
     await until(
       (s) => !s.busy && s.snapshot?.currentTimezone == 'America/New_York',
     );
@@ -709,6 +831,140 @@ void main() {
     expect(f.mac.writes, hasLength(writes));
     expect(prompts.restores, isEmpty);
   });
+
+  test(
+    'stopping clears a pending journal when the dashboard already watches the running flag',
+    () async {
+      final runtime = container.read(runTimeProvider.notifier);
+      actions.restoreDelay = const Duration(milliseconds: 15);
+      await actions.refresh();
+      await actions.setEnabled(true);
+      prompts.agree = false;
+      runtime.value = 1;
+      container.listen(isStartProvider, (_, _) {}, fireImmediately: true);
+      setup.wants = null;
+      expect(container.read(setupActionProvider.notifier).wantsRunning, isTrue);
+      await actions.applyRegion(EnvironmentRegion.us);
+      expect(state().hasPendingRestore, isTrue);
+      runtime.value = null;
+      expect(setup.wantsRunning, isFalse);
+      await until((s) => !s.busy && !s.hasPendingRestore);
+      expect(f.mac.values['timezone'], 'Europe/Paris');
+      expect(f.mac.values['autoTimezone'], isTrue);
+      expect(f.journal.existsSync(), isFalse);
+    },
+  );
+
+  test(
+    'a stop after preloading the guard reads the pending journal before the first snapshot',
+    () async {
+      await f.controller.savePrefs(const EnvironmentGuardPrefs(enabled: true));
+      await f.controller.applyRegion(EnvironmentRegion.jp);
+      await actions.preloadPrefs();
+      prompts.agree = false;
+      actions.restoreDelay = const Duration(milliseconds: 10);
+      final runtime = container.read(runTimeProvider.notifier);
+      runtime.value = 1;
+      runtime.value = null;
+      await eventually(() => prompts.restores.isNotEmpty);
+      expect(f.mac.values['timezone'], 'Europe/Paris');
+      expect(f.journal.existsSync(), isFalse);
+    },
+  );
+
+  test('local sampling leaves exit checks alone and clears on stop', () async {
+    final runtime = container.read(runTimeProvider.notifier);
+    runtime.value = 1;
+    await actions.refreshTraffic(scanApps: true);
+    expect(state().routeSample?.sampled, isTrue);
+    expect(state().observation, isNull);
+    expect(state().runningAiApps, ['Claude']);
+    runtime.value = null;
+    expect(state().routeSample, isNull);
+    await actions.refreshTraffic(scanApps: true);
+    expect(state().routeSample?.sampled, isFalse);
+    expect(state().runningAiApps, ['Claude']);
+  });
+
+  test(
+    'a stop while changing the first zone waits for the new journal',
+    () async {
+      final runtime = container.read(runTimeProvider.notifier);
+      actions.restoreDelay = const Duration(milliseconds: 10);
+      await actions.refresh();
+      await actions.setEnabled(true);
+      prompts.agree = false;
+      runtime.value = 1;
+      f.mac.onWrite = (key, value) {
+        if (key == 'timezone' && value != 'Europe/Paris') {
+          expect(state().busy, isTrue);
+          expect(state().hasPendingRestore, isFalse);
+          runtime.value = null;
+        }
+        return value;
+      };
+      await actions.applyRegion(EnvironmentRegion.jp);
+      await until((s) => !s.busy && !s.hasPendingRestore);
+      expect(f.mac.values['timezone'], 'Europe/Paris');
+      expect(f.mac.values['autoTimezone'], isTrue);
+      expect(f.mac.values['languages'], ['fr', 'en']);
+      expect(f.mac.values['locale'], 'fr_FR');
+      expect(f.mac.values['chromePolicy'], isNull);
+      expect(f.journal.existsSync(), isFalse);
+    },
+  );
+
+  test(
+    'cancelled authorization keeps only pending keys and offers a retry',
+    () async {
+      final runtime = container.read(runTimeProvider.notifier);
+      actions.restoreDelay = const Duration(milliseconds: 10);
+      await actions.refresh();
+      await actions.setEnabled(true);
+      prompts.agree = false;
+      runtime.value = 1;
+      await actions.applyRegion(EnvironmentRegion.us);
+      await actions.configureDns('USB', '1.1.1.1');
+      f.mac.onWrite = (key, value) {
+        if (key == 'timezone') throw StateError('denied');
+        return value;
+      };
+      runtime.value = null;
+      await eventually(() => prompts.restoreErrors.isNotEmpty);
+      expect(prompts.restoreErrors.single, contains('denied'));
+      expect(state().hasPendingRestore, isTrue);
+      expect(f.mac.values['languages'], ['fr', 'en']);
+      expect(f.mac.values['chromePolicy'], isNull);
+      expect(f.mac.values['dns:USB'], ['10.0.0.2']);
+      f.mac.onWrite = null;
+      prompts.retry.complete(true);
+      await until((s) => !s.busy && !s.hasPendingRestore);
+      expect(f.mac.values['timezone'], 'Europe/Paris');
+      expect(f.mac.values['autoTimezone'], isTrue);
+      expect(state().error, isNull);
+      expect(f.journal.existsSync(), isFalse);
+    },
+  );
+
+  test(
+    'exit queues behind an in-flight first write even without a UI snapshot of it',
+    () async {
+      await actions.refresh();
+      await actions.setEnabled(true);
+      late Future<void> exiting;
+      f.mac.onWrite = (key, value) {
+        if (key == 'timezone') exiting = actions.restoreOnExit();
+        return value;
+      };
+      await actions.applyRegion(EnvironmentRegion.jp);
+      await exiting;
+      expect(f.mac.detached.single, {
+        'timezone': 'Europe/Paris',
+        'autoTimezone': true,
+      });
+      expect(f.mac.values['locale'], 'fr_FR');
+    },
+  );
 
   test('a stop puts the environment back after the delay; a restart inside it '
       'keeps the environment', () async {
@@ -947,15 +1203,20 @@ void main() {
       f.mac.conflicts = ['ClashX'];
       await actions.scanProcesses();
       expect(state().runningAiApps, ['Claude']);
-      expect(state().conflictProxyApps, ['ClashX']);
+      expect(state().proxies.conflicts, ['ClashX']);
       await actions.refresh();
       expect(state().observation!.proxyRunning, false);
+      f.mac.conflicts = ['Surge'];
+      await actions.refreshObservation();
+      expect(state().proxies.conflicts, ['Surge']);
+      f.mac.conflicts = ['ClashX'];
       final diagnostics = actions.runDiagnostics();
       expect(state().diagnosing, true);
       expect(state().busy, false);
       await actions.runDiagnostics();
       await diagnostics;
       expect(state().diagnostics!.conflictProcesses, ['ClashX']);
+      expect(state().proxies.conflicts, ['ClashX']);
       expect(state().diagnosing, false);
       await actions.openCleanIpCheck();
       expect(opened.single.toString(), 'https://cleanip.io/claude');

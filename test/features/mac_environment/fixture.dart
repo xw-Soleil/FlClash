@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:fl_clash/features/mac_environment/mac_environment_controller.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_models.dart';
+import 'package:fl_clash/features/mac_environment/mac_process.dart';
+import 'package:fl_clash/features/mac_environment/mac_proxy_observation.dart';
 import 'package:fl_clash/features/mac_environment/mac_settings_adapter.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -18,6 +20,10 @@ class MemoryMac extends MacSettingsAdapter {
     'chrome:Default': null,
     'chromePolicy': null,
   };
+  List<String>? managed;
+  @override
+  Future<List<String>?> managedChromeLanguages() async => managed;
+
   final writes = <String>[];
   final batches = <List<String>>[];
   final missingZones = <String>{};
@@ -43,9 +49,11 @@ class MemoryMac extends MacSettingsAdapter {
   final terminated = <String>[];
   final cleared = <String>[];
   List<String> conflicts = [];
+  MacProxyObservation? proxies;
   bool denyRecovery = false;
   @override
-  Future<List<String>> detectConflictProxyApps() async => conflicts;
+  Future<MacProxyObservation> observeProxies() async =>
+      proxies ?? MacProxyObservation(possible: conflicts);
   List<String> claudeRunning = const [];
   var claudeKills = 0;
   @override
@@ -93,10 +101,19 @@ class MemoryMac extends MacSettingsAdapter {
   }
 
   @override
-  Future<List<String>> detectRunningAiApps() async {
+  Future<List<MacProcess>> detectAiProcesses() async {
     if (advisoryFails) throw StateError('ps');
-    return ['Claude'];
+    return parseMacProcesses(
+      '32 /Applications/Claude.app/Contents/MacOS/Claude',
+      aiAppLabels,
+    );
   }
+
+  @override
+  Future<void> revealProcess(MacProcess process) async {}
+
+  @override
+  Future<void> forceQuitProcess(MacProcess process) async {}
 
   @override
   Future<List<DnsProbeResult>> testDnsResolution(

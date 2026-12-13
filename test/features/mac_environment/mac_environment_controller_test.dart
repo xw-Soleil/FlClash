@@ -428,6 +428,150 @@ void main() {
     },
   );
 
+  test('restore keeps newer language, time zone and network changes', () async {
+    final f = Fixture();
+    await f.controller.applyRegion(EnvironmentRegion.jp);
+    await f.controller.setServiceDns('USB', '10.1.1.1');
+    f.mac.values.addAll({
+      'timezone': 'Asia/Seoul',
+      'languages': ['it'],
+      'chromePolicy': ['it-IT'],
+      'dns:USB': ['10.2.2.2'],
+    });
+    f.mac.writes.clear();
+    await expectLater(
+      f.controller.restore(),
+      throwsA(
+        predicate(
+          (e) =>
+              e.toString().contains('Kept a newer change to dns:USB') &&
+              e.toString().contains('chromePolicy'),
+        ),
+      ),
+    );
+    expect(f.mac.writes, ['locale']);
+    expect(f.mac.values['timezone'], 'Asia/Seoul');
+    expect(f.mac.values['autoTimezone'], false);
+    expect(f.mac.values['dns:USB'], ['10.2.2.2']);
+    expect(f.journal.existsSync(), false);
+  });
+
+  test(
+    'exit and single service restore do not undo network handover',
+    () async {
+      final f = Fixture();
+      await f.controller.setServiceDns('USB', '10.1.1.1');
+      f.mac.values['dns:USB'] = ['10.2.2.2'];
+      await expectLater(
+        f.controller.restore(exactKey: 'dns:USB'),
+        messageError,
+      );
+      expect(f.journal.existsSync(), false);
+      await f.controller.setServiceDns('USB', '10.1.1.1');
+      f.mac.values['dns:USB'] = ['10.3.3.3'];
+      await f.controller.restoreOnExit();
+      expect(f.mac.detached, isEmpty);
+      expect(f.mac.values['dns:USB'], ['10.3.3.3']);
+      expect(f.journal.existsSync(), false);
+    },
+  );
+
+  test(
+    'new explicit DNS request preserves the latest external baseline',
+    () async {
+      final f = Fixture();
+      await f.controller.setServiceDns('USB', '10.1.1.1');
+      f.mac.values['dns:USB'] = ['10.2.2.2'];
+      await f.controller.setServiceDns('USB', '10.1.1.2');
+      await f.controller.restore();
+      expect(f.mac.values['dns:USB'], ['10.2.2.2']);
+    },
+  );
+
+  test('a managed language is shown but never added to the journal', () async {
+    final f = Fixture();
+    f.mac.managed = ['de-DE'];
+    await f.controller.applyRegion(EnvironmentRegion.jp);
+    await f.controller.applyRegion(
+      EnvironmentRegion.uk,
+      chromeLanguageMode: ChromeLanguageMode.profile,
+      chromeProfile: 'Default',
+    );
+    final snapshot = await f.controller.current();
+    expect(snapshot.chromeManaged, true);
+    expect(snapshot.values['chromePolicy'], ['de-DE']);
+    expect(
+      snapshot.journal.original.keys.where((key) => key.startsWith('chrome')),
+      isEmpty,
+    );
+    expect(f.mac.writes.where((key) => key.startsWith('chrome')), isEmpty);
+    expect(snapshot.currentTimezone, 'Europe/London');
+  });
+
+  test(
+    'Chrome profile and user preference are checked independently',
+    () async {
+      final f = Fixture();
+      final uk = EnvironmentProfile.fromRegion(EnvironmentRegion.uk);
+      await f.controller.applyProfile(uk);
+      final snapshot = await f.controller.current(chromeProfile: 'Default');
+      expect(snapshot.matchesEditableSettings(uk), true);
+      expect(
+        snapshot.matchesEditableSettings(
+          uk,
+          mode: ChromeLanguageMode.profile,
+          chromeProfile: 'Default',
+        ),
+        false,
+      );
+      f.mac.values['chrome:Default'] = 'en-GB,en';
+      f.mac.values['chromePolicy'] = ['it'];
+      final changed = await f.controller.current(chromeProfile: 'Default');
+      expect(changed.matchesEditableSettings(uk), false);
+      expect(
+        changed.matchesEditableSettings(
+          uk,
+          mode: ChromeLanguageMode.profile,
+          chromeProfile: 'Default',
+        ),
+        true,
+      );
+    },
+  );
+
+  test(
+    'switching to one profile restores the preference the app owned',
+    () async {
+      final f = Fixture();
+      f.mac.values['languages'] = ['ja-JP', 'en'];
+      await f.controller.applyRegion(EnvironmentRegion.jp);
+      expect(f.mac.writes, isNot(contains('languages')));
+      await f.controller.applyRegion(
+        EnvironmentRegion.uk,
+        chromeLanguageMode: ChromeLanguageMode.profile,
+        chromeProfile: 'Default',
+      );
+      expect(f.mac.values['chromePolicy'], isNull);
+      expect(f.mac.values['chrome:Default'], 'en-GB,en');
+      await f.controller.restore();
+      expect(f.mac.values['chrome:Default'], isNull);
+      expect(f.mac.values['languages'], ['ja-JP', 'en']);
+    },
+  );
+
+  test(
+    'a no-op never claims an externally selected DNS configuration',
+    () async {
+      final f = Fixture();
+      await f.controller.setServiceDns('USB', '10.1.1.1');
+      f.mac.values['dns:USB'] = ['10.2.2.2'];
+      await f.controller.setServiceDns('USB', '10.2.2.2');
+      await f.controller.restore();
+      expect(f.mac.values['dns:USB'], ['10.2.2.2']);
+      expect(f.journal.existsSync(), false);
+    },
+  );
+
   test('DNS can be restored independently across services', () async {
     final f = Fixture();
     await expectLater(f.controller.setServiceDns('Bogus', ''), messageError);

@@ -17,6 +17,14 @@ class Navigation implements NavigationPort {
     bool? isMacOS,
   }) {
     final showAiGuard = isMacOS ?? system.isMacOS;
+    final requests = NavigationItem(
+      glyph: AppGlyphs.requests,
+      label: PageLabel.requests,
+      builder: (_) => const RequestsView(),
+      modes: capturing
+          ? [NavigationItemMode.desktop, NavigationItemMode.mobile]
+          : [NavigationItemMode.desktop, NavigationItemMode.moreFull],
+    );
     return [
       NavigationItem(
         glyph: AppGlyphs.dashboard,
@@ -31,14 +39,7 @@ class Navigation implements NavigationPort {
             ? [NavigationItemMode.mobile, NavigationItemMode.desktop]
             : [],
       ),
-      NavigationItem(
-        glyph: AppGlyphs.requests,
-        label: PageLabel.requests,
-        builder: (_) => const RequestsView(),
-        modes: capturing
-            ? [NavigationItemMode.desktop, NavigationItemMode.mobile]
-            : [NavigationItemMode.desktop, NavigationItemMode.moreFull],
-      ),
+      if (!showAiGuard) requests,
       NavigationItem(
         glyph: AppGlyphs.profiles,
         label: PageLabel.profiles,
@@ -52,6 +53,7 @@ class Navigation implements NavigationPort {
             ? [NavigationItemMode.desktop, NavigationItemMode.more]
             : [],
       ),
+      if (showAiGuard) requests,
       NavigationItem(
         glyph: AppGlyphs.resources,
         label: PageLabel.resources,

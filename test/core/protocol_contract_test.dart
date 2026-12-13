@@ -39,6 +39,12 @@ class _RecordingCoreHandler extends CoreHandlerInterface {
     calls[method] = arguments;
     final result = switch (method) {
       CoreMethod.coreInitialized => true,
+      CoreMethod.networkSnapshot => {
+        'tun': true,
+        'device': 'utun42',
+        'ipv6-off': true,
+        'resolvers': ['198.18.0.2'],
+      },
       CoreMethod.trafficCurrent ||
       CoreMethod.trafficTotal => {'up': 12, 'down': 34},
       CoreMethod.proxyTestDelay => {
@@ -288,6 +294,12 @@ void main() {
     );
     expect(switched, const ChangeProxyResult(changed: true));
     final route = await handler.watchRoute(true);
+    final snapshot = (await handler.networkSnapshot())!;
+    expect(
+      (snapshot.tun, snapshot.ipv6Off, snapshot.device),
+      (true, true, 'utun42'),
+    );
+    expect(snapshot.resolvers, ['198.18.0.2']);
     expect(route, const RouteSnapshot(coreEpoch: 1, running: true));
     final check = await handler.checkRoutes(
       const CheckRoutesParams(

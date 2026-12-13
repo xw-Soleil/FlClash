@@ -8,6 +8,13 @@ import 'desktop/model.dart';
 import 'method.dart';
 import 'spill.dart';
 
+typedef CoreNetworkSnapshot = ({
+  bool tun,
+  bool ipv6Off,
+  String device,
+  List<String> resolvers,
+});
+
 /// A method answers its result or throws: a [CoreMethodException] for what the
 /// Core reports or a Core out of reach, a [TimeoutException] for no answer.
 abstract class CoreHandlerInterface {
@@ -345,6 +352,22 @@ abstract class CoreHandlerInterface {
   Future<void> clearDnsCache() => _command(CoreMethod.dnsClearCache);
 
   Future<void> reportNetworkChange() => _command(CoreMethod.networkChanged);
+
+  Future<CoreNetworkSnapshot?> networkSnapshot() async {
+    final data =
+        await _call(
+              CoreMethod.networkSnapshot,
+              timeout: const Duration(seconds: 2),
+            )
+            as Map?;
+    if (data == null) return null;
+    return (
+      tun: data['tun'] as bool,
+      ipv6Off: data['ipv6-off'] as bool,
+      device: data['device'] as String,
+      resolvers: (data['resolvers'] as List).cast<String>(),
+    );
+  }
 
   Future<void> startLog() => _commandUnobserved(CoreMethod.logStart);
 

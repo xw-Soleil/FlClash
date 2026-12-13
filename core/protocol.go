@@ -62,6 +62,7 @@ const (
 	connectionResetMethod    CoreMethod = "connection.reset"
 	dnsClearCacheMethod      CoreMethod = "dns.clearCache"
 	networkChangedMethod     CoreMethod = "network.changed"
+	networkSnapshotMethod    CoreMethod = "network.snapshot"
 
 	logStartMethod      CoreMethod = "log.start"
 	logStopMethod       CoreMethod = "log.stop"
@@ -257,6 +258,13 @@ type RouteState struct {
 	CoreEpoch    uint64 `json:"core-epoch"`
 	RouteVersion uint64 `json:"route-version"`
 	Running      bool   `json:"running"`
+}
+
+type NetworkSnapshot struct {
+	Tun       bool     `json:"tun"`
+	Device    string   `json:"device"`
+	IPv6Off   bool     `json:"ipv6-off"`
+	Resolvers []string `json:"resolvers"`
 }
 
 type TestDelayParams struct {

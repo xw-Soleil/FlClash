@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:fl_clash/common/ai_guard_config.dart';
 import 'package:fl_clash/features/mac_environment/ai_exit_observer.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_models.dart';
 import 'package:fl_clash/models/common.dart';
@@ -293,6 +294,74 @@ void main() {
           await proxy.close();
         }
       }
+    },
+  );
+
+  test(
+    'AI samples distinguish app bundles, unknown clients and other app destinations',
+    () {
+      TrackerInfo hit(
+        String host,
+        List<String> chains, {
+        String path = '',
+        String process = '',
+      }) => TrackerInfo(
+        id: host,
+        start: DateTime.utc(2026),
+        metadata: Metadata(host: host, process: process, processPath: path),
+        chains: chains,
+        rule: 'DomainSuffix',
+        rulePayload: '',
+      );
+      const helper =
+          '/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Helper.app/Contents/MacOS/Google Chrome Helper';
+      final browser = hit(
+        'chatgpt.com',
+        ['US 01', 'Proxy', aiGuardGroupName],
+        path: helper,
+        process: 'Google Chrome Helper',
+      );
+      final sample = sampleTrackerConnections([
+        browser,
+        hit('chatgpt.com', ['DIRECT']),
+        hit(
+          'x.claudeusercontent.com',
+          ['REJECT-DROP', 'Block'],
+          process: 'Chrome',
+          path: '/Applications/Claude.app/Contents/MacOS/Claude',
+        ),
+        hit('private.test', ['US 02', aiGuardGroupName], process: 'codex'),
+        hit('api.openai.com', [], process: 'ChatGPT'),
+        hit('telemetry.test', ['DIRECT'], process: 'ChatGPT'),
+        hit(
+          'random.test',
+          ['node'],
+          process: 'Google Chrome Helper',
+          path: helper,
+        ),
+        browser.copyWith(closedAt: DateTime.utc(2026)),
+      ]);
+      expect(sample.total, 5);
+      expect(sample.items.map((item) => item.kind), [
+        AiRouteKind.proxy,
+        AiRouteKind.direct,
+        AiRouteKind.rejected,
+        AiRouteKind.proxy,
+        AiRouteKind.unknown,
+      ]);
+      expect(sample.items.first.process, 'Google Chrome');
+      expect(sample.items.first.iconPath, '/Applications/Google Chrome.app');
+      expect(sample.items.first.chain.reversed, [
+        aiGuardGroupName,
+        'Proxy',
+        'US 01',
+      ]);
+      expect(sample.items[1].process, isEmpty);
+      expect(sample.items[1].iconPath, isNull);
+      expect(sample.items[2].iconPath, isNull);
+      expect(sample.items[3].process, 'Codex');
+      expect(sample.otherAppItems.single.host, 'telemetry.test');
+      expect(sample.directCount, 1);
     },
   );
 

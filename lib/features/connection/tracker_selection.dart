@@ -21,11 +21,13 @@ import 'tracker_info_detail.dart';
 class TrackerSelection extends InheritedWidget {
   final ValueListenable<String?> selected;
   final ValueChanged<TrackerInfo> onSelect;
+  final bool showColumns;
 
   const TrackerSelection({
     super.key,
     required this.selected,
     required this.onSelect,
+    this.showColumns = false,
     required super.child,
   });
 
@@ -34,7 +36,9 @@ class TrackerSelection extends InheritedWidget {
 
   @override
   bool updateShouldNotify(TrackerSelection oldWidget) =>
-      selected != oldWidget.selected || onSelect != oldWidget.onSelect;
+      selected != oldWidget.selected ||
+      onSelect != oldWidget.onSelect ||
+      showColumns != oldWidget.showColumns;
 }
 
 void showTrackerInfoDetail(

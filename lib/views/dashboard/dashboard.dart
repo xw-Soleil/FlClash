@@ -147,9 +147,7 @@ class _DesktopDashboard extends StatelessWidget {
       24,
       24 + MediaQuery.paddingOf(context).bottom,
     );
-    final Widget fourth = platform == SupportPlatform.MacOS
-        ? const AiGuardCard()
-        : const MemoryInfo();
+    final guard = platform == SupportPlatform.MacOS;
     final topHeight = (compact ? 176 : 208) * scale;
     final controlHeight = (compact ? 56 : 64) * scale;
     final middleHeight = (compact ? 152 : 176) * scale;
@@ -191,6 +189,24 @@ class _DesktopDashboard extends StatelessWidget {
           (half, const ConnectionStatsCard()),
           (half, const ProxyGroupsSummaryCard()),
         ]);
+        const speeds = [
+          (1, SpeedCard(direction: TrafficDirection.upload)),
+          (1, SpeedCard(direction: TrafficDirection.download)),
+        ];
+        final details = <(int, Widget)>[
+          if (guard) (1, const TrafficSummaryCard()),
+          if (!guard) (1, const IntranetIpCard()),
+          (1, const ProfilesCard()),
+          (
+            1,
+            ServiceStatusCard(
+              columns: columns == 4 && column >= _servicePairColumnMin * scale
+                  ? 2
+                  : 1,
+            ),
+          ),
+          if (guard) (1, const IntranetIpCard()) else (1, const MemoryInfo()),
+        ];
         if (columns == 2) {
           return SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
@@ -202,26 +218,20 @@ class _DesktopDashboard extends StatelessWidget {
                   topHeight,
                   const RepaintBoundary(child: CurrentOutboundCard()),
                 ),
-                sized(
-                  topHeight,
-                  row(const [
-                    (1, SpeedCard(direction: TrafficDirection.upload)),
-                    (1, SpeedCard(direction: TrafficDirection.download)),
-                  ]),
-                ),
+                if (guard)
+                  sized(
+                    topHeight,
+                    const RepaintBoundary(child: AiGuardCard(expanded: true)),
+                  )
+                else
+                  sized(topHeight, row(speeds)),
                 sized(
                   controlHeight,
                   const RepaintBoundary(child: OutboundModeBar()),
                 ),
                 sized(controlHeight, row(switches)),
-                sized(
-                  middleHeight,
-                  row(const [(1, IntranetIpCard()), (1, ProfilesCard())]),
-                ),
-                sized(
-                  middleHeight,
-                  row([(1, const ServiceStatusCard()), (1, fourth)]),
-                ),
+                sized(middleHeight, row(details.sublist(0, 2))),
+                sized(middleHeight, row(details.sublist(2))),
                 sized(summaryHeight, summaries),
               ],
             ),
@@ -230,30 +240,16 @@ class _DesktopDashboard extends StatelessWidget {
         final rows = [
           sized(
             topHeight,
-            row(const [
-              (2, CurrentOutboundCard()),
-              (1, SpeedCard(direction: TrafficDirection.upload)),
-              (1, SpeedCard(direction: TrafficDirection.download)),
+            row([
+              (2, const CurrentOutboundCard()),
+              if (guard) (2, const AiGuardCard(expanded: true)) else ...speeds,
             ]),
           ),
           sized(
             controlHeight,
             row([(2, const OutboundModeBar()), ...switches]),
           ),
-          sized(
-            middleHeight,
-            row([
-              (1, const IntranetIpCard()),
-              (1, const ProfilesCard()),
-              (
-                1,
-                ServiceStatusCard(
-                  columns: column >= _servicePairColumnMin * scale ? 2 : 1,
-                ),
-              ),
-              (1, fourth),
-            ]),
-          ),
+          sized(middleHeight, row(details)),
         ];
         final rowsHeight =
             padding.vertical +

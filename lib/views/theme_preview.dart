@@ -24,36 +24,116 @@ class PreviewChoiceGroup<T> extends StatelessWidget {
   const PreviewChoiceGroup({
     super.key,
     required this.info,
+    this.windowPreviews = false,
     required this.choices,
     required this.value,
     required this.onChanged,
   });
 
   final Info info;
+  final bool windowPreviews;
   final List<PreviewChoice<T>> choices;
   final T value;
   final ValueChanged<T> onChanged;
 
   @override
   Widget build(BuildContext context) {
+    final desktop = !ViewScope.isMobileOf(context);
+    if (desktop && !windowPreviews) {
+      return Padding(
+        padding: EdgeInsetsDirectional.only(end: context.listInsets.margin),
+        child: Row(
+          children: [
+            Expanded(child: InfoHeader(info: info)),
+            Expanded(
+              flex: 2,
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: SegmentedControl<T>(
+                  size: TonalButtonSize.section,
+                  segments: [
+                    for (final choice in choices) (choice.value, choice.label),
+                  ],
+                  value: value,
+                  onChanged: onChanged,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         InfoHeader(info: info),
         Padding(
           padding: context.listInsets.page(top: infoSectionContentGap),
-          child: generateGroup([
-            for (final choice in choices)
-              DecorationListItem(
-                leading: ExcludeSemantics(child: choice.pictogram),
-                title: Text(choice.label),
-                isSelected: choice.value == value,
-                trailing: choice.value == value ? const SelectionCheck() : null,
-                onPressed: () => onChanged(choice.value),
-              ),
-          ]),
+          child: desktop
+              ? Row(
+                  spacing: 12,
+                  children: [
+                    for (final choice in choices)
+                      Expanded(child: _windowChoice(context, choice)),
+                  ],
+                )
+              : generateGroup([
+                  for (final choice in choices)
+                    DecorationListItem(
+                      leading: ExcludeSemantics(child: choice.pictogram),
+                      title: Text(choice.label),
+                      isSelected: choice.value == value,
+                      trailing: choice.value == value
+                          ? const SelectionCheck()
+                          : null,
+                      onPressed: () => onChanged(choice.value),
+                    ),
+                ]),
         ),
       ],
+    );
+  }
+
+  Widget _windowChoice(BuildContext context, PreviewChoice<T> choice) {
+    final selected = choice.value == value;
+    return Card(
+      isSelected: selected,
+      onPressed: () => onChanged(choice.value),
+      shape: AppShape.lg,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 20),
+      child: Column(
+        spacing: 10,
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 226),
+            child: AspectRatio(
+              aspectRatio: 12 / 7,
+              child: ClipRSuperellipse(
+                borderRadius: AppRadius.sm,
+                child: ExcludeSemantics(child: choice.pictogram),
+              ),
+            ),
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            spacing: 6,
+            children: [
+              if (selected) const SelectionBadge(size: 16),
+              Flexible(
+                child: Text(
+                  choice.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyle.subheadline.of(
+                    context,
+                    emphasized: selected,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -311,6 +391,90 @@ class MiniScreen extends StatelessWidget {
       },
     );
   }
+}
+
+class MiniDesktop extends StatelessWidget {
+  const MiniDesktop({super.key, required this.colorScheme});
+
+  final ColorScheme colorScheme;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    painter: _DesktopPainter(colorScheme),
+    child: const SizedBox.expand(),
+  );
+}
+
+class _DesktopPainter extends CustomPainter {
+  const _DesktopPainter(this.colors);
+
+  final ColorScheme colors;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final unit = size.height / 17;
+    final sidebar = size.width * 0.24;
+    final ink = colors.onSurfaceVariant.withValues(alpha: 0.4);
+    final page = SurfaceLevel.page.colorOf(colors);
+    canvas.drawRect(Offset.zero & size, Paint()..color = page);
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, sidebar, size.height),
+      Paint()
+        ..color = Color.alphaBlend(
+          colors.onSurface.withValues(alpha: 0.06),
+          page,
+        ),
+    );
+    for (var i = 0; i < 3; i++) {
+      canvas.drawCircle(
+        Offset(unit * (1.15 + i), unit * 1.2),
+        unit * 0.34,
+        Paint()..color = ink,
+      );
+    }
+    for (var i = 0; i < 6; i++) {
+      final y = unit * (3.8 + 1.9 * i);
+      final color = i == 0 ? colors.primary : ink;
+      if (i == 0) {
+        _MiniScreenPainter._fill(
+          canvas,
+          Rect.fromLTWH(unit * 0.5, y - unit * 0.8, sidebar - unit, unit * 1.6),
+          colors.onSurface.withValues(alpha: 0.08),
+          AppShape.xs,
+        );
+      }
+      canvas.drawCircle(
+        Offset(unit * 1.5, y),
+        unit * 0.4,
+        Paint()..color = color,
+      );
+      _MiniScreenPainter._fill(
+        canvas,
+        Rect.fromLTWH(
+          unit * 2.45,
+          y - unit * 0.22,
+          unit * (i == 2 ? 3.5 : 2.5),
+          unit * 0.44,
+        ),
+        color,
+        AppShape.full,
+      );
+    }
+    final content = Rect.fromLTRB(
+      sidebar + unit,
+      unit * 0.8,
+      size.width - unit,
+      size.height,
+    );
+    canvas.save();
+    canvas.clipRect(content);
+    _PageSketch(canvas, colors, unit, content).paint(_MiniPage.dashboard);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_DesktopPainter oldDelegate) =>
+      colors != oldDelegate.colors;
 }
 
 class MiniSplitScreen extends StatelessWidget {

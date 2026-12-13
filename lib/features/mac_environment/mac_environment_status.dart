@@ -22,7 +22,7 @@ enum GuardCheckId {
 
 enum GuardCheckStatus { ok, warning, error, unknown }
 
-enum GuardDnsOwner { tun, otherTun, system }
+enum GuardDnsOwner { tun, preferredTun, otherTun, system, mixed, unknown }
 
 class GuardCheck {
   const GuardCheck(this.id, this.status, {this.actual, this.expected});
@@ -45,6 +45,7 @@ class AiGuardStatus {
     required this.dnsOwner,
     required this.chromeFollowsSystem,
     this.cutOff = false,
+    this.chromePolicyConflict = false,
   });
 
   final AiGuardTone tone;
@@ -54,6 +55,7 @@ class AiGuardStatus {
   final GuardNetworkChecks network;
   final GuardDnsOwner dnsOwner;
   final bool chromeFollowsSystem;
+  final bool chromePolicyConflict;
 
   /// The Core died under the guard and Claude is kept closed.
   final bool cutOff;
@@ -76,6 +78,66 @@ class AiGuardStatus {
     AiGuardTone.leak => strings.macEnvStatusLeak,
     AiGuardTone.idle when !enabled => strings.macEnvStatusOff,
     AiGuardTone.idle => exitText(strings),
+  };
+
+  Iterable<GuardCheck> get reviewOrder sync* {
+    for (final severity in const [
+      GuardCheckStatus.error,
+      GuardCheckStatus.warning,
+      GuardCheckStatus.unknown,
+      GuardCheckStatus.ok,
+    ]) {
+      yield* checks.where((check) => check.status == severity);
+    }
+  }
+
+  String reviewHeadline(AppLocalizations strings) {
+    if (tone != AiGuardTone.attention) return headline(strings);
+    final first = reviewOrder.firstOrNull;
+    if (network.aiExitPending &&
+        exit != GuardExitState.stopped &&
+        first?.status != GuardCheckStatus.error) {
+      return strings.macEnvExitPending;
+    }
+    if (first == null || first.status == GuardCheckStatus.ok) {
+      return strings.macEnvCheckProgress;
+    }
+    if (first.status == GuardCheckStatus.unknown) {
+      return switch (first.id) {
+        GuardCheckId.chrome => strings.macEnvBrowserUnverified,
+        GuardCheckId.dns => strings.macEnvDnsUnverified,
+        GuardCheckId.conflicts => strings.macEnvProxyUnverified,
+        GuardCheckId.exit => exitText(strings),
+        _ => strings.macEnvCheckProgress,
+      };
+    }
+    return switch (first.id) {
+      GuardCheckId.aiExit => strings.macEnvAiExitBlocked,
+      GuardCheckId.exit => strings.macEnvIpDrift,
+      GuardCheckId.timezone => strings.macEnvTimeReview,
+      GuardCheckId.language => strings.macEnvLocaleReview,
+      GuardCheckId.chrome =>
+        chromePolicyConflict
+            ? strings.macEnvPolicyReview
+            : strings.macEnvBrowserReview,
+      GuardCheckId.tun => '${strings.tun} · ${strings.disabled}',
+      GuardCheckId.ipv6 => '${strings.core} IPv6 · ${strings.enabled}',
+      GuardCheckId.dns => 'DNS · ${dnsLabel(strings)}',
+      GuardCheckId.conflicts =>
+        first.status == GuardCheckStatus.error && first.actual != null
+            ? strings.macEnvProxyOwner(first.actual!)
+            : strings.macEnvConflictReview,
+      GuardCheckId.routes => strings.macEnvRouteReview,
+    };
+  }
+
+  String dnsLabel(AppLocalizations strings) => switch (dnsOwner) {
+    GuardDnsOwner.tun => strings.macEnvDnsByTun,
+    GuardDnsOwner.preferredTun => strings.macEnvDnsPriority,
+    GuardDnsOwner.otherTun => strings.macEnvDnsByOtherTun,
+    GuardDnsOwner.system => strings.macEnvDnsSystem,
+    GuardDnsOwner.unknown => strings.macEnvDnsUnverified,
+    GuardDnsOwner.mixed => strings.macEnvDnsMixed,
   };
 
   /// What stands in for the exit while there is none.
@@ -105,13 +167,22 @@ GuardCheck _compare(GuardCheckId id, String? expected, String? actual) {
         );
 }
 
-/// Clash-family cores hand their TUN and its resolver an address from the
-/// benchmarking block, so a system resolver there is some proxy's TUN.
-bool _isTunResolver(String address) {
-  final parts = address.split('.');
-  return parts.length == 4 &&
-      parts[0] == '198' &&
-      (parts[1] == '18' || parts[1] == '19');
+GuardDnsOwner _dnsOwner(MacEnvironmentState state, bool running) {
+  final path = state.dnsPath;
+  if (path == null || path.uncertain || running && path.core == null) {
+    return GuardDnsOwner.unknown;
+  }
+  if (running && path.verified) {
+    return path.hasSecondary ? GuardDnsOwner.preferredTun : GuardDnsOwner.tun;
+  }
+  final devices = path.routes.values.toSet();
+  if (devices.length > 1) return GuardDnsOwner.mixed;
+  final device = devices.single!;
+  if (!device.startsWith('utun')) return GuardDnsOwner.system;
+  if (running && path.core?.device == device) {
+    return GuardDnsOwner.unknown;
+  }
+  return GuardDnsOwner.otherTun;
 }
 
 /// The profiles that count are the picked one, or all of them when a policy
@@ -142,10 +213,10 @@ AiGuardStatus resolveAiGuardStatus({
   final detected = state.detectedExitProfile;
   final observation = state.observation;
   final drift = observation?.hasIpDrift ?? false;
-  final exit = detected != null
-      ? GuardExitState.found
-      : !running
+  final exit = !running
       ? GuardExitState.stopped
+      : detected != null
+      ? GuardExitState.found
       : observation == null || state.observing || state.resolvingExitGeo
       ? GuardExitState.resolving
       : GuardExitState.none;
@@ -153,18 +224,45 @@ AiGuardStatus resolveAiGuardStatus({
   final forcedChrome = (values['chromePolicy'] as List?)?.firstOrNull
       ?.toString();
   final ownChrome = forcedChrome ?? _ownChromeLanguage(state, language);
-  final dnsOwner = running && network.tun
-      ? GuardDnsOwner.tun
-      : (state.dns ?? const []).any(_isTunResolver)
-      ? GuardDnsOwner.otherTun
-      : GuardDnsOwner.system;
-  final conflicts = state.conflictProxyApps;
-  GuardCheckStatus whileRunning(bool ok) => !running
+  final browser = state.browserCheck;
+  final configured = ownChrome ?? snapshot?.currentLanguage;
+  final observed = browser != null && browser.chrome;
+  final policyConflict =
+      snapshot?.chromeManaged == true && forcedChrome != language;
+  final browserMatches =
+      observed &&
+      detected != null &&
+      browser.matches(detected.language, detected.timezone);
+  final chrome = policyConflict
+      ? _compare(GuardCheckId.chrome, language, forcedChrome)
+      : observed && detected != null
+      ? GuardCheck(
+          GuardCheckId.chrome,
+          browserMatches ? GuardCheckStatus.ok : GuardCheckStatus.warning,
+          actual: browser.languages.firstOrNull ?? browser.acceptLanguage,
+          expected: browserMatches
+              ? null
+              : browser.timezone != detected.timezone
+              ? detected.timezone
+              : detected.language,
+        )
+      : configured == language
+      ? GuardCheck(
+          GuardCheckId.chrome,
+          GuardCheckStatus.unknown,
+          actual: configured,
+        )
+      : _compare(GuardCheckId.chrome, language, configured);
+  final dnsOwner = _dnsOwner(state, running);
+  final active = running ? state.dnsPath?.core : null;
+  final proxies = state.proxies;
+  final conflicts = proxies.conflicts;
+  GuardCheckStatus whileRunning(bool? ok) => !running || ok == null
       ? GuardCheckStatus.unknown
       : ok
       ? GuardCheckStatus.ok
       : GuardCheckStatus.warning;
-  final sample = observation?.routeSample;
+  final sample = state.routeSample;
   final checks = [
     GuardCheck(
       GuardCheckId.exit,
@@ -177,55 +275,76 @@ AiGuardStatus resolveAiGuardStatus({
           ? null
           : [detected.countryCode, ?detected.exitIp].join(' · '),
     ),
-    _compare(
-      GuardCheckId.timezone,
-      detected?.timezone,
-      snapshot?.currentTimezone,
-    ),
-    _compare(GuardCheckId.language, language, snapshot?.currentLanguage),
-    _compare(
-      GuardCheckId.chrome,
-      language,
-      ownChrome ?? snapshot?.currentLanguage,
-    ),
-    GuardCheck(
-      GuardCheckId.tun,
-      network.tun || !network.systemProxy
-          ? whileRunning(network.tun)
-          : GuardCheckStatus.unknown,
-    ),
+    if (detected != null &&
+        snapshot?.currentTimezone == detected.timezone &&
+        values['autoTimezone'] != false)
+      GuardCheck(
+        GuardCheckId.timezone,
+        GuardCheckStatus.warning,
+        actual: snapshot?.currentTimezone,
+      )
+    else
+      _compare(
+        GuardCheckId.timezone,
+        detected?.timezone,
+        snapshot?.currentTimezone,
+      ),
+    if (detected != null &&
+        snapshot?.currentLanguage == language &&
+        values['locale'] != detected.locale)
+      GuardCheck(
+        GuardCheckId.language,
+        GuardCheckStatus.warning,
+        actual: language,
+        expected: detected.locale,
+      )
+    else
+      _compare(GuardCheckId.language, language, snapshot?.currentLanguage),
+    chrome,
+    GuardCheck(GuardCheckId.tun, whileRunning(active?.tun)),
     if (network.guarded)
       GuardCheck(
         GuardCheckId.aiExit,
-        !running
+        !running || network.aiExitPending
             ? GuardCheckStatus.unknown
             : network.aiExit != null
             ? GuardCheckStatus.ok
             : GuardCheckStatus.error,
         actual: network.aiExit,
       ),
-    GuardCheck(GuardCheckId.ipv6, whileRunning(network.ipv6Off)),
+    GuardCheck(GuardCheckId.ipv6, whileRunning(active?.ipv6Off)),
     GuardCheck(
       GuardCheckId.dns,
-      dnsOwner != GuardDnsOwner.system
-          ? GuardCheckStatus.ok
-          : running && !network.systemProxy
-          ? GuardCheckStatus.warning
-          : GuardCheckStatus.unknown,
-      actual: dnsOwner == GuardDnsOwner.tun ? null : state.dns?.join(', '),
+      whileRunning(
+        dnsOwner == GuardDnsOwner.unknown
+            ? null
+            : dnsOwner == GuardDnsOwner.tun ||
+                  dnsOwner == GuardDnsOwner.preferredTun,
+      ),
+      actual: state.dnsPath?.detail,
     ),
     GuardCheck(
       GuardCheckId.conflicts,
-      conflicts.isEmpty ? GuardCheckStatus.ok : whileRunning(false),
-      actual: conflicts.isEmpty ? null : conflicts.join(', '),
+      running && network.systemProxy && proxies.confirmed.isNotEmpty
+          ? GuardCheckStatus.error
+          : conflicts.isNotEmpty
+          ? whileRunning(false)
+          : proxies.available
+          ? GuardCheckStatus.ok
+          : GuardCheckStatus.unknown,
+      actual: proxies.confirmed.isNotEmpty
+          ? proxies.confirmed.join(', ')
+          : conflicts.isEmpty
+          ? null
+          : conflicts.join(', '),
     ),
     GuardCheck(
       GuardCheckId.routes,
-      sample == null || !sample.sampled
+      sample == null || !sample.sampled || sample.total == 0
           ? GuardCheckStatus.unknown
           : sample.hasDirectLeak
           ? GuardCheckStatus.error
-          : GuardCheckStatus.ok,
+          : whileRunning(sample.unknownCount == 0 && sample.rejectedCount == 0),
     ),
   ];
 
@@ -235,10 +354,17 @@ AiGuardStatus resolveAiGuardStatus({
   final traceFailed =
       running &&
       (observation?.traces.values.any((trace) => !trace.ok) ?? false);
-  final unprotected =
-      state.prefs.enabled &&
+  final verified =
       running &&
-      (!network.ok || (network.guarded && network.aiExit == null));
+      state.prefs.enabled &&
+      network.guarded &&
+      !state.observing &&
+      !state.resolvingExitGeo &&
+      observation?.proxyRunning == true &&
+      AiTraceTarget.values.every(
+        (target) => observation?.traces[target]?.ok == true,
+      ) &&
+      checks.every((check) => check.status == GuardCheckStatus.ok);
   final cutOff = state.cutOff != null;
   final tone = cutOff || (sample?.hasDirectLeak ?? false)
       ? AiGuardTone.leak
@@ -247,9 +373,12 @@ AiGuardStatus resolveAiGuardStatus({
             (running && conflicts.isNotEmpty) ||
             unmatched ||
             traceFailed ||
-            unprotected
+            (running &&
+                state.prefs.enabled &&
+                (detected != null && !verified ||
+                    network.guarded && network.aiExit == null))
       ? AiGuardTone.attention
-      : detected != null
+      : verified
       ? AiGuardTone.protected
       : AiGuardTone.idle;
   return AiGuardStatus(
@@ -259,7 +388,9 @@ AiGuardStatus resolveAiGuardStatus({
     checks: checks,
     network: network,
     dnsOwner: dnsOwner,
-    chromeFollowsSystem: ownChrome == null,
+    chromeFollowsSystem:
+        !observed && snapshot?.chromeManaged != true && ownChrome == null,
     cutOff: cutOff,
+    chromePolicyConflict: policyConflict,
   );
 }

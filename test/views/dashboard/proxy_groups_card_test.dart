@@ -1,10 +1,14 @@
+import 'package:fl_clash/common/ai_guard_config.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/providers/outbound_ip.dart';
+import 'package:fl_clash/providers/routed_probe.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/dashboard/layout.dart';
 import 'package:fl_clash/views/dashboard/widgets/card.dart';
+import 'package:fl_clash/views/dashboard/widgets/current_outbound.dart';
 import 'package:fl_clash/views/dashboard/widgets/proxy_groups.dart';
 import 'package:fl_clash/views/proxies/proxies.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -27,12 +31,22 @@ Group _group(String name, List<String> proxies, {String? now}) => Group(
   all: [for (final proxy in proxies) Proxy(name: proxy, type: 'ss')],
 );
 
+class _IdleIpProbe extends OutboundIpProbe {
+  @override
+  RoutedProbeState<String, IpInfo> build() => const RoutedProbeState({});
+  @override
+  void watch(String target) {}
+  @override
+  void unwatch(String target) {}
+}
+
 void main() {
   late ProviderContainer container;
 
   setUp(() {
     container = ProviderContainer(
       overrides: [
+        outboundIpProbeProvider.overrideWith(_IdleIpProbe.new),
         profilesProvider.overrideWith(
           () => TestProfiles([
             const Profile(
@@ -248,6 +262,57 @@ void main() {
 
     expect(find.text('48 ms'), findsNothing);
     expect(find.text('1 timed out'), findsOneWidget);
+  });
+
+  testWidgets(
+    'the connection header picks an ordinary group when the saved one is reserved',
+    (tester) async {
+      container.read(aiGuardActiveProvider.notifier).value = true;
+      container
+          .read(proxiesActionProvider.notifier)
+          .updateCurrentGroupName(aiGuardGroupName);
+      container.read(groupsProvider.notifier).value = [
+        _group(aiGuardGroupName, ['JP-01', 'US-01'], now: 'JP-01'),
+        _group('Empty', []),
+        _group('Auto', ['HK-01', 'SG-01'], now: 'HK-01'),
+      ];
+      container.read(delayDataSourceProvider.notifier).value = {
+        _testUrl: {'JP-01': 48, 'HK-01': 72},
+      };
+      await pumpCard(tester, card: const CurrentOutboundCard(), height: 208);
+      expect(find.text('48 ms'), findsNothing);
+      expect(find.text('72 ms'), findsOneWidget);
+      await tester.tap(name('HK-01 · Auto').first);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(inSheet(name('HK-01')), findsOneWidget);
+      expect(inSheet(name('SG-01')), findsOneWidget);
+      expect(inSheet(name('JP-01')), findsNothing);
+      expect(container.read(currentProfileProvider)!.currentGroupName, 'Auto');
+    },
+  );
+
+  testWidgets('the ordinary picker follows the saved group and active mode', (
+    tester,
+  ) async {
+    container.read(groupsProvider.notifier).value = [
+      _group('Auto', ['HK-01'], now: 'HK-01'),
+      _group('Media', ['JP-01'], now: 'JP-01'),
+      _group('GLOBAL', ['US-01'], now: 'US-01').copyWith(hidden: true),
+    ];
+    container
+        .read(proxiesActionProvider.notifier)
+        .updateCurrentGroupName('Media');
+    await pumpCard(tester, card: const CurrentOutboundCard(), height: 208);
+    expect(name('JP-01 · Media'), findsOneWidget);
+    final config = container.read(patchClashConfigProvider.notifier);
+    config.update((state) => state.copyWith(mode: Mode.global));
+    await tester.pump();
+    expect(name('US-01 · GLOBAL'), findsOneWidget);
+    config.update((state) => state.copyWith(mode: Mode.direct));
+    await tester.pump();
+    expect(name('US-01 · GLOBAL'), findsNothing);
+    expect(find.text('Status'), findsOneWidget);
   });
 
   testWidgets('a tile opens the sheet on its group', (tester) async {

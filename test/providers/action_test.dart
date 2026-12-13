@@ -320,10 +320,11 @@ void main() {
       addTearDown(container.dispose);
       final coreAction =
           container.read(coreActionProvider.notifier) as _TestCoreAction;
-      coreAction.startCompleter = Completer()
-        ..completeError(StateError('launch refused'));
-
-      await coreAction.startCore();
+      coreAction.startCompleter = Completer();
+      final start = coreAction.startCore();
+      await Future<void>.delayed(Duration.zero);
+      coreAction.startCompleter!.completeError(StateError('launch refused'));
+      await start;
 
       expect(container.read(coreStatusProvider), CoreStatus.disconnected);
       expect(
@@ -522,6 +523,7 @@ void main() {
       coreAction.restartCompleter = restartCompleter;
 
       final restart = coreAction.restartCore();
+      await Future<void>.delayed(Duration.zero);
       restartCompleter.completeError(StateError('core is gone'));
 
       await expectLater(restart, throwsA(isA<StateError>()));

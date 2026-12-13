@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/features/mac_environment/ai_exit_picker.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_models.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_prompts.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_provider.dart';
@@ -8,6 +9,7 @@ import 'package:fl_clash/features/mac_environment/mac_environment_status.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_widgets.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/views/config/enterprise_dns.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -39,8 +41,11 @@ class MacEnvironmentView extends ConsumerWidget {
               tooltip: strings.macEnvRecheck,
               isLoading: loading,
               onPressed: () {
-                ref.read(environmentVerificationProvider).refresh();
-                unawaited(ref.read(macEnvironmentProvider.notifier).refresh());
+                unawaited(
+                  ref
+                      .read(macEnvironmentProvider.notifier)
+                      .recheckAiExit(reload: true),
+                );
               },
             ),
           ),
@@ -52,15 +57,41 @@ class MacEnvironmentView extends ConsumerWidget {
   }
 }
 
+enum _Section { overview, activity, region, dns, diagnostics, recovery }
+
 class _EnvironmentBody extends ConsumerStatefulWidget {
   const _EnvironmentBody();
   @override
   ConsumerState<_EnvironmentBody> createState() => _EnvironmentBodyState();
 }
 
-class _EnvironmentBodyState extends ConsumerState<_EnvironmentBody> {
-  var _advanced = false;
+class _EnvironmentBodyState extends ConsumerState<_EnvironmentBody>
+    with WidgetsBindingObserver, ActivePollingMixin<_EnvironmentBody> {
+  var _section = _Section.overview;
   var _terminateAiApps = false;
+  @override
+  Duration get pollInterval => const Duration(seconds: 4);
+
+  @override
+  bool get pollOnStart => false;
+
+  @override
+  Future<void> poll(PollGuard isCurrent) async {
+    if (_section == _Section.activity || _section == _Section.overview) {
+      await actions.refreshTraffic(scanApps: _section == _Section.activity);
+    }
+  }
+
+  void _choose(_Section section) {
+    setState(() {
+      _section = section;
+      if (section != _Section.recovery) _terminateAiApps = false;
+    });
+    if (section == _Section.activity) {
+      restartPolling();
+      unawaited(actions.refreshTraffic(scanApps: true));
+    }
+  }
 
   MacEnvironmentNotifier get actions =>
       ref.read(macEnvironmentProvider.notifier);
@@ -85,13 +116,22 @@ class _EnvironmentBodyState extends ConsumerState<_EnvironmentBody> {
       exit: profile,
       change: guardChangeTo(state.snapshot, profile),
       home: state.prefs.homeTimezone,
-      detail: mode == ChromeLanguageMode.policy
+      detail: state.snapshot?.chromeManaged == true
+          ? (strings.macEnvChromeLanguage, strings.macEnvChromeManaged)
+          : mode == ChromeLanguageMode.policy
           ? (strings.macEnvChromeMode, strings.macEnvChromePolicy)
           : chromeProfile == null
           ? null
           : (strings.macEnvProfile, chromeProfile),
     );
     if (confirmed && mounted) {
+      final latest = ref.read(macEnvironmentProvider);
+      if (latest.detectedExitProfile != profile ||
+          latest.profile != chromeProfile ||
+          latest.prefs.chromeLanguageMode != mode) {
+        dialogs.showBanner(strings.macEnvRecheck);
+        return;
+      }
       await actions.syncToExitIp();
     }
   }
@@ -108,7 +148,9 @@ class _EnvironmentBodyState extends ConsumerState<_EnvironmentBody> {
       message: TextSpan(
         text: [
           strings.macEnvApply(region.label(strings)),
-          if (mode == ChromeLanguageMode.policy)
+          if (ref.read(macEnvironmentProvider).snapshot?.chromeManaged == true)
+            strings.macEnvChromeManaged
+          else if (mode == ChromeLanguageMode.policy)
             '${strings.macEnvChromeMode}: ${strings.macEnvChromePolicy}'
           else if (profile != null)
             '${strings.macEnvProfile}: $profile',
@@ -208,6 +250,11 @@ class _EnvironmentBodyState extends ConsumerState<_EnvironmentBody> {
     ref.listen(macEnvironmentProvider.select((s) => s.notice), (_, notice) {
       if (notice != null) dialogs.showBanner(notice);
     });
+    ref.listen(macEnvironmentProvider.select((s) => s.error), (_, error) {
+      if (error != null && _section == _Section.activity) {
+        dialogs.showBanner(error);
+      }
+    });
     if (state.snapshot == null && state.busy) {
       return Center(
         child: ActivityIndicator.page(semanticLabel: strings.loading),
@@ -217,34 +264,75 @@ class _EnvironmentBodyState extends ConsumerState<_EnvironmentBody> {
     void syncToExit(EnvironmentProfile profile) => unawaited(
       _syncToExit(profile, state.prefs.chromeLanguageMode, state.profile),
     );
+    void openCleanIp() => unawaited(actions.openCleanIpCheck());
     final exits = AiExitsCard(
       state: state,
       verification: verification,
-      onRefresh: () {
-        verification.refresh();
-        unawaited(actions.refreshObservation());
-      },
+      network: status.network,
+      running: running,
+      writable: writable,
+      onPick: () => unawaited(showAiExitPicker(context)),
+      onOpenCleanIp: openCleanIp,
+      onRefresh: () => unawaited(actions.recheckAiExit()),
     );
-    final traffic = AiTrafficCard(observation: state.observation);
-
+    final sample = running && state.cutOff == null ? state.routeSample : null;
+    final traffic = AiTrafficCard(
+      onOpen: () => _choose(_Section.activity),
+      sample: sample ?? const AiRouteSample(),
+      compact: !exits.showsProbes,
+      status: sample == null
+          ? GuardCheckStatus.unknown
+          : status[GuardCheckId.routes].status,
+    );
+    final checklist = GuardChecklistCard(
+      state: state,
+      status: status,
+      running: running,
+      writable: writable,
+      onEnableTun: actions.enableTun,
+      onDisableIpv6: actions.disableIpv6,
+    );
+    final summary = GuardStatusCard(
+      state: state,
+      status: status,
+      writable: writable,
+      onToggleEnabled: (value) => unawaited(actions.setEnabled(value)),
+      onSyncToExit: syncToExit,
+      onRestoreAll: () => unawaited(actions.restore()),
+      onOpenBrowser: () => unawaited(actions.openBrowser()),
+      onAutoVerify: _section == _Section.region
+          ? (value) => unawaited(actions.setAutoVerifyBrowser(value))
+          : null,
+      onOpenCleanIp: _section == _Section.overview ? null : openCleanIp,
+    );
+    final home = state.prefs.homeTimezone ?? state.snapshot?.currentTimezone;
+    final sections = [
+      (_Section.overview, strings.overview),
+      (_Section.activity, strings.macEnvAppRoutes),
+      (_Section.region, strings.macEnvRegionTab),
+      (_Section.dns, 'DNS'),
+      (_Section.diagnostics, strings.macEnvTabDiagnostics),
+      (_Section.recovery, strings.restore),
+    ];
     return SingleChildScrollView(
+      key: ValueKey(_section),
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.fromLTRB(
         20,
         context.contentTopPadding,
         20,
-        28 + context.bottomInset,
+        20 + context.bottomInset,
       ),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 960),
+          constraints: const BoxConstraints(maxWidth: 1160),
           child: ExcludeFocus(
             excluding: state.busy,
             child: IgnorePointer(
               ignoring: state.busy,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 16,
+                spacing: 12,
                 children: [
                   if (state.cutOff case final killed?)
                     GuardCutOffCard(
@@ -252,119 +340,184 @@ class _EnvironmentBodyState extends ConsumerState<_EnvironmentBody> {
                       writable: writable,
                       onRestart: actions.restartProxy,
                     ),
-                  GuardStatusCard(
-                    state: state,
-                    status: status,
-                    writable: writable,
-                    onToggleEnabled: (value) =>
-                        unawaited(actions.setEnabled(value)),
-                    onEditHome: (zone) => unawaited(_editHome(zone)),
-                    onSyncToExit: syncToExit,
-                    onRestoreAll: () => unawaited(actions.restore()),
-                    onOpenBrowser: () => unawaited(actions.openBrowser()),
-                    onOpenCleanIp: () => unawaited(actions.openCleanIpCheck()),
-                  ),
-                  GuardChecklistCard(
-                    state: state,
-                    status: status,
-                    running: running,
-                    writable: writable,
-                    onEnableTun: actions.enableTun,
-                    onDisableIpv6: actions.disableIpv6,
-                    onPickAiExit: actions.openAiExitGroup,
-                  ),
                   LayoutBuilder(
-                    builder: (context, constraints) =>
-                        constraints.maxWidth >= 820
-                        ? Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            spacing: 16,
-                            children: [
-                              Expanded(flex: 3, child: exits),
-                              Expanded(flex: 2, child: traffic),
-                            ],
-                          )
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            spacing: 16,
-                            children: [exits, traffic],
-                          ),
+                    builder: (context, constraints) {
+                      final measure = MeasureScope.of(context);
+                      final style = AppTextStyle.subheadline.of(
+                        context,
+                        emphasized: true,
+                      );
+                      final width = sections.fold<double>(
+                        4,
+                        (sum, section) =>
+                            sum +
+                            28 +
+                            measure
+                                .computeTextSize(Text(section.$2, style: style))
+                                .width
+                                .ceil(),
+                      );
+                      if (constraints.maxWidth < width) {
+                        return Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final (key, label) in sections)
+                              Chip(
+                                label: label,
+                                selected: _section == key,
+                                onPressed: () => _choose(key),
+                              ),
+                          ],
+                        );
+                      }
+                      return Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: SegmentedControl<_Section>(
+                          size: TonalButtonSize.section,
+                          segments: sections,
+                          value: _section,
+                          onChanged: _choose,
+                        ),
+                      );
+                    },
                   ),
-                  GuardAdvancedHeader(
-                    expanded: _advanced,
-                    onToggle: () => setState(() => _advanced = !_advanced),
-                  ),
-                  AnimatedSize(
-                    duration: commonDuration,
-                    curve: Curves.easeOutCubic,
-                    alignment: Alignment.topCenter,
-                    child: !_advanced
-                        ? const SizedBox(width: double.infinity)
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            spacing: 16,
-                            children: [
-                              RegionPresetsCard(
-                                state: state,
-                                writable: writable,
-                                onApplyRegion: (region) => unawaited(
-                                  _apply(
-                                    region,
-                                    state.prefs.chromeLanguageMode,
-                                    state.profile,
-                                  ),
-                                ),
-                                onChangeChromeMode: (mode) => unawaited(
-                                  actions.setChromeLanguageMode(mode),
-                                ),
-                                onSelectProfile: (profile) =>
-                                    unawaited(actions.selectProfile(profile)),
-                              ),
-                              SystemDnsCard(
-                                state: state,
-                                writable: writable,
-                                onSelectService: (service) =>
-                                    unawaited(actions.selectService(service)),
-                                onConfigureDns: (service, dns) =>
-                                    unawaited(_configureDns(service, dns)),
-                                onTestDns: () => unawaited(actions.testDns()),
-                                onRestoreService: (service) => unawaited(
-                                  actions.restore(exactKey: 'dns:$service'),
-                                ),
-                              ),
-                              DiagnosticsCenterCard(
-                                state: state,
-                                onRunDiagnostics: () =>
-                                    unawaited(actions.runDiagnostics()),
-                                onCopyReport: (text) =>
-                                    unawaited(_copyReport(text)),
-                              ),
-                              RunningAiGuardCard(
-                                state: state,
-                                onScanNow: () =>
-                                    unawaited(actions.scanProcesses()),
-                              ),
-                              EmergencyRecoveryCard(
-                                state: state,
-                                writable: writable,
-                                terminateAiApps: _terminateAiApps,
-                                onToggleTerminateAiApps: (value) =>
-                                    setState(() => _terminateAiApps = value),
-                                onEmergencyDisconnect: () => unawaited(
-                                  actions.forceRecoverAndDisconnect(
-                                    _confirmRecovery,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                  ),
+                  if (_section == _Section.overview)
+                    _GuardOverview(
+                      status: summary,
+                      checklist: checklist,
+                      exits: exits,
+                      traffic: traffic,
+                      alert: sample != null && sample.hasDirectLeak
+                          ? AiDirectAlert(sample: sample)
+                          : null,
+                    )
+                  else if (_section == _Section.activity)
+                    AiAppRoutesCard(
+                      state: state,
+                      sample: sample,
+                      running: running,
+                      onRefresh: () =>
+                          unawaited(actions.refreshTraffic(scanApps: true)),
+                    )
+                  else
+                    summary,
+                  if (_section == _Section.region) ...[
+                    GuardHomeZoneCard(
+                      zone: home,
+                      onEdit: writable
+                          ? () => unawaited(_editHome(home))
+                          : null,
+                    ),
+                    RegionPresetsCard(
+                      state: state,
+                      writable: writable,
+                      onApplyRegion: (region) => unawaited(
+                        _apply(
+                          region,
+                          state.prefs.chromeLanguageMode,
+                          state.profile,
+                        ),
+                      ),
+                      onChangeChromeMode: (mode) =>
+                          unawaited(actions.setChromeLanguageMode(mode)),
+                      onSelectProfile: (profile) =>
+                          unawaited(actions.selectProfile(profile)),
+                    ),
+                    GuardServiceCard(writable: writable),
+                  ],
+                  if (_section == _Section.dns) ...[
+                    SystemDnsCard(
+                      state: state,
+                      writable: writable,
+                      onSelectService: (service) =>
+                          unawaited(actions.selectService(service)),
+                      onConfigureDns: (service, dns) =>
+                          unawaited(_configureDns(service, dns)),
+                      onTestDns: () => unawaited(actions.testDns()),
+                      onRestoreService: (service) =>
+                          unawaited(actions.restore(exactKey: 'dns:$service')),
+                    ),
+                    generateGroup(const [EnterpriseDnsItem()]),
+                  ],
+                  if (_section == _Section.diagnostics)
+                    DiagnosticsCenterCard(
+                      state: state,
+                      onRunDiagnostics: () =>
+                          unawaited(actions.runDiagnostics()),
+                      onCopyReport: (text) => unawaited(_copyReport(text)),
+                    ),
+                  if (_section == _Section.recovery) ...[
+                    RunningAiGuardCard(
+                      state: state,
+                      onScanNow: () => unawaited(actions.scanProcesses()),
+                    ),
+                    EmergencyRecoveryCard(
+                      state: state,
+                      writable: writable,
+                      terminateAiApps: _terminateAiApps,
+                      onToggleTerminateAiApps: (value) =>
+                          setState(() => _terminateAiApps = value),
+                      onEmergencyDisconnect: () => unawaited(
+                        actions.forceRecoverAndDisconnect(_confirmRecovery),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+class _GuardOverview extends StatelessWidget {
+  const _GuardOverview({
+    required this.status,
+    required this.checklist,
+    required this.exits,
+    required this.traffic,
+    required this.alert,
+  });
+
+  final Widget status;
+  final Widget checklist;
+  final Widget exits;
+  final Widget traffic;
+  final Widget? alert;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        status,
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final scale = MediaQuery.textScalerOf(context).scale(1);
+            if (constraints.maxWidth < 830 * scale) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 12,
+                children: [exits, traffic],
+              );
+            }
+            return Table(
+              columnWidths: const {1: FixedColumnWidth(12)},
+              defaultVerticalAlignment:
+                  TableCellVerticalAlignment.intrinsicHeight,
+              children: [
+                TableRow(children: [exits, const SizedBox.shrink(), traffic]),
+              ],
+            );
+          },
+        ),
+        ?alert,
+        checklist,
+      ],
     );
   }
 }

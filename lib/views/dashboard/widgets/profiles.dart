@@ -143,7 +143,9 @@ class ProfilesCard extends ConsumerWidget {
         children: [
           DashboardCardHeader(
             glyph: AppGlyphs.profiles,
-            title: appLocalizations.profile,
+            title: profile?.type == ProfileType.url
+                ? appLocalizations.subscriptionInfo
+                : appLocalizations.profile,
             chevron: mobile,
             trailing: [
               if (mobile)

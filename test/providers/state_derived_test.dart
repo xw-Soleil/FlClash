@@ -1,3 +1,4 @@
+import 'package:fl_clash/common/ai_guard_config.dart';
 import 'package:fl_clash/common/app_localizations.dart';
 import 'package:fl_clash/common/app_ports.dart';
 import 'package:fl_clash/common/cidr.dart';
@@ -69,6 +70,110 @@ void main() {
         .read(patchClashConfigProvider.notifier)
         .update((state) => state.copyWith(mode: Mode.direct));
     expect(container.read(currentGroupsStateProvider).value, isEmpty);
+  });
+
+  test('the active guard keeps its selector out of ordinary groups', () {
+    const groups = [
+      Group(
+        name: aiGuardGroupName,
+        type: GroupType.Selector,
+        hidden: false,
+        now: 'REJECT',
+        all: [
+          Proxy(name: 'REJECT', type: 'Reject'),
+          Proxy(name: 'Private', type: 'Trojan'),
+        ],
+      ),
+      Group(
+        name: 'AI',
+        type: GroupType.Selector,
+        hidden: false,
+        all: [Proxy(name: 'Daily', type: 'Trojan')],
+      ),
+      Group(
+        name: 'GLOBAL',
+        type: GroupType.Selector,
+        hidden: true,
+        now: aiGuardGroupName,
+        all: [
+          Proxy(name: aiGuardGroupName, type: 'Selector'),
+          Proxy(name: 'AI', type: 'Selector', now: 'Daily'),
+        ],
+      ),
+    ];
+    final profile = Profile.normal().copyWith(
+      currentGroupName: aiGuardGroupName,
+      unfoldSet: {aiGuardGroupName, 'AI'},
+      selectedMap: {aiGuardGroupName: 'Private', 'AI': 'Daily'},
+    );
+    _profiles(container).replace([profile]);
+    container.read(currentProfileIdProvider.notifier).value = profile.id;
+    container.read(groupsProvider.notifier).value = groups;
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.rule));
+    container.read(aiGuardActiveProvider.notifier).value = true;
+
+    final list = container.read(proxiesListStateProvider);
+    expect(list.groups.single.name, 'AI');
+    expect(list.currentUnfoldSet, {'AI'});
+    expect(container.read(filterGroupsStateProvider('Private')).value, isEmpty);
+    expect(container.read(selectedProxyNameProvider('AI')), 'Daily');
+    expect(container.read(proxiesTabStateProvider).currentGroupName, 'AI');
+    container.read(delayTestingGroupsProvider.notifier).start('AI');
+    expect(container.read(currentGroupDelayTestingProvider), isTrue);
+    expect(container.read(groupsProvider), groups);
+    expect(container.read(currentProfileProvider), profile);
+    expect(
+      container.read(selectedProxyNameProvider(aiGuardGroupName)),
+      'Private',
+    );
+    expect(
+      container
+          .read(realSelectedProxyStateProvider(aiGuardGroupName))
+          .proxyName,
+      'Private',
+    );
+
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.global));
+    final visible = container.read(visibleGroupsStateProvider).value;
+    expect(visible.map((group) => group.name), ['AI', 'GLOBAL']);
+    expect(visible.last.all.single.name, 'AI');
+    expect(visible.last.all.single.now, isEmpty);
+    expect(container.read(selectedProxyNameProvider('GLOBAL')), isNull);
+    expect(container.read(trayStateProvider).groups, visible);
+
+    container.read(aiGuardActiveProvider.notifier).value = false;
+    final restored = container.read(proxiesTabStateProvider);
+    expect(restored.groups.map((group) => group.name), [
+      aiGuardGroupName,
+      'AI',
+      'GLOBAL',
+    ]);
+    expect(restored.currentGroupName, aiGuardGroupName);
+    expect(restored.groups.last.all.first.name, aiGuardGroupName);
+    expect(
+      container.read(selectedProxyNameProvider('GLOBAL')),
+      aiGuardGroupName,
+    );
+  });
+
+  test('no ordinary tab remains when the guard is the only group', () {
+    final profile = Profile.normal().copyWith(
+      currentGroupName: aiGuardGroupName,
+    );
+    _profiles(container).replace([profile]);
+    container.read(currentProfileIdProvider.notifier).value = profile.id;
+    container.read(groupsProvider.notifier).value = const [
+      Group(name: aiGuardGroupName, type: GroupType.Selector, hidden: false),
+    ];
+    container.read(aiGuardActiveProvider.notifier).value = true;
+    final controller = container.read(proxiesTabControllerStateProvider);
+    expect(controller.groupNames, isEmpty);
+    expect(controller.currentGroupName, isNull);
+    expect(container.read(proxiesListStateProvider).groups, isEmpty);
   });
 
   test('a GLOBAL group of the profile\'s own shows in rule mode', () {
@@ -555,6 +660,25 @@ void main() {
     expect(names('hk TROJAN'), ['HK 02']);
     expect(container.read(filterGroupsStateProvider('hk jp')).value, isEmpty);
   });
+
+  test(
+    'the tray reflects the TUN required by AI guard after authorization',
+    () {
+      container.listen(trayStateProvider, (_, _) {});
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((state) => state.copyWith.tun(enable: false));
+      container.read(aiGuardActiveProvider.notifier).value = true;
+      expect(container.read(trayStateProvider).tunEnable, isFalse);
+      container.read(authorizedTunEnableProvider.notifier).value =
+          TunAuthorizationState.authorized;
+      expect(container.read(trayStateProvider).tunEnable, isTrue);
+      expect(container.read(trayStateProvider).tunLocked, isTrue);
+      container.read(aiGuardActiveProvider.notifier).value = false;
+      expect(container.read(trayStateProvider).tunEnable, isFalse);
+      expect(container.read(trayStateProvider).tunLocked, isFalse);
+    },
+  );
 
   test('runtime, VPN, and tray states follow live state', () async {
     container

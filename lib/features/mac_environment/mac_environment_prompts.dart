@@ -215,9 +215,15 @@ class GuardPrompts {
     EnvironmentProfile exit,
     GuardChange change, {
     String? home,
+    (String, String)? detail,
   }) async {
     unawaited(windowPort?.show());
-    return showGuardChangeDialog(exit: exit, change: change, home: home);
+    return showGuardChangeDialog(
+      exit: exit,
+      change: change,
+      home: home,
+      detail: detail,
+    );
   }
 
   Future<void> restored(
@@ -227,6 +233,17 @@ class GuardPrompts {
   ) async {
     unawaited(windowPort?.show());
     await showGuardRestoredDialog(cause: cause, change: change, apps: apps);
+  }
+
+  Future<bool> retryRestore(String error) async {
+    unawaited(windowPort?.show());
+    final strings = currentAppLocalizations;
+    return await dialogs.showMessage(
+          title: strings.macEnvStillApplied,
+          message: TextSpan(text: error),
+          confirmText: strings.retry,
+        ) ==
+        true;
   }
 }
 

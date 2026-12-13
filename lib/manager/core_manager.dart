@@ -53,6 +53,9 @@ class _CoreContainerState extends ConsumerState<CoreManager>
       }
     });
     ref.listenManual(setupPatchProvider, (prev, next) {
+      // Bootstrap reads guard preferences before starting the Core. Its first
+      // setup already includes them, even if the password prompt takes a while.
+      if (prev?.aiGuard != next.aiGuard && !ref.read(initProvider)) return;
       if (prev != next) {
         ref
             .read(setupActionProvider.notifier)

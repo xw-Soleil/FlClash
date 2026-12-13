@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/common/ai_guard_config.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/core/interface.dart';
@@ -40,6 +41,7 @@ TrackerInfo _tracker({
   String host = 'example.com',
   String network = 'tcp',
   String process = 'curl',
+  String processPath = '',
   List<String> chains = const ['Proxy'],
   int download = 0,
 }) {
@@ -53,6 +55,7 @@ TrackerInfo _tracker({
       destinationIP: '1.1.1.1',
       destinationPort: '443',
       process: process,
+      processPath: processPath,
     ),
     chains: chains,
     rule: 'DOMAIN',
@@ -81,7 +84,10 @@ void main() {
 
   setUp(() {
     container = ProviderContainer(
-      overrides: [profilesProvider.overrideWith(TestProfiles.new)],
+      overrides: [
+        profilesProvider.overrideWith(TestProfiles.new),
+        packageIconSourceProvider.overrideWithValue(null),
+      ],
     );
     globalState.container = container;
     container
@@ -403,20 +409,129 @@ void main() {
     await teardownView(tester);
   });
 
-  testWidgets('every width lists its requests as rows under the minute they '
-      'opened in, without a column header', (tester) async {
-    seedRequests([_tracker(id: 'a', host: 'alpha.test')]);
+  testWidgets(
+    'requests stay grouped by minute and show columns only where they fit',
+    (tester) async {
+      seedRequests([_tracker(id: 'a', host: 'alpha.test')]);
 
-    for (final size in [_listSize, _sheetSize, _tableSize]) {
-      await pumpRequests(tester, size: size);
+      for (final size in [_listSize, _sheetSize, _tableSize]) {
+        await pumpRequests(tester, size: size);
 
-      expect(find.byType(TrackerInfoItem), findsOneWidget, reason: '$size');
-      expect(find.byType(RecordMinuteHeader), findsOneWidget, reason: '$size');
-      expect(find.text('Target'), findsNothing, reason: '$size');
-      expect(find.text('Requests'), findsWidgets, reason: '$size');
+        expect(find.byType(TrackerInfoItem), findsOneWidget, reason: '$size');
+        expect(
+          find.byType(RecordMinuteHeader),
+          findsOneWidget,
+          reason: '$size',
+        );
+        expect(
+          find.text('Destination'),
+          size == _listSize ? findsNothing : findsOneWidget,
+          reason: '$size',
+        );
+        expect(find.text('Requests'), findsWidgets, reason: '$size');
+        await teardownView(tester);
+      }
+    },
+  );
+
+  testWidgets(
+    'a desktop request uses a verified parent bundle and never the destination as its app',
+    (tester) async {
+      const helper =
+          '/Applications/Example.app/Contents/Helpers/Example Helper.app/Contents/MacOS/Example Helper';
+      seedRequests([
+        _tracker(
+          id: 'a',
+          host: 'chatgpt.com',
+          process: 'Example Helper',
+          processPath: helper,
+        ),
+        _tracker(id: 'b', host: 'chatgpt.com', process: ''),
+        _tracker(
+          id: 'c',
+          host: 'chatgpt.com',
+          process: 'Other',
+          processPath: helper,
+        ),
+      ]);
+      await pumpRequests(tester, size: _sheetSize);
+      expect(
+        tester
+            .widget<OwnPackageIcon>(inRow('a', find.byType(OwnPackageIcon)))
+            .packageName,
+        '/Applications/Example.app',
+      );
+      expect(inRow('a', find.text('Example')), findsOneWidget);
+      expect(inRow('b', find.byType(OwnPackageIcon)), findsNothing);
+      expect(inRow('c', find.byType(OwnPackageIcon)), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'desktop separates destinations, apps and strategy labels without changing the chain',
+    (tester) async {
+      const blocked = '🛑 Block ads';
+      seedRequests([
+        _tracker(
+          id: 'a',
+          host: 'example.com',
+          process: 'Notes',
+          chains: const ['REJECT', blocked],
+        ),
+        _tracker(
+          id: 'b',
+          host: 'example.org',
+          process: '',
+          chains: const ['node', aiGuardGroupName],
+        ),
+        _tracker(id: 'c', host: '', process: '', chains: const ['DIRECT']),
+        _tracker(
+          id: 'd',
+          host: 'example.net',
+          process: '',
+          chains: const ['🌀'],
+        ),
+      ]);
+      await pumpRequests(tester, size: _sheetSize);
+      expect(find.byType(OwnPackageIcon), findsNothing);
+      expect(inRow('a', find.text('Notes')), findsOneWidget);
+      expect(inRow('a', find.byGlyph(AppGlyphs.block)), findsOneWidget);
+      expect(inRow('a', find.text('Block ads')), findsOneWidget);
+      expect(container.read(requestsProvider)['a']?.chains.last, blocked);
+      expect(inRow('b', find.byGlyph(AppGlyphs.verified)), findsOneWidget);
+      expect(inRow('b', find.text('AI exit')), findsOneWidget);
+      expect(inRow('c', find.byGlyph(AppGlyphs.target)), findsOneWidget);
+      expect(inRow('c', find.text('1.1.1.1:443')), findsOneWidget);
+      expect(inRow('c', find.text('Direct')), findsOneWidget);
+      expect(inRow('d', find.byGlyph(AppGlyphs.proxies)), findsOneWidget);
+      expect(inRow('d', find.text('🌀')), findsOneWidget);
+      await tester.tap(find.text('DNS'));
+      await tester.pump();
+      expect(find.byType(RequestColumns), findsNothing);
       await teardownView(tester);
-    }
-  });
+    },
+  );
+
+  testWidgets(
+    'resizing the list switches cached rows between columns and compact layout',
+    (tester) async {
+      seedRequests([_tracker(id: 'a', host: 'example.org', process: 'Mail')]);
+      await pumpRequests(tester, size: _sheetSize);
+      for (final width in [620.0, 744.0]) {
+        final size = Size(width, 1000);
+        tester.view.physicalSize = size;
+        container.read(viewSizeProvider.notifier).value = size;
+        await tester.pumpAndSettle();
+        expect(
+          inRow('a', find.byType(RequestColumns)),
+          width == 744 ? findsOneWidget : findsNothing,
+        );
+        expect(inRow('a', find.text('Mail')), findsOneWidget);
+        expect(inRow('a', find.byGlyph(AppGlyphs.proxies)), findsOneWidget);
+      }
+      await teardownView(tester);
+    },
+  );
 
   testWidgets('a wide page shows the row it selects in a pane beside the '
       'list, and an empty state once the row again clears it', (tester) async {
@@ -439,7 +554,7 @@ void main() {
     );
     final list = tester.getRect(find.byType(ScrollToEndBox));
     final segment = tester.getRect(
-      find.byType(ConnectedButtonBar<RequestsSegment>),
+      find.byType(SegmentedControl<RequestsSegment>),
     );
     expect(
       tester.getRect(find.byTooltip('Search')).left,

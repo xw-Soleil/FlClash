@@ -441,6 +441,9 @@ void main() {
   testWidgets('a desktop window lays the groups out in columns and pins the '
       'header of an unfolded one', (tester) async {
     await pumpList(tester, viewMode: ViewMode.desktop);
+    final style = container.read(proxiesStyleSettingProvider.notifier);
+    expect(find.byType(SliverCrossAxisGroup), findsNothing);
+    style.update((s) => s.copyWith(singleColumnGroups: false));
     container.read(proxiesActionProvider.notifier).updateCurrentUnfoldSet({
       'G2',
     });
@@ -468,6 +471,15 @@ void main() {
     await tester.pump();
 
     expect(tester.getRect(headerOf('G2')).top, first.top);
+    style.update((s) => s.copyWith(singleColumnGroups: true));
+    await tester.pumpAndSettle();
+    position.jumpTo(0);
+    await tester.pumpAndSettle();
+    final wide = tester.getRect(headerOf('G0'));
+    expect(wide.width, greaterThan(first.width));
+    expect(tester.getRect(headerOf('G1')).top, greaterThan(wide.bottom));
+    expect(container.read(unfoldSetProvider), {'G2'});
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('scroll to selected stays put without a selection', (

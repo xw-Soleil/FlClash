@@ -21,16 +21,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get direct => '直连';
 
   @override
-  String get dashboard => '仪表盘';
+  String get dashboard => '概览';
 
   @override
-  String get proxies => '代理';
+  String get proxies => '节点';
 
   @override
   String get profile => '配置';
 
   @override
-  String get profiles => '配置';
+  String get profiles => '订阅与配置';
 
   @override
   String get tools => '工具';
@@ -105,7 +105,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get expireTime => '到期时间';
 
   @override
-  String get nullProfileDesc => '添加一个配置文件后即可开始使用';
+  String get nullProfileDesc => '导入订阅链接或添加配置文件即可开始使用';
 
   @override
   String get settings => '设置';
@@ -831,6 +831,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sort => '排序';
 
   @override
+  String get proxyGroupColumns => '策略组列数';
+
+  @override
+  String get proxyGroupsSingle => '单列';
+
+  @override
+  String get proxyGroupsAuto => '自动分栏';
+
+  @override
   String get columns => '列数';
 
   @override
@@ -1296,7 +1305,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get filter => '筛选';
 
   @override
-  String get hideTimeoutProxies => '隐藏超时代理';
+  String get hideTimeoutProxies => '隐藏超时节点';
 
   @override
   String get stackMode => '栈模式';
@@ -1932,6 +1941,25 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get restart => '重启';
+
+  @override
+  String get macMenuBar => 'macOS 菜单栏';
+
+  @override
+  String get macMenuBarHint => '点按屏幕顶部的 FlClash 图标，可切换代理、选择节点或打开主窗口。';
+
+  @override
+  String get macMenuBarCheck => '重新检查图标位置';
+
+  @override
+  String get macMenuBarOffscreen =>
+      'FlClash 图标在屏幕外。请检查菜单栏是否有足够空间，或在菜单栏管理工具中展开图标。';
+
+  @override
+  String get macMenuBarCompact => '关闭网速统计可以减少图标占用的宽度。';
+
+  @override
+  String get macMenuBarUnknown => '暂时无法确认图标位置。';
 
   @override
   String get speedStatistics => '网速统计';
@@ -4159,7 +4187,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get macEnvTabDiagnostics => '网络诊断';
 
   @override
-  String get macEnvStatusProtected => '环境一致 · 已防护';
+  String get macEnvStatusProtected => '本次环境检查通过';
 
   @override
   String get macEnvStatusAttention => '存在差异或提醒';
@@ -4172,6 +4200,72 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get macEnvAiExits => 'AI 专项出口';
+
+  @override
+  String get macEnvProcessProtected => '仅能退出当前用户拥有、身份可核实的进程。';
+
+  @override
+  String get macEnvProcessChanged => '进程已退出或身份有变。请刷新后再试。';
+
+  @override
+  String get macEnvQuitFailed => '进程仍在运行，请重新扫描。';
+
+  @override
+  String get macEnvReveal => '在访达中显示';
+
+  @override
+  String get macEnvForceQuit => '强制退出';
+
+  @override
+  String get macEnvQuitWarning => '此操作会立即中断该进程的所有连接，未保存的内容可能丢失。';
+
+  @override
+  String get macEnvAppHint => '运行中的应用可能处于空闲状态。请在「应用与连接」的实时采样中查看实际节点。';
+
+  @override
+  String get macEnvProxyProcesses => '其他代理进程';
+
+  @override
+  String get macEnvHelperHint =>
+      '后台服务可能常驻或自动重启。冲突检测会检查系统代理的实际归属，系统和其他用户的进程仅供查看。';
+
+  @override
+  String get macEnvAutoVerify => '自动核验浏览器';
+
+  @override
+  String get macEnvAutoVerifyHint =>
+      '代理运行且环境匹配后，打开一次本机核验页，读取浏览器语言和时区。仅 IP 变化时不重复打开。';
+
+  @override
+  String get macEnvReverify => '重新核验';
+
+  @override
+  String get macEnvReadOnlyProcess => '仅查看';
+
+  @override
+  String get macEnvProcessHint => '为所有新连接查找来源应用，有助于显示正确图标。已有连接需重新建立。';
+
+  @override
+  String get macEnvAppRoutes => '应用与连接';
+
+  @override
+  String get macEnvUnknownSource => '来源未识别';
+
+  @override
+  String get macEnvSampleHint => '每 4 秒读取一次本机连接。已打开的应用可能没有活跃连接，短连接也可能未采到。';
+
+  @override
+  String get macEnvOtherRoutes => 'AI 应用的其他连接';
+
+  @override
+  String get macEnvOtherRoutesHint => '这些目标未命中 AI 域名或 AI 出口，不计入上方采样。';
+
+  @override
+  String get macEnvLocalBrowserHint =>
+      '这是 FlClash 在本机打开的一次性核验页。浏览器会把语言和时区返回给本机的 FlClash，核验后可关闭此页。';
+
+  @override
+  String get macEnvSampleFailed => '无法读取当前连接';
 
   @override
   String get macEnvAiRoutes => 'AI 实时流量采样';
@@ -4209,7 +4303,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get macEnvChromeMode => 'Chrome 语言方式';
 
   @override
-  String get macEnvChromePolicy => '系统策略（免关浏览器）';
+  String get macEnvChromePolicy => '用户偏好';
 
   @override
   String get macEnvChromeProfileMode => '指定 Profile 文件';
@@ -4341,7 +4435,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get macEnvDiagnosticsHint =>
-      '并发检查核心端口、AI 代理分阶段链路、DNS 解析对比、冲突代理进程与系统环境一致度。';
+      '检查代理端口、AI 路径、DNS 和系统设置。采样可能漏掉短连接，浏览器的安全 DNS 需单独核验。';
 
   @override
   String get macEnvDiagCorePorts => '核心与本地端口';
@@ -4372,7 +4466,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String macEnvConflictsDesc(Object apps) {
-    return '检测到其他代理软件正在运行，可能与 FlClash 抢占端口或 TUN：$apps';
+    return '其他代理可能与 FlClash 冲突 · $apps';
   }
 
   @override
@@ -4425,7 +4519,34 @@ class AppLocalizationsZh extends AppLocalizations {
   String get macEnvAiExitBlocked => '未选择节点，AI 流量已拦截';
 
   @override
-  String get macEnvAiExitDesc => 'AI 域名和 Claude 程序只走这个分组，不会直连';
+  String get macEnvAiExitDesc => '分流规则将 AI 域名和 Claude 应用指向此分组';
+
+  @override
+  String get macEnvDedicatedExit => 'AI 专用出口';
+
+  @override
+  String get macEnvExitChange => '切换节点';
+
+  @override
+  String get macEnvExitDisabled => '开启 AI 防护后可选择专用节点';
+
+  @override
+  String get macEnvExitStopped => '启动代理后可切换节点';
+
+  @override
+  String get macEnvExitRetest => '重测出口';
+
+  @override
+  String get dashboardProbeIp => '探测 IP';
+
+  @override
+  String get macEnvExitEmpty => '当前配置没有可用的 AI 节点，请检查订阅';
+
+  @override
+  String get macEnvExitBlock => '拦截 AI 流量';
+
+  @override
+  String get macEnvExitPending => '暂时无法确认 AI 出口，请重新核验';
 
   @override
   String get macEnvAiExitPick => '选择节点';
@@ -4450,4 +4571,178 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get macEnvRestartProxy => '重新启动代理';
+
+  @override
+  String get macEnvDnsPriority => '优先使用 FlClash，保留低优先级网络 DNS';
+
+  @override
+  String get macEnvDnsProbeSame => '系统与 TUN 返回的 IPv4 地址一致。';
+
+  @override
+  String get macEnvDnsProbeMismatch => 'IPv4 结果不同，可能受缓存或地址轮换影响。';
+
+  @override
+  String get macEnvDnsProbeFailed => '未能对比系统与 TUN 的 IPv4 结果。';
+
+  @override
+  String get macEnvProxyClear => '未发现代理冲突';
+
+  @override
+  String macEnvProxyHelpers(Object apps) {
+    return '后台辅助服务 · $apps';
+  }
+
+  @override
+  String macEnvProxyOwner(Object apps) {
+    return '系统代理指向 $apps';
+  }
+
+  @override
+  String get macEnvProxyUnverified => '尚未确认代理归属';
+
+  @override
+  String get macEnvDnsUnverified => '尚未验证 DNS 路径';
+
+  @override
+  String get macEnvDnsMixed => '存在多条 DNS 路径';
+
+  @override
+  String get macEnvDnsNoRecord => '本次未观察到查询记录';
+
+  @override
+  String get macEnvDnsFakeIp =>
+      '系统与 TUN 返回相同的 Fake-IP 段地址。内核可在本地应答，本次未验证上游 DNS。';
+
+  @override
+  String get macEnvDnsPartial => '系统解析可用，上游路径尚未验证。';
+
+  @override
+  String get macEnvDnsResolved => '已观测到系统解析和内核上游请求';
+
+  @override
+  String get macEnvDnsFailed => '系统 DNS 解析失败';
+
+  @override
+  String get macEnvBrowserDnsUnknown => '未检测浏览器的安全 DNS';
+
+  @override
+  String get macEnvGuardRequest => 'AI 防护要求的设置';
+
+  @override
+  String get macEnvDnsProbeHint => '测试使用 example.com，并向列表中的每台服务器单独发送请求。';
+
+  @override
+  String get macEnvDaemon => '系统时区服务';
+
+  @override
+  String get macEnvDaemonOff =>
+      '管理员批准后，FlClash 可调整和恢复系统时区及其自动设置，无需反复输入密码。服务只处理时区，不修改 DNS 或浏览器设置。';
+
+  @override
+  String get macEnvDaemonSigned =>
+      '需要启用强化运行时、经 Developer ID 签名并已公证的版本。当前版本仍会按需请求管理员授权。';
+
+  @override
+  String get macEnvDaemonVersion => '需要 macOS 13 或更高版本。当前系统仍会按需请求管理员授权。';
+
+  @override
+  String get macEnvDaemonRegister => '注册服务';
+
+  @override
+  String get macEnvDaemonPending => '等待管理员在系统设置的“登录项”中批准 FlClash。批准后请重新核验。';
+
+  @override
+  String get macEnvDaemonActive => '已连接。服务可调整和恢复系统时区及其自动设置。';
+
+  @override
+  String get macEnvDaemonFailed => '时区服务未能完成请求。请检查系统授权，必要时移除后重新注册。';
+
+  @override
+  String get enterpriseDns => '企业专用 DNS';
+
+  @override
+  String get enterpriseDnsDomains => '内网域名';
+
+  @override
+  String get enterpriseDnsServers => '内网 DNS 地址';
+
+  @override
+  String get enterpriseDnsHint =>
+      '多项用逗号分隔。FlClash 通过所选网卡查询这些域名及其子域名。在规则模式下，内网域名使用直连。';
+
+  @override
+  String get enterpriseDnsScope =>
+      '先连接企业网络或 VPN，离开前请关闭此设置。网卡名称可能被其他网络复用。此设置仅适用于由 FlClash 处理的 DNS 查询。';
+
+  @override
+  String get enterpriseDnsDomainError => '请输入完整域名，例如 corp.example，不能包含通配符。';
+
+  @override
+  String get enterpriseDnsAiError => '该域名与 AI 防护范围冲突。';
+
+  @override
+  String get enterpriseDnsServerError => '请输入内网 IPv4 地址或 100.64.0.0/10 网段的地址。';
+
+  @override
+  String get enterpriseDnsInterfaceError => '请选择已连接的 IPv4 网卡。连接后重新打开此页面即可刷新。';
+
+  @override
+  String get enterpriseDnsConflict => '网卡与代理或策略组重名，请选择其他网卡。';
+
+  @override
+  String get macEnvChromeManaged =>
+      '系统策略已固定 Chrome 的首选语言。可在 chrome://policy 查看 ForcedLanguages。';
+
+  @override
+  String get macEnvChromeGuide =>
+      '设置网页首选语言。如果核验结果仍是旧语言，请完全退出 Chrome 后重新打开，再点「重新核验」。';
+
+  @override
+  String get macEnvBrowserPending => '正在等待本机浏览器返回核验结果…';
+
+  @override
+  String get macEnvBrowserUnverified => '尚未核验浏览器';
+
+  @override
+  String macEnvPreserved(Object key) {
+    return '已保留后来对 $key 的修改。';
+  }
+
+  @override
+  String get importSubscription => '导入订阅';
+
+  @override
+  String get macEnvRegionTab => '地区与语言';
+
+  @override
+  String get macEnvTimeReview => '请检查系统时区';
+
+  @override
+  String get macEnvLocaleReview => '语言或地区格式不一致';
+
+  @override
+  String get macEnvBrowserReview => 'Chrome 语言或时区不一致';
+
+  @override
+  String get macEnvPolicyReview => 'Chrome 语言受系统策略限制';
+
+  @override
+  String get macEnvRouteReview => '请检查 AI 分流';
+
+  @override
+  String get macEnvOnlyProxied => '采样均经代理';
+
+  @override
+  String get macEnvConflictReview => '检测到其他代理';
+
+  @override
+  String get macEnvCheckProgress => '部分检查尚未完成';
+
+  @override
+  String macEnvPassCount(Object count) {
+    return '已通过 $count 项';
+  }
+
+  @override
+  String get macEnvFollowBrief => '更改前先询问，断开后自动还原。';
 }

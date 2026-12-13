@@ -17,11 +17,11 @@ class AddProfileMenu extends ConsumerWidget {
 
   final Widget Function(PopupOpen open) builder;
 
-  Future<void> _handleAddProfileFormFile(WidgetRef ref) async {
+  static Future<void> _handleAddProfileFormFile(WidgetRef ref) async {
     unawaited(ref.read(profilesActionProvider.notifier).addProfileFormFile());
   }
 
-  Future<void> _toScan(BuildContext context, WidgetRef ref) async {
+  static Future<void> _toScan(BuildContext context, WidgetRef ref) async {
     final profilesAction = ref.read(profilesActionProvider.notifier);
     if (system.isDesktop) {
       unawaited(profilesAction.addProfileFormQrCode());
@@ -39,7 +39,10 @@ class AddProfileMenu extends ConsumerWidget {
     });
   }
 
-  Future<void> _toAdd(BuildContext context, WidgetRef ref) async {
+  static Future<void> importSubscription(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
     final profilesAction = ref.read(profilesActionProvider.notifier);
     final appLocalizations = context.appLocalizations;
     final res = await showNamedUrlsForm(
@@ -82,7 +85,7 @@ class AddProfileMenu extends ConsumerWidget {
     }
   }
 
-  Future<void> _toSendFromPhone(WidgetRef ref) async {
+  static Future<void> _toSendFromPhone(WidgetRef ref) async {
     final profilesAction = ref.read(profilesActionProvider.notifier);
     if (!(await app?.requestLocalNetworkPermission() ?? true)) {
       final appLocalizations = currentAppLocalizations;
@@ -112,7 +115,7 @@ class AddProfileMenu extends ConsumerWidget {
     }
   }
 
-  void _toAddCustom(BuildContext context, WidgetRef ref) {
+  static void _toAddCustom(BuildContext context, WidgetRef ref) {
     final profileId = ref
         .read(profilesActionProvider.notifier)
         .addCustomProfile(context.appLocalizations.unnamed);
@@ -124,42 +127,52 @@ class AddProfileMenu extends ConsumerWidget {
     );
   }
 
+  static List<PopupMenuItem> items(
+    BuildContext context,
+    WidgetRef ref, {
+    bool separateLink = false,
+  }) {
+    final appLocalizations = context.appLocalizations;
+    return [
+      PopupMenuItem(
+        section: separateLink
+            ? PopupMenuSection(title: appLocalizations.addProfile)
+            : null,
+        glyph: AppGlyphs.qrCode,
+        label: appLocalizations.qrcode,
+        onPressed: () => _toScan(context, ref),
+      ),
+      PopupMenuItem(
+        glyph: AppGlyphs.importFile,
+        label: appLocalizations.file,
+        onPressed: () => _handleAddProfileFormFile(ref),
+      ),
+      if (!separateLink)
+        PopupMenuItem(
+          glyph: AppGlyphs.cloudDownload,
+          label: appLocalizations.link,
+          onPressed: () => importSubscription(context, ref),
+        ),
+      if (system.isTV)
+        PopupMenuItem(
+          glyph: AppGlyphs.devices,
+          label: appLocalizations.sendFromPhone,
+          onPressed: () => _toSendFromPhone(ref),
+        ),
+      PopupMenuItem(
+        section: const PopupMenuSection(),
+        glyph: AppGlyphs.customize,
+        label: appLocalizations.customProfile,
+        onPressed: () => _toAddCustom(context, ref),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final appLocalizations = context.appLocalizations;
     return PopupAnchor(
       targetBuilder: builder,
-      popupBuilder: (_) => PopupMenu(
-        items: [
-          PopupMenuItem(
-            glyph: AppGlyphs.qrCode,
-            label: appLocalizations.qrcode,
-            onPressed: () => _toScan(context, ref),
-          ),
-          PopupMenuItem(
-            glyph: AppGlyphs.importFile,
-            label: appLocalizations.file,
-            onPressed: () => _handleAddProfileFormFile(ref),
-          ),
-          PopupMenuItem(
-            glyph: AppGlyphs.cloudDownload,
-            label: appLocalizations.link,
-            onPressed: () => _toAdd(context, ref),
-          ),
-          if (system.isTV)
-            PopupMenuItem(
-              glyph: AppGlyphs.devices,
-              label: appLocalizations.sendFromPhone,
-              onPressed: () => _toSendFromPhone(ref),
-            ),
-          PopupMenuItem(
-            section: const PopupMenuSection(),
-            glyph: AppGlyphs.customize,
-            label: appLocalizations.customProfile,
-            onPressed: () => _toAddCustom(context, ref),
-          ),
-        ],
-      ),
+      popupBuilder: (_) => PopupMenu(items: items(context, ref)),
     );
   }
 }

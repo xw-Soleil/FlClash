@@ -45,6 +45,7 @@ enum CoreMethod {
   connectionReset('connection.reset'),
   dnsClearCache('dns.clearCache'),
   networkChanged('network.changed'),
+  networkSnapshot('network.snapshot'),
   logStart('log.start'),
   logStop('log.stop'),
   listenerStart('listener.start'),

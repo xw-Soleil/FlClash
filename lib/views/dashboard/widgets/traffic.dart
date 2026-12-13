@@ -327,3 +327,106 @@ class _SpeedTile extends StatelessWidget {
     );
   }
 }
+
+/// The two traces keep independent scales, so even a small upload is visible.
+class TrafficSummaryCard extends ConsumerWidget {
+  const TrafficSummaryCard({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = context.appLocalizations;
+    final samples = ref.watch(trafficsProvider);
+    final total = ref.watch(totalTrafficProvider);
+    final latest = samples.list.safeLast(const Traffic());
+    final compact = DashboardDensityScope.of(context).isCompact;
+    return DashboardCard(
+      semanticLabel: strings.networkSpeed,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DashboardCardHeader(
+            glyph: AppGlyphs.speed,
+            title: strings.networkSpeed,
+          ),
+          const Spacer(),
+          for (final direction in [
+            TrafficDirection.download,
+            TrafficDirection.upload,
+          ]) ...[
+            Builder(
+              builder: (context) {
+                final speed = direction.of(latest).traffic;
+                final peak = samples.list.fold<num>(
+                  0,
+                  (previous, sample) =>
+                      math.max(previous, direction.of(sample)),
+                );
+                final label = direction.labelOf(context);
+                final stats = [
+                  label,
+                  strings.trafficTotal(dashboardTraffic(direction.of(total))),
+                  strings.trafficPeak('${dashboardTraffic(peak)}/s'),
+                ].join(' · ');
+                return Tooltip(
+                  message: stats,
+                  child: Row(
+                    spacing: 6,
+                    children: [
+                      GlyphIcon(
+                        direction.glyph,
+                        color: direction.glyphColorOf(context),
+                        size: 16,
+                      ),
+                      Expanded(
+                        flex: 3,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: _Figure(
+                                show: speed,
+                                unit: _speedUnit(speed),
+                                style: compact
+                                    ? AppTextStyle.callout
+                                    : AppTextStyle.title3,
+                                unitStyle: AppTextStyle.caption1,
+                              ),
+                            ),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                strings.trafficTotal(
+                                  dashboardTraffic(direction.of(total)),
+                                ),
+                                maxLines: 1,
+                                style: DashboardText.label(context),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Expanded(
+                        flex: 2,
+                        child: SizedBox(
+                          height: compact ? 30 : 36,
+                          child: RepaintBoundary(
+                            child: _SpeedChart(
+                              direction: direction,
+                              traffics: samples,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+            if (direction == TrafficDirection.download) const Spacer(),
+          ],
+        ],
+      ),
+    );
+  }
+}

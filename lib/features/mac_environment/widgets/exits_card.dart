@@ -5,63 +5,108 @@ class AiExitsCard extends StatelessWidget {
     super.key,
     required this.state,
     required this.verification,
+    required this.network,
+    required this.running,
+    required this.writable,
+    required this.onPick,
+    required this.onOpenCleanIp,
     required this.onRefresh,
   });
 
   final MacEnvironmentState state;
   final EnvironmentVerification verification;
+  final GuardNetworkChecks network;
+  final bool running;
+  final bool writable;
+  final VoidCallback onPick;
+  final VoidCallback onOpenCleanIp;
   final VoidCallback onRefresh;
+
+  bool get showsProbes =>
+      running &&
+      state.cutOff == null &&
+      (!network.guarded || (!network.aiExitPending && network.aiExit != null));
 
   @override
   Widget build(BuildContext context) {
     final strings = context.appLocalizations;
-    final colors = context.colorScheme;
     final observation = state.observation;
-    return _ElevatedCard(
+    final active = running && state.cutOff == null;
+    final ready =
+        active && network.guarded && !network.aiExitPending && writable;
+    final reason = !writable
+        ? strings.safeMode
+        : !network.guarded
+        ? strings.macEnvExitDisabled
+        : !active
+        ? strings.macEnvExitStopped
+        : strings.macEnvExitPending;
+    return _GuardCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 14,
+        spacing: 12,
         children: [
           _SectionHeader(
-            glyph: AppGlyphs.radar,
-            title: strings.macEnvAiExits,
+            glyph: AppGlyphs.target,
+            title: strings.macEnvDedicatedExit,
+            minTitleHeight: TonalButtonSize.compact.button,
             trailing: [
+              TonalButton(
+                size: TonalButtonSize.compact,
+                glyph: AppGlyphs.openExternal,
+                label: strings.macEnvCleanIp,
+                onPressed: state.busy ? null : onOpenCleanIp,
+              ),
               if (state.observing)
                 ActivityIndicator(size: 18, semanticLabel: strings.loading)
-              else
+              else if (active)
                 TonalButton(
                   size: TonalButtonSize.compact,
                   glyph: AppGlyphs.refresh,
-                  label: strings.macEnvRecheck,
-                  onPressed: onRefresh,
+                  label: strings.macEnvExitRetest,
+                  onPressed: state.busy ? null : onRefresh,
                 ),
             ],
           ),
-          LayoutBuilder(
-            builder: (context, constraints) => _CardGrid(
-              columns: constraints.maxWidth >= 480 ? 2 : 1,
-              spacing: 10,
-              children: [
-                for (final target in AiTraceTarget.values)
-                  _AiTraceTile(
-                    target: target,
-                    trace: observation?.traces[target],
-                    expectedCountry:
-                        state.snapshot?.targetCountryCode ??
-                        state.detectedExitProfile?.countryCode,
-                  ),
-              ],
+          if (ready)
+            _AiProxyChoice(
+              name: network.aiExit,
+              onPressed: state.busy ? null : onPick,
+            )
+          else
+            Text(
+              reason,
+              style: AppTextStyle.footnote
+                  .of(context)
+                  .copyWith(color: context.colorScheme.onSurfaceVariant),
             ),
-          ),
-          DecoratedBox(
-            decoration: ShapeDecoration(
-              color: SurfaceLevel.block.colorOf(colors),
-              shape: AppShape.all(AppCorner.lg),
+          if (showsProbes) ...[
+            LayoutBuilder(
+              builder: (context, constraints) => _CardGrid(
+                columns:
+                    constraints.maxWidth >=
+                        344 * MediaQuery.textScalerOf(context).scale(1)
+                    ? 2
+                    : 1,
+                spacing: 10,
+                children: [
+                  for (final target in AiTraceTarget.values)
+                    _AiTraceTile(
+                      target: target,
+                      trace: observation?.proxyRunning == true
+                          ? observation?.traces[target]
+                          : null,
+                      expectedCountry:
+                          state.snapshot?.targetCountryCode ??
+                          state.detectedExitProfile?.countryCode,
+                    ),
+                ],
+              ),
             ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              child: Wrap(
-                spacing: 18,
+            if (verification.services.isNotEmpty) ...[
+              const Divider(height: 1),
+              Wrap(
+                spacing: 16,
                 runSpacing: 8,
                 children: [
                   for (final entry in verification.services.entries)
@@ -71,9 +116,89 @@ class AiExitsCard extends StatelessWidget {
                     ),
                 ],
               ),
-            ),
-          ),
+            ],
+          ],
         ],
+      ),
+    );
+  }
+}
+
+class _AiProxyChoice extends ConsumerWidget {
+  const _AiProxyChoice({required this.name, required this.onPressed});
+
+  final String? name;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = context.appLocalizations;
+    final colors = context.colorScheme;
+    final proxy = name;
+    final testUrl = ref.watch(
+      groupsProvider.select(
+        (groups) => groups.getGroup(aiGuardGroupName)?.testUrl,
+      ),
+    );
+    final delay = proxy == null
+        ? null
+        : ref.watch(delayProvider(proxyName: proxy, testUrl: testUrl));
+    final actionLabel = proxy == null
+        ? strings.macEnvAiExitPick
+        : strings.macEnvExitChange;
+    final accent = onPressed == null ? colors.onSurfaceVariant : colors.primary;
+    return PressSurface(
+      shape: AppShape.all(AppCorner.md),
+      fill: SurfaceLevel.block.colorOf(colors),
+      onPressed: onPressed,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          spacing: 12,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 4,
+                children: [
+                  Tooltip(
+                    message: proxy ?? strings.macEnvAiExitBlocked,
+                    child: Text(
+                      proxy ?? strings.macEnvAiExitBlocked,
+                      maxLines: proxy == null ? null : 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyle.headline
+                          .of(context, emphasized: true)
+                          .copyWith(
+                            color: proxy == null
+                                ? colors.error
+                                : colors.onSurface,
+                          ),
+                    ),
+                  ),
+                  if (delay != null && delay != 0)
+                    Text(
+                      '${strings.delay} · ${delay > 0 ? '$delay ms' : delayFailureText(delay, strings)}',
+                      style: AppTextStyle.footnote
+                          .of(context, emphasized: true)
+                          .toTabular
+                          .copyWith(color: colors.delayColor(delay)),
+                    ),
+                ],
+              ),
+            ),
+            GlyphIcon(AppGlyphs.swap, size: 18, color: accent),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 108),
+              child: Text(
+                actionLabel,
+                style: AppTextStyle.footnote
+                    .of(context, emphasized: true)
+                    .copyWith(color: accent),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -122,7 +247,7 @@ class _AiTraceTile extends StatelessWidget {
         colors.onWarningContainer,
       ),
       AiExitTraceResult(ok: true) => (
-        strings.macEnvIpStable,
+        item.ipChange == ExitIpChange.same ? strings.macEnvIpStable : null,
         colors.successContainer,
         colors.onSuccessContainer,
       ),
@@ -132,7 +257,11 @@ class _AiTraceTile extends StatelessWidget {
     final meta = item == null
         ? target.host
         : item.ok
-        ? [?item.countryCode, ?item.colo, '${item.latencyMs} ms'].join(' · ')
+        ? [
+            ?item.countryCode,
+            ?item.colo,
+            if (item.latencyMs > 0) '${item.latencyMs} ms',
+          ].join(' · ')
         : item.stage == AiTraceStage.inactive
         ? target.host
         : [
@@ -155,11 +284,12 @@ class _AiTraceTile extends StatelessWidget {
                 target.label,
                 style: AppTextStyle.subheadline.of(context, emphasized: true),
               ),
-              TonalChip(
-                label: chipLabel,
-                color: chipFill,
-                foregroundColor: chipFg,
-              ),
+              if (chipLabel != null)
+                TonalChip(
+                  label: chipLabel,
+                  color: chipFill,
+                  foregroundColor: chipFg,
+                ),
             ],
           ),
           Text(
@@ -234,150 +364,357 @@ class _ServiceBadgeItem extends StatelessWidget {
       children: [
         _StatusDot(dotColor),
         Text(label, style: AppTextStyle.footnote.of(context, emphasized: true)),
-        Text(
-          text,
-          style: AppTextStyle.footnote
-              .of(context)
-              .toTabular
-              .copyWith(color: colors.onSurfaceVariant),
+        Flexible(
+          child: Text(
+            text,
+            style: AppTextStyle.footnote
+                .of(context)
+                .toTabular
+                .copyWith(color: colors.onSurfaceVariant),
+          ),
         ),
       ],
     );
   }
 }
 
-class AiTrafficCard extends StatelessWidget {
-  const AiTrafficCard({super.key, required this.observation});
+typedef _RouteSegment = ({String label, int count, Color color});
 
-  final AiExitObservation? observation;
+class AiTrafficCard extends StatelessWidget {
+  const AiTrafficCard({
+    super.key,
+    required this.sample,
+    required this.onOpen,
+    required this.compact,
+    required this.status,
+  });
+
+  final VoidCallback onOpen;
+  final AiRouteSample sample;
+  final bool compact;
+  final GuardCheckStatus status;
 
   @override
   Widget build(BuildContext context) {
     final strings = context.appLocalizations;
     final colors = context.colorScheme;
-    final sample = observation?.routeSample ?? const AiRouteSample();
-    final hasLeak = sample.hasDirectLeak;
-    final (chipLabel, chipFill, chipFg) = hasLeak
-        ? (
-            '${strings.macEnvRouteDirect} ${sample.directCount}',
-            colors.errorContainer,
-            colors.onErrorContainer,
-          )
-        : sample.sampled && sample.total > 0
-        ? (
-            strings.macEnvMatch,
-            colors.successContainer,
-            colors.onSuccessContainer,
-          )
-        : (
-            strings.macEnvNoAiTraffic,
-            SurfaceLevel.block.colorOf(colors),
-            colors.onSurfaceVariant,
-          );
+    final segments = <_RouteSegment>[
+      (
+        label: strings.macEnvRouteProxy,
+        count: sample.proxyCount,
+        color: colors.success,
+      ),
+      (
+        label: strings.macEnvRouteDirect,
+        count: sample.directCount,
+        color: colors.error,
+      ),
+      (
+        label: strings.macEnvRouteRejected,
+        count: sample.rejectedCount,
+        color: colors.warning,
+      ),
+      (
+        label: strings.macEnvRouteUnknown,
+        count: sample.unknownCount,
+        color: colors.outline,
+      ),
+    ];
+    final hasLeak = status == GuardCheckStatus.error;
+    final (chipLabel, chipFill, chipFg) = switch (status) {
+      GuardCheckStatus.error => (
+        '${strings.macEnvRouteDirect} ${sample.directCount}',
+        colors.errorContainer,
+        colors.onErrorContainer,
+      ),
+      GuardCheckStatus.warning => (
+        strings.macEnvRouteReview,
+        colors.warningContainer,
+        colors.onWarningContainer,
+      ),
+      GuardCheckStatus.ok => (
+        strings.macEnvOnlyProxied,
+        colors.successContainer,
+        colors.onSuccessContainer,
+      ),
+      GuardCheckStatus.unknown => (
+        sample.sampled && sample.total == 0
+            ? strings.macEnvNoAiTraffic
+            : strings.servicePending,
+        SurfaceLevel.block.colorOf(colors),
+        colors.onSurfaceVariant,
+      ),
+    };
 
-    return _ElevatedCard(
-      side: hasLeak
-          ? BorderSide(color: colors.error.withValues(alpha: 0.5), width: 1.5)
-          : BorderSide.none,
+    return _GuardCard(
+      onPressed: onOpen,
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 14,
         children: [
           _SectionHeader(
             glyph: AppGlyphs.connections,
             title: strings.macEnvAiRoutes,
-            iconFill: hasLeak ? colors.errorContainer : null,
-            iconColor: hasLeak ? colors.onErrorContainer : null,
+            minTitleHeight: TonalButtonSize.compact.button,
+            iconColor: hasLeak ? colors.error : null,
             trailing: [
               TonalChip(
                 label: chipLabel,
                 color: chipFill,
                 foregroundColor: chipFg,
               ),
-            ],
-          ),
-          ProportionBar(
-            segments: [
-              (value: sample.proxyCount, color: colors.success),
-              (value: sample.directCount, color: colors.error),
-              (value: sample.rejectedCount, color: colors.warning),
-              (value: sample.unknownCount, color: colors.outline),
-            ],
-          ),
-          Wrap(
-            spacing: 16,
-            runSpacing: 8,
-            children: [
-              _LegendCount(
-                color: colors.success,
-                label: strings.macEnvRouteProxy,
-                count: sample.proxyCount,
-              ),
-              _LegendCount(
-                color: colors.error,
-                label: strings.macEnvRouteDirect,
-                count: sample.directCount,
-              ),
-              _LegendCount(
-                color: colors.warning,
-                label: strings.macEnvRouteRejected,
-                count: sample.rejectedCount,
-              ),
-              _LegendCount(
-                color: colors.outline,
-                label: strings.macEnvRouteUnknown,
-                count: sample.unknownCount,
+              Tooltip(
+                message: strings.macEnvAppRoutes,
+                child: GlyphIcon(
+                  AppGlyphs.chevronForward,
+                  size: 16,
+                  color: colors.onSurfaceVariant,
+                ),
               ),
             ],
           ),
-          if (hasLeak)
-            _AlertStrip(
-              glyph: AppGlyphs.error,
-              title: strings.macEnvStatusLeak,
-              message: [
-                strings.macEnvDirectLeakWarning(sample.directCount),
-                for (final item in sample.directItems.take(6))
-                  '• ${item.host}${item.process.isEmpty ? '' : ' (${item.process})'} · ${item.rule}',
-              ].join('\n'),
-              fill: colors.errorContainer,
-              foreground: colors.onErrorContainer,
+          Flexible(
+            child: Center(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final scale = MediaQuery.textScalerOf(context).scale(1);
+                  if (compact || constraints.maxWidth < 344 * scale) {
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 12,
+                      children: [
+                        if (sample.total > 0)
+                          ProportionBar(
+                            segments: [
+                              for (final item in segments)
+                                (value: item.count, color: item.color),
+                            ],
+                          ),
+                        Wrap(
+                          spacing: 16,
+                          runSpacing: 8,
+                          children: [
+                            for (final item in segments)
+                              _LegendCount(
+                                segment: item,
+                                sampled: sample.sampled,
+                              ),
+                          ],
+                        ),
+                      ],
+                    );
+                  }
+                  final diameter = math.min(
+                    174.0 * scale,
+                    constraints.maxWidth * .39,
+                  );
+                  return Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    spacing: 20,
+                    children: [
+                      _SampleRing(
+                        segments: segments,
+                        total: sample.sampled ? sample.total : null,
+                        diameter: diameter,
+                      ),
+                      Flexible(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: 272 * scale),
+                          child: _Block(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              spacing: 10,
+                              children: [
+                                for (final item in segments) ...[
+                                  if (item != segments.first)
+                                    const Divider(height: 1),
+                                  _LegendCount(
+                                    segment: item,
+                                    sampled: sample.sampled,
+                                    total: sample.total,
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
             ),
+          ),
         ],
       ),
     );
   }
 }
 
-class _LegendCount extends StatelessWidget {
-  const _LegendCount({
-    required this.color,
-    required this.label,
-    required this.count,
+class _SampleRing extends StatelessWidget {
+  const _SampleRing({
+    required this.segments,
+    required this.total,
+    required this.diameter,
   });
 
-  final Color color;
-  final String label;
-  final int count;
+  final List<_RouteSegment> segments;
+  final int? total;
+  final double diameter;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colorScheme;
+    return SizedBox.square(
+      dimension: diameter,
+      child: CustomPaint(
+        painter: _SamplePainter(
+          segments.map((s) => (s.count, s.color)).toList(),
+          SurfaceLevel.inset.colorOf(colors),
+        ),
+        child: Padding(
+          padding: EdgeInsets.all(diameter * .18),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              children: [
+                Text(
+                  total?.toString() ?? '—',
+                  style: AppTextStyle.largeTitle
+                      .of(context, emphasized: true)
+                      .toTabular,
+                ),
+                Text(
+                  context.appLocalizations.liveConnections,
+                  style: AppTextStyle.footnote
+                      .of(context)
+                      .copyWith(color: colors.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SamplePainter extends CustomPainter {
+  const _SamplePainter(this.segments, this.empty);
+
+  final List<(int, Color)> segments;
+  final Color empty;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stroke = size.shortestSide * .095;
+    final ring = (Offset.zero & size).deflate(stroke / 2);
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke;
+    final active = segments.where((s) => s.$1 > 0).toList();
+    if (active.length <= 1) {
+      canvas.drawOval(ring, paint..color = active.firstOrNull?.$2 ?? empty);
+      return;
+    }
+    final total = active.fold(0, (n, s) => n + s.$1);
+    var start = -math.pi / 2;
+    for (final (count, color) in active) {
+      final sweep = 2 * math.pi * count / total;
+      final gap = math.min(6 / ring.width, sweep / 4);
+      canvas.drawArc(
+        ring,
+        start + gap / 2,
+        sweep - gap,
+        false,
+        paint..color = color,
+      );
+      start += sweep;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SamplePainter oldDelegate) =>
+      oldDelegate.empty != empty || !listEquals(segments, oldDelegate.segments);
+}
+
+class _LegendCount extends StatelessWidget {
+  const _LegendCount({
+    required this.segment,
+    required this.sampled,
+    this.total,
+  });
+
+  final _RouteSegment segment;
+  final bool sampled;
+  final int? total;
+
+  String _share(int sum) {
+    if (sum == 0 || !sampled) return '—';
+    final percent = 100 * segment.count / sum;
+    if (percent > 0 && percent < 1) return '<1%';
+    if (percent < 100 && percent > 99) return '>99%';
+    return '${percent.round()}%';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colorScheme;
+    final label = Text(
+      segment.label,
+      style: AppTextStyle.subheadline.of(context),
+    );
     return Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 6,
+      mainAxisSize: total == null ? MainAxisSize.min : MainAxisSize.max,
+      spacing: 8,
       children: [
-        _StatusDot(color),
+        _StatusDot(segment.color),
+        if (total == null) Flexible(child: label) else Expanded(child: label),
         Text(
-          label,
-          style: AppTextStyle.footnote
-              .of(context)
-              .copyWith(color: colors.onSurfaceVariant),
+          sampled ? '${segment.count}' : '—',
+          style: AppTextStyle.subheadline
+              .of(context, emphasized: true)
+              .toTabular,
         ),
-        Text(
-          '$count',
-          style: AppTextStyle.footnote.of(context, emphasized: true).toTabular,
-        ),
+        if (total case final sum?)
+          SizedBox(
+            width: MediaQuery.textScalerOf(context).scale(52),
+            child: Text(
+              _share(sum),
+              textAlign: TextAlign.end,
+              style: AppTextStyle.footnote
+                  .of(context)
+                  .toTabular
+                  .copyWith(color: colors.onSurfaceVariant),
+            ),
+          ),
       ],
+    );
+  }
+}
+
+class AiDirectAlert extends StatelessWidget {
+  const AiDirectAlert({super.key, required this.sample});
+
+  final AiRouteSample sample;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.appLocalizations;
+    final colors = context.colorScheme;
+    return _AlertStrip(
+      glyph: AppGlyphs.error,
+      title: strings.macEnvStatusLeak,
+      message: [
+        strings.macEnvDirectLeakWarning(sample.directCount),
+        for (final item in sample.directItems.take(6))
+          '• ${item.host}${item.process.isEmpty ? '' : ' (${item.process})'} · ${item.rule}',
+      ].join('\n'),
+      fill: colors.errorContainer,
+      foreground: colors.onErrorContainer,
     );
   }
 }

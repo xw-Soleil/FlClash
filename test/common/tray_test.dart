@@ -37,41 +37,28 @@ void main() {
       );
     });
 
-    test('macOS keeps the template icon in every state', () {
-      for (final (isStart, tunEnable) in [
-        (false, false),
-        (true, false),
-        (true, true),
-      ]) {
-        expect(
-          macOS.getTrayIcon(
-            isStart: isStart,
-            tunEnable: tunEnable,
+    for (final monochrome in [true, false]) {
+      test('macOS has five distinct modes with monochrome=$monochrome', () {
+        final seen = <String>{};
+        for (final (started, proxy, tun, status) in [
+          (false, true, true, MacTrayStatus.stopped),
+          (true, false, false, MacTrayStatus.running),
+          (true, true, false, MacTrayStatus.systemProxy),
+          (true, false, true, MacTrayStatus.tun),
+          (true, true, true, MacTrayStatus.both),
+        ]) {
+          final path = macOS.getTrayIcon(
+            isStart: started,
+            systemProxy: proxy,
+            tunEnable: tun,
             safeMode: false,
-          ),
-          'assets/images/tray/macos/status_1.png',
-        );
-      }
-    });
-
-    test('macOS shows the color icons once monochrome is off', () {
-      for (final (isStart, tunEnable, safeMode, status) in [
-        (false, false, false, 1),
-        (true, false, false, 2),
-        (true, true, false, 3),
-        (true, true, true, 4),
-      ]) {
-        expect(
-          macOS.getTrayIcon(
-            isStart: isStart,
-            tunEnable: tunEnable,
-            safeMode: safeMode,
-            monochrome: false,
-          ),
-          'assets/images/tray/unix/status_$status.png',
-        );
-      }
-    });
+            monochrome: monochrome,
+          );
+          expect(path, status.asset(monochrome));
+          expect(seen.add(path), isTrue);
+        }
+      });
+    }
 
     test('safe mode shows its own icon whatever the core is doing', () {
       for (final (isStart, tunEnable) in [

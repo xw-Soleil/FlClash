@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:fl_clash/common/ai_guard_config.dart';
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/enterprise_dns.dart';
 import 'package:fl_clash/common/mitm_module.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
@@ -432,8 +433,17 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
   if (data.aiGuard) {
     applyAiGuardConfig(rawConfig);
   }
+  final enterprise = realPatchConfig.enterpriseDns;
+  final enterpriseRule = data.isMacOS && !data.safeMode && enterprise.enabled
+      ? applyEnterpriseDns(
+          rawConfig,
+          enterprise,
+          outbounds: data.outboundNames ?? outboundNamesOf(rawConfig),
+        )
+      : null;
   rawConfig['rules'] = [
     if (data.aiGuard) ...aiGuardRules(),
+    ?enterpriseRule,
     ...mitmRules,
     ...rules,
   ];

@@ -835,6 +835,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get sort => '정렬';
 
   @override
+  String get proxyGroupColumns => '그룹 열 수';
+
+  @override
+  String get proxyGroupsSingle => '한 열';
+
+  @override
+  String get proxyGroupsAuto => '자동';
+
+  @override
   String get columns => '열';
 
   @override
@@ -1991,6 +2000,26 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get restart => '다시 시작';
+
+  @override
+  String get macMenuBar => 'macOS 메뉴 막대';
+
+  @override
+  String get macMenuBarHint =>
+      '화면 상단의 FlClash 아이콘을 클릭하면 프록시를 켜거나 끄고, 노드를 선택하거나 기본 창을 열 수 있습니다.';
+
+  @override
+  String get macMenuBarCheck => '아이콘 위치 다시 확인';
+
+  @override
+  String get macMenuBarOffscreen =>
+      'FlClash 아이콘이 화면 밖에 있습니다. 메뉴 막대에 공간이 충분한지 확인하거나 메뉴 막대 관리 앱에서 아이콘을 표시하세요.';
+
+  @override
+  String get macMenuBarCompact => '속도 통계를 끄면 공간을 절약할 수 있습니다.';
+
+  @override
+  String get macMenuBarUnknown => '아이콘 위치를 확인할 수 없습니다.';
 
   @override
   String get speedStatistics => '속도 통계';
@@ -4286,7 +4315,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get macEnvTabDiagnostics => '네트워크 진단';
 
   @override
-  String get macEnvStatusProtected => '환경 일치 · 보호됨';
+  String get macEnvStatusProtected => '이번 환경 검사 통과';
 
   @override
   String get macEnvStatusAttention => '확인 필요';
@@ -4299,6 +4328,75 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get macEnvAiExits => 'AI 전용 출구 검사';
+
+  @override
+  String get macEnvProcessProtected => '현재 계정이 소유하고 신원이 확인된 프로세스만 종료할 수 있습니다.';
+
+  @override
+  String get macEnvProcessChanged => '프로세스가 종료되었거나 변경되었습니다. 다시 검색하세요.';
+
+  @override
+  String get macEnvQuitFailed => '프로세스가 계속 실행 중입니다. 다시 검색하세요.';
+
+  @override
+  String get macEnvReveal => 'Finder에서 보기';
+
+  @override
+  String get macEnvForceQuit => '강제 종료';
+
+  @override
+  String get macEnvQuitWarning =>
+      '프로세스의 모든 연결이 즉시 끊어지며 저장하지 않은 작업이 손실될 수 있습니다.';
+
+  @override
+  String get macEnvAppHint => '실행 중인 앱에 연결이 없을 수 있습니다. 실제 경로는 실시간 연결에서 확인하세요.';
+
+  @override
+  String get macEnvProxyProcesses => '다른 프록시 프로세스';
+
+  @override
+  String get macEnvHelperHint =>
+      '서비스가 자동으로 다시 시작될 수 있습니다. 충돌 검사에서 시스템 프록시 소유자를 확인합니다. 시스템과 다른 사용자의 프로세스는 읽기 전용입니다.';
+
+  @override
+  String get macEnvAutoVerify => '브라우저 자동 확인';
+
+  @override
+  String get macEnvAutoVerifyHint =>
+      '프록시 실행 중 설정이 일치하면 로컬 탭을 한 번 열어 언어와 시간대를 확인합니다. IP만 변경되면 다시 열지 않습니다.';
+
+  @override
+  String get macEnvReverify => '다시 확인';
+
+  @override
+  String get macEnvReadOnlyProcess => '읽기 전용';
+
+  @override
+  String get macEnvProcessHint =>
+      '새 연결마다 앱을 확인해 알맞은 아이콘을 표시합니다. 기존 연결은 다시 연결해야 합니다.';
+
+  @override
+  String get macEnvAppRoutes => '앱 및 연결';
+
+  @override
+  String get macEnvUnknownSource => '출처 미확인';
+
+  @override
+  String get macEnvSampleHint =>
+      '4초마다 로컬 연결을 확인합니다. 열린 앱에 활성 연결이 없을 수 있으며 짧은 연결은 놓칠 수 있습니다.';
+
+  @override
+  String get macEnvOtherRoutes => 'AI 앱의 기타 연결';
+
+  @override
+  String get macEnvOtherRoutesHint => 'AI 도메인 또는 AI 출구와 일치하지 않아 위 집계에서 제외됩니다.';
+
+  @override
+  String get macEnvLocalBrowserHint =>
+      '이 일회성 페이지는 브라우저 언어와 시간대를 이 컴퓨터의 FlClash에 전송합니다. 확인 후 닫아도 됩니다.';
+
+  @override
+  String get macEnvSampleFailed => '현재 연결을 읽지 못했습니다';
 
   @override
   String get macEnvAiRoutes => '실시간 AI 트래픽';
@@ -4336,7 +4434,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get macEnvChromeMode => 'Chrome 언어 적용 방식';
 
   @override
-  String get macEnvChromePolicy => '정책 (종료 불필요)';
+  String get macEnvChromePolicy => '사용자 설정';
 
   @override
   String get macEnvChromeProfileMode => '프로필 파일';
@@ -4473,7 +4571,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get macEnvDiagnosticsHint =>
-      '코어 포트, AI 프록시 단계별 경로, DNS 비교, 충돌 프록시 및 시스템 환경을 동시에 검사합니다.';
+      '프록시 포트, AI 경로, DNS 및 시스템 설정을 검사합니다. 짧은 연결은 누락될 수 있으며 브라우저 보안 DNS는 별도로 확인해야 합니다.';
 
   @override
   String get macEnvDiagCorePorts => '코어 및 로컬 포트';
@@ -4560,7 +4658,34 @@ class AppLocalizationsKo extends AppLocalizations {
   String get macEnvAiExitBlocked => '노드를 선택하지 않아 AI 트래픽을 차단 중';
 
   @override
-  String get macEnvAiExitDesc => 'AI 도메인과 Claude 앱은 이 그룹으로만 나가며 직접 연결하지 않습니다';
+  String get macEnvAiExitDesc => '규칙에 따라 AI 도메인과 Claude 앱이 이 그룹을 사용합니다';
+
+  @override
+  String get macEnvDedicatedExit => 'AI 전용 출구';
+
+  @override
+  String get macEnvExitChange => '노드 전환';
+
+  @override
+  String get macEnvExitDisabled => 'AI 보호를 켜면 전용 노드를 선택할 수 있습니다';
+
+  @override
+  String get macEnvExitStopped => '프록시를 시작하면 노드를 전환할 수 있습니다';
+
+  @override
+  String get macEnvExitRetest => '출구 재검사';
+
+  @override
+  String get dashboardProbeIp => '측정 IP';
+
+  @override
+  String get macEnvExitEmpty => '사용할 수 있는 AI 노드가 없습니다. 구독을 확인하세요.';
+
+  @override
+  String get macEnvExitBlock => 'AI 트래픽 차단';
+
+  @override
+  String get macEnvExitPending => 'AI 출구를 확인할 수 없습니다. 다시 확인하세요.';
 
   @override
   String get macEnvAiExitPick => '노드 선택';
@@ -4585,4 +4710,184 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get macEnvRestartProxy => '프록시 다시 시작';
+
+  @override
+  String get macEnvDnsPriority => 'FlClash DNS 우선 사용, 네트워크 DNS 설정 유지';
+
+  @override
+  String get macEnvDnsProbeSame => '시스템과 TUN의 IPv4 응답이 일치합니다.';
+
+  @override
+  String get macEnvDnsProbeMismatch =>
+      'IPv4 응답이 다릅니다. 캐시 또는 주소 변경이 영향을 줄 수 있습니다.';
+
+  @override
+  String get macEnvDnsProbeFailed => '시스템과 TUN의 IPv4 응답을 비교할 수 없습니다.';
+
+  @override
+  String get macEnvProxyClear => '프록시 충돌이 감지되지 않음';
+
+  @override
+  String macEnvProxyHelpers(Object apps) {
+    return '백그라운드 도우미 · $apps';
+  }
+
+  @override
+  String macEnvProxyOwner(Object apps) {
+    return '시스템 프록시가 $apps에 연결됨';
+  }
+
+  @override
+  String get macEnvProxyUnverified => '프록시 소유 프로세스 미확인';
+
+  @override
+  String get macEnvDnsUnverified => 'DNS 경로 미확인';
+
+  @override
+  String get macEnvDnsMixed => '여러 DNS 경로';
+
+  @override
+  String get macEnvDnsNoRecord => '이번 검사에서 쿼리가 관찰되지 않음';
+
+  @override
+  String get macEnvDnsFakeIp =>
+      '시스템과 TUN이 Fake-IP 대역의 동일한 주소를 반환했습니다. 코어가 로컬에서 응답할 수 있습니다. 업스트림 DNS는 확인되지 않았습니다.';
+
+  @override
+  String get macEnvDnsPartial => '시스템 이름 확인은 정상입니다. 업스트림 경로는 확인되지 않았습니다.';
+
+  @override
+  String get macEnvDnsResolved => '시스템 조회 및 코어 업스트림 요청 확인';
+
+  @override
+  String get macEnvDnsFailed => '시스템 DNS 조회 실패';
+
+  @override
+  String get macEnvBrowserDnsUnknown => '브라우저 보안 DNS는 검사하지 않음';
+
+  @override
+  String get macEnvGuardRequest => 'AI 보호 요청 설정';
+
+  @override
+  String get macEnvDnsProbeHint => 'example.com을 사용해 목록의 각 서버에 별도로 요청합니다.';
+
+  @override
+  String get macEnvDaemon => '시간대 서비스';
+
+  @override
+  String get macEnvDaemonOff =>
+      '관리자가 승인하면 비밀번호를 다시 입력하지 않고도 시스템 시간대와 자동 설정을 변경하고 복원할 수 있습니다. DNS와 브라우저 설정은 변경하지 않습니다.';
+
+  @override
+  String get macEnvDaemonSigned =>
+      'Hardened Runtime을 사용하며 Developer ID로 서명 및 공증된 빌드가 필요합니다. 현재 빌드는 필요할 때 관리자 권한을 요청합니다.';
+
+  @override
+  String get macEnvDaemonVersion => 'macOS 13 이상이 필요합니다. 필요할 때 관리자 권한을 요청합니다.';
+
+  @override
+  String get macEnvDaemonRegister => '서비스 등록';
+
+  @override
+  String get macEnvDaemonPending =>
+      '시스템 설정의 로그인 항목에서 관리자가 FlClash를 승인한 후 다시 확인하세요.';
+
+  @override
+  String get macEnvDaemonActive => '연결되었습니다. 시스템 시간대와 자동 설정을 변경하고 복원할 수 있습니다.';
+
+  @override
+  String get macEnvDaemonFailed =>
+      '시간대 서비스가 요청을 완료하지 못했습니다. 권한을 확인하고 필요한 경우 서비스를 다시 등록하세요.';
+
+  @override
+  String get enterpriseDns => '기업 DNS';
+
+  @override
+  String get enterpriseDnsDomains => '내부 도메인';
+
+  @override
+  String get enterpriseDnsServers => '내부 DNS 서버';
+
+  @override
+  String get enterpriseDnsHint =>
+      '쉼표로 항목을 구분하세요. FlClash는 선택한 인터페이스를 통해 이 도메인과 하위 도메인을 조회합니다. 규칙 모드에서는 해당 트래픽이 직접 연결됩니다.';
+
+  @override
+  String get enterpriseDnsScope =>
+      '회사 네트워크나 VPN에 먼저 연결하고 연결 해제 전에 이 설정을 끄세요. 인터페이스 이름은 재사용될 수 있습니다. FlClash가 처리하는 DNS 조회에만 적용됩니다.';
+
+  @override
+  String get enterpriseDnsDomainError =>
+      '와일드카드 없이 corp.example과 같은 도메인을 입력하세요.';
+
+  @override
+  String get enterpriseDnsAiError => 'AI 보호 대상 도메인과 충돌합니다.';
+
+  @override
+  String get enterpriseDnsServerError =>
+      '사설 IPv4 주소 또는 100.64.0.0/10 범위의 주소를 입력하세요.';
+
+  @override
+  String get enterpriseDnsInterfaceError =>
+      '연결된 IPv4 인터페이스를 선택하세요. 연결 후 이 화면을 다시 여세요.';
+
+  @override
+  String get enterpriseDnsConflict => '프록시 또는 그룹과 이름이 같습니다. 다른 인터페이스를 선택하세요.';
+
+  @override
+  String get macEnvChromeManaged =>
+      '시스템 정책이 Chrome 언어를 지정합니다. chrome://policy에서 ForcedLanguages를 확인하세요.';
+
+  @override
+  String get macEnvChromeGuide =>
+      '이전 언어가 계속 표시되면 Chrome을 완전히 종료한 뒤 다시 열고 확인하세요.';
+
+  @override
+  String get macEnvBrowserPending => '로컬 브라우저 확인 대기 중…';
+
+  @override
+  String get macEnvBrowserUnverified => '브라우저 미확인';
+
+  @override
+  String macEnvPreserved(Object key) {
+    return '$key의 최근 변경 사항을 유지했습니다.';
+  }
+
+  @override
+  String get importSubscription => '구독 가져오기';
+
+  @override
+  String get macEnvRegionTab => '지역 및 언어';
+
+  @override
+  String get macEnvTimeReview => '시스템 시간대 확인';
+
+  @override
+  String get macEnvLocaleReview => '언어 또는 지역 불일치';
+
+  @override
+  String get macEnvBrowserReview => 'Chrome 언어 또는 시간대 불일치';
+
+  @override
+  String get macEnvPolicyReview => '정책으로 Chrome 언어가 고정됨';
+
+  @override
+  String get macEnvRouteReview => 'AI 라우팅 확인';
+
+  @override
+  String get macEnvOnlyProxied => '모든 샘플이 프록시 경유';
+
+  @override
+  String get macEnvConflictReview => '다른 프록시가 감지됨';
+
+  @override
+  String get macEnvCheckProgress => '일부 검사 미완료';
+
+  @override
+  String macEnvPassCount(Object count) {
+    return '$count개 통과';
+  }
+
+  @override
+  String get macEnvFollowBrief => '변경 전 확인하고 연결 해제 시 복원합니다.';
 }

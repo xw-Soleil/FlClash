@@ -15,7 +15,9 @@ class ConditionFilterRow<T extends Object, S extends Enum>
     extends StatelessWidget {
   final ConditionFilterController<T, S> controller;
 
-  const ConditionFilterRow({super.key, required this.controller});
+  final Widget? leading;
+
+  const ConditionFilterRow({super.key, required this.controller, this.leading});
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +33,21 @@ class ConditionFilterRow<T extends Object, S extends Enum>
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               spacing: 8,
               children: [
-                Flexible(child: _StatusMenuButton(controller: controller)),
+                if (leading case final leading?)
+                  Expanded(
+                    flex: 2,
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: leading,
+                    ),
+                  ),
+                Flexible(
+                  child: Align(
+                    widthFactor: leading == null ? 1 : null,
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: _StatusMenuButton(controller: controller),
+                  ),
+                ),
                 TonalButtonTheme(
                   size: TonalButtonSize.section,
                   child: AppBarActionButton(

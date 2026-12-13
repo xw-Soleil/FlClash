@@ -1,9 +1,12 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/mac_environment/ai_exit_observer.dart';
 import 'package:fl_clash/features/mac_environment/mac_diagnostics_service.dart';
+import 'package:fl_clash/features/mac_environment/mac_dns_path.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_models.dart';
+import 'package:fl_clash/features/mac_environment/mac_proxy_observation.dart';
 import 'package:fl_clash/models/common.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -15,6 +18,15 @@ class _DnsAdapter extends MemoryMac {
     DnsProbeResult('::1', ['192.0.2.1']),
   ];
   List<String>? servers;
+  DnsProbeResult? tunAnswer;
+  var compared = false;
+
+  @override
+  Future<DnsProbeResult?> probeTunDns(MacDnsPath path) async {
+    compared = true;
+    return tunAnswer;
+  }
+
   @override
   Future<List<DnsProbeResult>> testDnsResolution(
     List<String> servers, {
@@ -59,18 +71,238 @@ void main() {
     bool hasSnapshot = true,
     EnvironmentProfile? activeExitProfile,
     Future<List<TrackerInfo>> Function()? read,
-    List<String>? dns = const ['::1'],
+    List<DnsQuery> Function()? readQueries,
+    BrowserCheck? browserCheck,
   }) => service.run(
     proxyRunning: running,
     mixedPort: port,
-    tunEnabled: tun,
+    dnsPath: MacDnsPath(
+      core: running
+          ? (
+              tun: tun,
+              ipv6Off: true,
+              device: 'utun34',
+              resolvers: ['198.18.0.2'],
+            )
+          : null,
+      routes: const {'198.18.0.2': 'utun34'},
+    ),
     systemProxyEnabled: systemProxy,
     adapter: adapter,
     snapshot: hasSnapshot ? snapshot : null,
+    browserCheck: browserCheck,
     activeExitProfile: activeExitProfile,
-    currentDns: dns,
-    readConnections: read ?? () async => [],
+    readQueries:
+        readQueries ??
+        () => [
+          DnsQuery(
+            domain: 'example.com',
+            initiator: DnsQueryInitiator.app,
+            type: 'A',
+            time: DateTime.now(),
+            answers: const ['192.0.2.1'],
+            upstream: 'https://secret@1.1.1.1/dns-query?key=private#proxy',
+          ),
+        ],
+    readConnections:
+        read ??
+        () async => [
+          TrackerInfo(
+            id: '1',
+            start: DateTime.utc(2026),
+            metadata: const Metadata(host: 'openai.com'),
+            chains: ['proxy'],
+            rule: 'Match',
+            rulePayload: '',
+          ),
+        ],
   );
+
+  test(
+    'the TUN probe cannot supply evidence for the system upstream',
+    () async {
+      adapter.tunAnswer = const DnsProbeResult('198.18.0.2', ['192.0.2.1']);
+      final unlinked = await run(
+        readQueries: () {
+          expect(adapter.compared, isFalse);
+          return const [];
+        },
+      );
+      expect(adapter.compared, isTrue);
+      expect(unlinked.checks[2].status, DiagnosticStatus.warning);
+      expect(unlinked.checks[2].detail, contains('same IPv4 addresses'));
+      expect((await run()).checks[2].status, DiagnosticStatus.ok);
+      adapter.tunAnswer = const DnsProbeResult('198.18.0.2', ['192.0.2.2']);
+      final drift = (await run()).checks[2];
+      expect(drift.status, DiagnosticStatus.warning);
+      expect(drift.detail, contains('IPv4 answers differ'));
+      adapter.tunAnswer = const DnsProbeResult(
+        '198.18.0.2',
+        [],
+        error: 'failed',
+      );
+      final failed = (await run()).checks[2];
+      expect(failed.status, DiagnosticStatus.warning);
+      expect(failed.detail, contains('Could not compare'));
+      adapter.compared = false;
+      await run(tun: false);
+      expect(adapter.compared, isFalse);
+    },
+  );
+
+  test(
+    'distinguishes helpers, incomplete scans and conflicting listeners',
+    () async {
+      adapter.proxies = const MacProxyObservation(helpers: ['easyAI']);
+      final clean = await run();
+      expect(clean.conflictProcesses, isEmpty);
+      expect(clean.checks[3].status, DiagnosticStatus.ok);
+      expect(clean.checks[3].detail, contains('Background helpers · easyAI'));
+      adapter.proxies = const MacProxyObservation(available: false);
+      expect((await run()).checks[3].status, DiagnosticStatus.warning);
+      adapter.proxies = const MacProxyObservation(
+        possible: ['Surge'],
+        confirmed: ['Clash Verge'],
+        helpers: ['easyAI'],
+      );
+      expect((await run()).checks[3].status, DiagnosticStatus.warning);
+      final occupied = await run(systemProxy: true);
+      expect(occupied.checks[3].status, DiagnosticStatus.error);
+      expect(occupied.conflictProcesses, ['Clash Verge', 'Surge']);
+      expect(occupied.checks[3].summary, 'System proxy points to Clash Verge');
+      expect(occupied.checks[3].detail, contains('Surge'));
+      expect(occupied.checks[3].detail, contains('easyAI'));
+    },
+  );
+
+  test(
+    'matching Fake-IP answers explain local replies without proving upstream DNS',
+    () async {
+      adapter.answers = const [
+        DnsProbeResult('', ['198.18.0.54']),
+      ];
+      adapter.tunAnswer = const DnsProbeResult('198.18.0.2', ['198.18.0.54']);
+      final item = (await run(readQueries: () => const [])).checks[2];
+      expect(item.status, DiagnosticStatus.warning);
+      expect(item.summary, contains('Fake-IP'));
+      expect(item.detail, contains('No query observed'));
+      adapter.tunAnswer = const DnsProbeResult('198.18.0.2', ['198.18.0.55']);
+      final mismatch = (await run(readQueries: () => const [])).checks[2];
+      expect(mismatch.summary, isNot(contains('Fake-IP')));
+      expect(mismatch.detail, contains('IPv4 answers differ'));
+    },
+  );
+
+  test(
+    'includes late AI evidence without letting a cached AAAA hide a fresh A',
+    () async {
+      var probed = false;
+      service = MacDiagnosticsService(
+        observer: AiExitObserver(
+          request: (_, _, _) async {
+            await Future<void>.delayed(const Duration(milliseconds: 280));
+            probed = true;
+            return trace;
+          },
+        ),
+        checkPort: (_, _) async {},
+      );
+      final item = (await run(
+        readQueries: () => [
+          DnsQuery(
+            domain: 'Example.com.',
+            type: 'A',
+            time: DateTime.now(),
+            initiator: DnsQueryInitiator.app,
+            answers: const ['192.0.2.1'],
+            upstream: 'tls://192.0.2.8:853',
+          ),
+          DnsQuery(
+            domain: 'example.com',
+            type: 'AAAA',
+            time: DateTime.now(),
+            initiator: DnsQueryInitiator.app,
+            cached: true,
+          ),
+          if (probed)
+            DnsQuery(
+              domain: 'claude.ai',
+              type: 'A',
+              time: DateTime.now(),
+              upstream: 'https://secret@192.0.2.7/dns-query',
+            ),
+        ],
+      )).checks[2];
+      expect(item.status, DiagnosticStatus.ok);
+      expect(item.detail, contains('192.0.2.8'));
+      expect(item.detail, contains('192.0.2.7'));
+      expect(item.detail, isNot(contains('secret')));
+    },
+  );
+
+  test('cached, stale or unrelated answers never verify an upstream', () async {
+    for (final (cached, stale, ip) in [
+      (true, false, '192.0.2.1'),
+      (false, true, '192.0.2.1'),
+      (false, false, '192.0.2.2'),
+    ]) {
+      final result = await run(
+        readQueries: () => [
+          DnsQuery(
+            domain: 'example.com',
+            type: 'A',
+            time: stale ? DateTime.utc(2020) : DateTime.now(),
+            initiator: DnsQueryInitiator.app,
+            cached: cached,
+            answers: [ip],
+            upstream: 'https://secret@1.1.1.1/dns-query',
+          ),
+        ],
+      );
+      final dns = result.checks[2];
+      expect(dns.status, DiagnosticStatus.warning);
+      expect(dns.detail, isNot(contains('secret')));
+      if (cached) expect(dns.detail, contains('Cache'));
+    }
+    final noData = await run(readQueries: () => const []);
+    expect(noData.checks[2].status, DiagnosticStatus.warning);
+    expect(
+      noData.checks[2].detail,
+      contains('Browser secure DNS was not tested'),
+    );
+  });
+
+  test(
+    'a system language policy and the browser evidence appear separately',
+    () async {
+      snapshot = EnvironmentSnapshot(snapshot.journal, {
+        ...snapshot.values,
+        'chromeManaged': true,
+        'chromePolicy': ['en-US', 'en'],
+      }, {});
+      final check = (await run(
+        browserCheck: const BrowserCheck(
+          acceptLanguage: 'en-US',
+          languages: ['en-US', 'en'],
+          timezone: 'Europe/London',
+          chrome: true,
+        ),
+      )).checks.last;
+      expect(check.status, DiagnosticStatus.warning);
+      expect(check.detail, contains('ForcedLanguages=en-US, en'));
+      expect(check.detail, contains('Accept-Language=en-US'));
+      expect(check.detail, contains('navigator.languages=en-US, en'));
+    },
+  );
+
+  test('an unreadable Core leaves the route evidence unknown', () async {
+    final path = await observeMacDnsPath(
+      adapter,
+      readCore: () => throw StateError('no core'),
+    );
+    expect(path.verified, isFalse);
+    expect(path.core, isNull);
+  });
 
   test(
     'exit timezone drift is visible before any preset and when country has no preset',
@@ -125,7 +357,10 @@ void main() {
       expect(report.scrubbedText, contains('Claude: ok HTTP 200'));
       expect(report.scrubbedText, contains('ChatGPT: ok HTTP 200'));
       expect(report.scrubbedText, contains('pending=1'));
-      expect(adapter.servers, ['::1']);
+      expect(adapter.servers, isEmpty);
+      expect(report.scrubbedText, contains('https://1.1.1.1'));
+      expect(report.scrubbedText, isNot(contains('secret')));
+      expect(report.scrubbedText, isNot(contains('private')));
     },
   );
 
@@ -199,13 +434,12 @@ void main() {
       final report = await run(
         running: false,
         hasSnapshot: false,
-        dns: null,
         read: () => fail('offline'),
       );
       expect(report.checks.map((item) => item.status), [
         DiagnosticStatus.skipped,
         DiagnosticStatus.skipped,
-        DiagnosticStatus.ok,
+        DiagnosticStatus.skipped,
         DiagnosticStatus.ok,
         DiagnosticStatus.skipped,
       ]);
@@ -229,7 +463,7 @@ void main() {
       );
       final future = run();
       await entered.future;
-      expect(adapter.servers, ['::1']);
+      expect(adapter.servers, isEmpty);
       final report = await future;
       expect(report.checks.first.status, DiagnosticStatus.error);
       expect(report.checks.first.detail, contains('Timeout'));

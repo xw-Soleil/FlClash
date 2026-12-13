@@ -35,10 +35,81 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
     ref.read(proxiesStyleSettingProvider.notifier).update(update);
   }
 
+  String _sortLabel(ProxiesSortType type) {
+    final strings = context.appLocalizations;
+    return switch (type) {
+      ProxiesSortType.none => strings.defaultText,
+      ProxiesSortType.delay => strings.delay,
+      ProxiesSortType.name => strings.name,
+    };
+  }
+
+  void _setSort(ProxiesSortType type) =>
+      _updateStyle((state) => state.copyWith(sortType: type));
+
+  void _setSingleColumn(bool single) =>
+      _updateStyle((state) => state.copyWith(singleColumnGroups: single));
+
+  void _setHideTimeouts(bool hide) =>
+      _updateStyle((state) => state.copyWith(hideTimeoutProxies: hide));
+
+  Widget _buildFilters(ProxiesStyleProps style) {
+    final strings = context.appLocalizations;
+    final labelStyle = AppTextStyle.subheadline.of(context).toLighter;
+    return Padding(
+      padding: context.listInsets.page(bottom: 4),
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 16,
+          runSpacing: 4,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 12,
+              children: [
+                Text(strings.sort, style: labelStyle),
+                Flexible(
+                  child: SegmentedControl(
+                    size: TonalButtonSize.section,
+                    segments: [
+                      for (final type in ProxiesSortType.values)
+                        (type, _sortLabel(type)),
+                    ],
+                    value: style.sortType,
+                    onChanged: _setSort,
+                  ),
+                ),
+              ],
+            ),
+            MergeSemantics(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: [
+                  Flexible(
+                    child: Text(strings.hideTimeoutProxies, style: labelStyle),
+                  ),
+                  Switch(
+                    value: style.hideTimeoutProxies,
+                    onChanged: _setHideTimeouts,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   List<PopupMenuItem> _buildMenuItems(
     BuildContext context,
-    ProxiesStyleProps style,
-  ) {
+    ProxiesStyleProps style, {
+    required bool inlineFilters,
+  }) {
     final appLocalizations = context.appLocalizations;
     return [
       _optionsMenuItem(
@@ -51,19 +122,26 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
         onSelected: (type) =>
             _updateStyle((state) => state.copyWith(type: type)),
       ),
-      _optionsMenuItem(
-        glyph: AppGlyphs.sort,
-        label: appLocalizations.sort,
-        options: ProxiesSortType.values,
-        value: style.sortType,
-        textOf: (type) => switch (type) {
-          ProxiesSortType.none => appLocalizations.defaultText,
-          ProxiesSortType.delay => appLocalizations.delay,
-          ProxiesSortType.name => appLocalizations.name,
-        },
-        onSelected: (type) =>
-            _updateStyle((state) => state.copyWith(sortType: type)),
-      ),
+      if (style.type == ProxiesType.list && !ViewScope.isMobileOf(context))
+        _optionsMenuItem(
+          glyph: AppGlyphs.dashboard,
+          label: appLocalizations.proxyGroupColumns,
+          options: const [true, false],
+          value: style.singleColumnGroups,
+          textOf: (single) => single
+              ? appLocalizations.proxyGroupsSingle
+              : appLocalizations.proxyGroupsAuto,
+          onSelected: _setSingleColumn,
+        ),
+      if (!inlineFilters)
+        _optionsMenuItem(
+          glyph: AppGlyphs.sort,
+          label: appLocalizations.sort,
+          options: ProxiesSortType.values,
+          value: style.sortType,
+          textOf: _sortLabel,
+          onSelected: _setSort,
+        ),
       _optionsMenuItem(
         glyph: AppGlyphs.dashboard,
         label: appLocalizations.layout,
@@ -100,16 +178,14 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
           onSelected: (iconStyle) =>
               _updateStyle((state) => state.copyWith(iconStyle: iconStyle)),
         ),
-      PopupMenuItem(
-        glyph: AppGlyphs.eyeOff,
-        label: appLocalizations.hideTimeoutProxies,
-        checked: style.hideTimeoutProxies,
-        section: const PopupMenuSection(),
-        onPressed: () => _updateStyle(
-          (state) =>
-              state.copyWith(hideTimeoutProxies: !state.hideTimeoutProxies),
+      if (!inlineFilters)
+        PopupMenuItem(
+          glyph: AppGlyphs.eyeOff,
+          label: appLocalizations.hideTimeoutProxies,
+          checked: style.hideTimeoutProxies,
+          section: const PopupMenuSection(),
+          onPressed: () => _setHideTimeouts(!style.hideTimeoutProxies),
         ),
-      ),
     ];
   }
 
@@ -155,6 +231,12 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
     final style = ref.watch(proxiesStyleSettingProvider);
     final isLoading = ref.watch(loadingProvider(LoadingTag.proxies));
     final picker = widget.picker;
+    final inlineFilters =
+        !picker &&
+        !isCompactBar(context, ViewScope.isMobileOf(context)) &&
+        ref.watch(
+          currentGroupsStateProvider.select((state) => state.value.isNotEmpty),
+        );
     final primaryAction = _buildPrimaryAction();
     return Scaffold(
       isLoading: isLoading,
@@ -171,7 +253,10 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
             tooltip: context.appLocalizations.scrollToSelected,
           ),
       ],
-      menuItems: picker ? const [] : _buildMenuItems(context, style),
+      menuItems: picker
+          ? const []
+          : _buildMenuItems(context, style, inlineFilters: inlineFilters),
+      header: inlineFilters ? _buildFilters(style) : null,
       title: context.appLocalizations.proxies,
       searchState: AppBarSearchState(onSearch: _onSearch),
       body: switch (style.type) {

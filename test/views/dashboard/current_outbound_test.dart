@@ -210,6 +210,7 @@ void main() {
       await tester.pump();
 
       expect(find.text(_ip), findsOneWidget);
+      expect(find.text('Probe IP'), findsOneWidget);
       expect(find.text('GB'), findsOneWidget);
       expect(find.text('Residential'), findsOneWidget);
       expect(_chip(tester, 'Quality Good').tone, DashboardChipTone.ok);

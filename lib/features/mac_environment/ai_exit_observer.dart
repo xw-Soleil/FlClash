@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:fl_clash/common/ai_guard_config.dart';
+import 'package:fl_clash/features/connection/tracker_app.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_models.dart';
 import 'package:fl_clash/models/common.dart';
 
@@ -206,13 +208,7 @@ class AiExitObserver {
 }
 
 const _domains = {
-  'claude.ai',
-  'anthropic.com',
-  'claude.com',
-  'chatgpt.com',
-  'openai.com',
-  'oaistatic.com',
-  'oaiusercontent.com',
+  ...aiGuardDomains,
   'gemini.google.com',
   'generativelanguage.googleapis.com',
   'aistudio.google.com',
@@ -229,46 +225,51 @@ String? _aiHost(String raw) {
 }
 
 AiRouteSample sampleTrackerConnections(List<TrackerInfo> connections) {
-  var proxy = 0;
-  var direct = 0;
-  var rejected = 0;
-  var unknown = 0;
-  final items = <AiDirectConnectionItem>[];
+  final counts = {for (final kind in AiRouteKind.values) kind: 0};
+  final items = <AiRouteItem>[];
+  final others = <AiRouteItem>[];
   for (final connection in connections) {
+    if (!connection.isActive) continue;
     final metadata = connection.metadata;
     final host = _aiHost(metadata.host) ?? _aiHost(metadata.remoteDestination);
-    if (host == null) continue;
+    final isAi = host != null || connection.chains.contains(aiGuardGroupName);
+    final app = trackerApp(metadata);
+    final label = aiAppLabels[app.name];
+    if (!isAi && label == null) continue;
+
     final outbound = connection.chains.firstOrNull?.trim().toUpperCase();
     final rule = connection.rule.toUpperCase();
-    switch (outbound == null || outbound.isEmpty
+    final kind = switch (outbound == null || outbound.isEmpty
         ? (const {'DIRECT', 'REJECT', 'REJECT-DROP'}.contains(rule) ? rule : '')
         : outbound) {
-      case 'DIRECT':
-        direct++;
-        if (items.length < 20) {
-          items.add(
-            AiDirectConnectionItem(
-              host: host,
-              process: metadata.process,
-              rule: connection.rule,
-              chain: List.unmodifiable(connection.chains),
-            ),
-          );
-        }
-      case 'REJECT' || 'REJECT-DROP':
-        rejected++;
-      case '':
-        unknown++;
-      default:
-        proxy++;
+      'DIRECT' => AiRouteKind.direct,
+      'REJECT' || 'REJECT-DROP' => AiRouteKind.rejected,
+      '' || 'PASS' || 'COMPATIBLE' || 'DNS' => AiRouteKind.unknown,
+      _ => AiRouteKind.proxy,
+    };
+    final item = AiRouteItem(
+      kind: kind,
+      host: host ?? connection.title,
+      process: label ?? app.name,
+      iconPath: app.iconPath,
+      rule: connection.rule,
+      chain: List.unmodifiable(connection.chains),
+    );
+    if (isAi) {
+      counts[kind] = counts[kind]! + 1;
+      items.add(item);
+    } else {
+      others.add(item);
     }
   }
   return AiRouteSample(
     sampled: true,
-    proxyCount: proxy,
-    directCount: direct,
-    rejectedCount: rejected,
-    unknownCount: unknown,
-    directItems: List.unmodifiable(items),
+    sampledAt: DateTime.now(),
+    proxyCount: counts[AiRouteKind.proxy]!,
+    directCount: counts[AiRouteKind.direct]!,
+    rejectedCount: counts[AiRouteKind.rejected]!,
+    unknownCount: counts[AiRouteKind.unknown]!,
+    items: List.unmodifiable(items),
+    otherAppItems: List.unmodifiable(others),
   );
 }

@@ -6,6 +6,7 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -225,6 +226,12 @@ class _AboutHero extends StatelessWidget {
                 color: colorScheme.primary,
                 foregroundColor: colorScheme.onPrimary,
               ),
+              if (kReleaseMode && system.isMacOS && globalState.appEnv == 'pre')
+                _Pill(
+                  label: globalState.appEnv.toUpperCase(),
+                  color: context.raisedSurfaceLevel.colorOf(colorScheme),
+                  foregroundColor: colorScheme.onSurfaceVariant,
+                ),
               _Pill(
                 label: 'GPL-3.0',
                 color: context.raisedSurfaceLevel.colorOf(colorScheme),

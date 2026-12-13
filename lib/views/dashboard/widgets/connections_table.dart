@@ -32,9 +32,8 @@ double _tabHeightOf(DashboardDensity density) => density.isCompact ? 32 : 36;
 
 double _rowHeightOf(DashboardDensity density) => density.isCompact ? 32 : 34;
 
-/// Keeps the pill tabs concentric with the card's corners.
 double _tabInsetOf(DashboardDensity density) =>
-    dashboardCardRadius(density) - _tabHeightOf(density) / 2;
+    dashboardCardPadding(density).left - _cellInset;
 
 double connectionsTableTop(DashboardDensity density, double scale) =>
     _tabInsetOf(density) + _tabHeightOf(density) * scale + _tableGap;
@@ -309,7 +308,6 @@ class _ConnectionsTableCardState extends ConsumerState<ConnectionsTableCard>
     final appLocalizations = context.appLocalizations;
     final headerHeight = _tabHeightOf(density) * scale;
     final tabInset = _tabInsetOf(density);
-    final cellStart = dashboardCardPadding(density).left - _cellInset;
     Widget segment(DashboardFeed feed, Widget count) => ConnectedButton(
       selected: _feed == feed,
       first: feed == DashboardFeed.values.first,
@@ -328,13 +326,12 @@ class _ConnectionsTableCardState extends ConsumerState<ConnectionsTableCard>
     );
     return DashboardCard(
       semanticLabel: appLocalizations.liveConnections,
-      padding: EdgeInsets.fromLTRB(cellStart, tabInset, cellStart, 0),
+      padding: EdgeInsets.fromLTRB(tabInset, tabInset, tabInset, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
+          SizedBox(
             height: headerHeight,
-            padding: EdgeInsets.symmetric(horizontal: tabInset - cellStart),
             child: LayoutBuilder(
               builder: (context, constraints) => DashboardCappedRow(
                 share: 0.45,
@@ -644,11 +641,15 @@ class _Number extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: TextStyle(
-        fontFeatures: const [FontFeature.tabularFigures()],
-        color: muted ? context.colorScheme.onSurfaceVariant : null,
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerEnd,
+      child: Text(
+        text,
+        style: TextStyle(
+          fontFeatures: const [FontFeature.tabularFigures()],
+          color: muted ? context.colorScheme.onSurfaceVariant : null,
+        ),
       ),
     );
   }
@@ -726,7 +727,15 @@ List<RecordColumn<TrackerInfo>> _connectionColumns(
   final wide = width >= _wideTableWidth;
   return [
     RecordColumn(
-      TableColumn('source', appLocalizations.source, width: wide ? 160 : 140),
+      TableColumn(
+        'source',
+        appLocalizations.source,
+        width: wide
+            ? 160
+            : mid
+            ? 134
+            : 112,
+      ),
       cell: (_, info) => _Source(info.metadata.process),
       sortKey: (info) => info.metadata.process.toLowerCase(),
     ),
@@ -764,7 +773,7 @@ List<RecordColumn<TrackerInfo>> _connectionColumns(
       TableColumn(
         'download',
         appLocalizations.download,
-        width: wide ? 80 : 70,
+        width: wide ? 88 : 76,
         end: true,
       ),
       cell: (_, info) => _Number(dashboardTraffic(info.download)),
@@ -775,7 +784,7 @@ List<RecordColumn<TrackerInfo>> _connectionColumns(
       TableColumn(
         'upload',
         appLocalizations.upload,
-        width: wide ? 80 : 70,
+        width: wide ? 88 : 76,
         end: true,
       ),
       cell: (_, info) => _Number(dashboardTraffic(info.upload)),

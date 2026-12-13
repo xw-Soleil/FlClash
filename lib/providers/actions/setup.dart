@@ -407,19 +407,20 @@ class SetupAction extends _$SetupAction {
   @visibleForTesting
   Future<void> updateConfig() async {
     await globalState.safeRun(() async {
-      final patchConfig = ref.read(patchClashConfigProvider);
-      final shouldContinueSetup = await requestAdmin(_wantsTun(patchConfig));
-      if (!shouldContinueSetup) {
-        await _restartCoreAfterAuthorization();
-        return;
-      }
-      final networkSetting = ref.read(networkSettingProvider);
-      await _core.updateConfig(
-        _effectivePatchConfig(patchConfig).toUpdateParams(
-          authentication: networkSetting.authentication.credentials,
-          options: ref.read(coreOptionsProvider),
-        ),
-      );
+      await _scheduleConfig(() async {
+        final patchConfig = ref.read(patchClashConfigProvider);
+        if (!await requestAdmin(_wantsTun(patchConfig))) {
+          return _SetupTaskResult.handoffToCoreRestart;
+        }
+        final networkSetting = ref.read(networkSettingProvider);
+        await _core.updateConfig(
+          _effectivePatchConfig(patchConfig).toUpdateParams(
+            authentication: networkSetting.authentication.credentials,
+            options: ref.read(coreOptionsProvider),
+          ),
+        );
+        return _SetupTaskResult.completed;
+      }, patchOnly: true);
     });
   }
 
@@ -528,7 +529,7 @@ class SetupAction extends _$SetupAction {
     bool force = false,
     Future<void> Function()? preloadInvoke,
   }) async {
-    final result = await _setupScheduler.run(() {
+    return _scheduleConfig(() {
       return _setupConfig(
         force: force,
         silence: silence,
@@ -539,12 +540,43 @@ class SetupAction extends _$SetupAction {
         },
       );
     });
-    if (result != _SetupTaskResult.handoffToCoreRestart) {
-      return result;
-    }
-    // Release the current serial task before restartCore reapplies the profile.
-    final restarted = await _restartCoreAfterAuthorization();
-    return restarted ? _SetupTaskResult.completed : _SetupTaskResult.failed;
+  }
+
+  Future<_SetupTaskResult> _scheduleConfig(
+    Future<_SetupTaskResult> Function() task, {
+    bool patchOnly = false,
+  }) async {
+    Future<bool>? restart;
+    final result = await _setupScheduler.run(() async {
+      final status = ref.read(coreStatusProvider);
+      final core = ref.read(coreActionProvider.notifier);
+      if ((status == CoreStatus.connecting || patchOnly) &&
+          core._restartOperation != null) {
+        restart = core.restartCore();
+        return _SetupTaskResult.handoffToCoreRestart;
+      }
+      if (status == CoreStatus.disconnected &&
+          ref.read(coreStopReasonProvider) != null) {
+        return _SetupTaskResult.failed;
+      }
+      final outcome = await task();
+      if (outcome == _SetupTaskResult.handoffToCoreRestart) {
+        if (core._restartOperation != null &&
+            ref.read(coreStatusProvider) == CoreStatus.connected) {
+          // TUN was requested during init. The restart's own apply cannot join itself.
+          core._restartAfterGrant = true;
+          core._requestedRestartRevision++;
+          return _SetupTaskResult.completed;
+        }
+        // Reserve now and await outside the queue so the restart can apply.
+        restart = _restartCoreAfterAuthorization()..ignore();
+      }
+      return outcome;
+    });
+    if (restart == null) return result;
+    return await restart!
+        ? _SetupTaskResult.completed
+        : _SetupTaskResult.failed;
   }
 
   Future<bool> _restartCoreAfterAuthorization() async {
@@ -626,6 +658,10 @@ class SetupAction extends _$SetupAction {
     final hasCustomExit =
         setupState.addedRules.any((rule) => rule.customExit) ||
         setupState.mitmModules.isNotEmpty;
+    final checkDnsInterface =
+        system.isMacOS &&
+        !ref.read(safeModeProvider) &&
+        patchConfig.enterpriseDns.enabled;
     final injected = await _resolveInjectedProviders(
       setupState,
       proxyGroups: proxyGroups,
@@ -652,7 +688,8 @@ class SetupAction extends _$SetupAction {
         defaultUA: defaultUA,
         authentication: networkSetting.authentication.credentials,
         exitTargets: setupState.exitTargets,
-        outboundNames: profileBase != null && hasCustomExit
+        outboundNames:
+            profileBase != null && (hasCustomExit || checkDnsInterface)
             ? await _outboundNamesOf(profileId, profileBase.base.digest)
             : null,
         defaultExitTarget: profileBase == null
@@ -661,6 +698,7 @@ class SetupAction extends _$SetupAction {
         safeMode: ref.read(safeModeProvider),
         mitmModules: setupState.mitmModules,
         aiGuard: _aiGuard,
+        isMacOS: system.isMacOS,
       ),
     );
     if (profileBase == null) {
@@ -811,7 +849,13 @@ class SetupAction extends _$SetupAction {
     );
     authorizationNotifier.value = TunAuthorizationState.unauthorized;
 
-    final code = await authorizeCore();
+    final AuthorizeCode code;
+    try {
+      code = await authorizeCore();
+    } catch (_) {
+      _forgetTunAuthorization();
+      rethrow;
+    }
 
     switch (code) {
       case AuthorizeCode.success:

@@ -32,6 +32,7 @@ abstract class TrayState with _$TrayState {
     required bool autoLaunch,
     required bool systemProxy,
     required bool tunEnable,
+    @Default(false) bool tunLocked,
     required bool isStart,
     @Default(false) bool suspended,
     required List<Group> groups,
@@ -221,6 +222,7 @@ abstract class MakeRealProfileState with _$MakeRealProfileState {
     @Default(false) bool safeMode,
     @Default([]) List<MitmModuleSource> mitmModules,
     @Default(false) bool aiGuard,
+    @Default(false) bool isMacOS,
   }) = _MakeRealProfileState;
 }
 

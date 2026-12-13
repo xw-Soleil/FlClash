@@ -84,16 +84,21 @@ void main() {
     MacEnvironmentState state, {
     DashboardDensity density = DashboardDensity.compact,
     bool safe = false,
+    bool expanded = false,
     bool inNavigation = true,
+    bool running = false,
+    GuardNetworkChecks network = const GuardNetworkChecks(
+      tun: true,
+      ipv6Off: true,
+    ),
   }) async {
     guard = _Guard(state);
     container = ProviderContainer(
       overrides: [
         macEnvironmentProvider.overrideWith(() => guard),
         safeModeProvider.overrideWithValue(safe),
-        guardNetworkChecksProvider.overrideWithValue(
-          const GuardNetworkChecks(tun: true, ipv6Off: true),
-        ),
+        if (running) runTimeProvider.overrideWithBuild((_, _) => 1),
+        guardNetworkChecksProvider.overrideWithValue(network),
         outboundIpProbeProvider.overrideWithValue(
           const RoutedProbeState({
             routedOutbound: ProbeEntry(
@@ -132,16 +137,22 @@ void main() {
             body: Align(
               alignment: Alignment.topLeft,
               child: SizedBox(
-                width: desktop ? 190 : 380,
-                height: switch (density) {
-                  DashboardDensity.standard => 176,
-                  DashboardDensity.compact => 152,
-                  DashboardDensity.mobile => null,
-                },
+                width: expanded
+                    ? 406
+                    : desktop
+                    ? 190
+                    : 380,
+                height: expanded
+                    ? 176
+                    : switch (density) {
+                        DashboardDensity.standard => 176,
+                        DashboardDensity.compact => 152,
+                        DashboardDensity.mobile => null,
+                      },
                 child: DashboardDensityScope(
                   density: density,
                   scale: 1,
-                  child: const AiGuardCard(),
+                  child: AiGuardCard(expanded: expanded),
                 ),
               ),
             ),
@@ -161,7 +172,8 @@ void main() {
     await pumpCard(tester, _state());
 
     expect(find.text('AI Protection'), findsOneWidget);
-    expect(find.text('Protected & consistent'), findsOneWidget);
+    expect(find.text('Proxy off'), findsOneWidget);
+    expect(find.text('Current checks passed'), findsNothing);
     expect(find.text('America/New_York'), findsOneWidget);
     expect(
       tester.widget<DashboardSwitch>(find.byType(DashboardSwitch)).value,
@@ -169,6 +181,98 @@ void main() {
     );
     expect(guard.calls, isEmpty);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'the wide header separates the switch from navigation and lists the four checks',
+    (tester) async {
+      await pumpCard(tester, _state(), expanded: true);
+      expect(find.text('DNS'), findsOneWidget);
+      expect(find.text('Time zone'), findsOneWidget);
+      expect(find.text('Language'), findsOneWidget);
+      expect(find.text('Chrome'), findsOneWidget);
+      await tester.tap(find.byType(DashboardSwitch));
+      await tester.pump();
+      expect(guard.calls, ['enabled:false']);
+      expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
+      await tester.tap(find.text('Chrome'));
+      await tester.pump();
+      expect(container.read(currentPageLabelProvider), PageLabel.aiGuard);
+    },
+  );
+
+  const active = GuardNetworkChecks(
+    tun: true,
+    ipv6Off: true,
+    guarded: true,
+    aiExit: 'New York · Dedicated AI 01',
+  );
+
+  testWidgets('the dedicated node opens protection and keeps its diagnostics', (
+    tester,
+  ) async {
+    await pumpCard(
+      tester,
+      _state(timezone: 'Asia/Shanghai'),
+      running: true,
+      expanded: true,
+      network: active,
+    );
+    expect(find.text('AI exit'), findsOneWidget);
+    expect(find.text('Check the system time zone'), findsOneWidget);
+    expect(find.text('DNS'), findsOneWidget);
+    expect(find.text('198.51.100.42'), findsNothing);
+    await tester.tap(find.text(active.aiExit!, findRichText: true).first);
+    await tester.pump();
+    expect(container.read(currentPageLabelProvider), PageLabel.aiGuard);
+    expect(guard.calls, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a pending AI exit differs from an explicit block', (
+    tester,
+  ) async {
+    for (final pending in [true, false]) {
+      await pumpCard(
+        tester,
+        _state(),
+        running: true,
+        expanded: true,
+        network: GuardNetworkChecks(
+          tun: true,
+          ipv6Off: true,
+          guarded: true,
+          aiExitPending: pending,
+        ),
+      );
+      expect(
+        find.text('No proxy picked; AI traffic is blocked'),
+        pending ? findsNothing : findsOneWidget,
+      );
+      expect(
+        find.text('Could not confirm the AI exit. Verify it again.'),
+        pending ? findsOneWidget : findsNothing,
+      );
+    }
+  });
+
+  testWidgets('a small window keeps the node and hides stale selections', (
+    tester,
+  ) async {
+    for (final running in [true, false]) {
+      await pumpCard(
+        tester,
+        _state(),
+        running: running,
+        density: DashboardDensity.mobile,
+        network: active,
+      );
+      expect(
+        find.text(active.aiExit!, findRichText: true),
+        running ? findsOneWidget : findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('the switch turns the guard off and the card says so', (
@@ -189,7 +293,7 @@ void main() {
   testWidgets('a mismatch and a direct leak change the verdict and its '
       'colour', (tester) async {
     await pumpCard(tester, _state(timezone: 'Asia/Shanghai'));
-    final warn = colorOf(tester, 'Attention needed');
+    final warn = colorOf(tester, 'Check the system time zone');
 
     await pumpCard(tester, _state(direct: 1));
     final leak = colorOf(tester, 'Direct AI leak detected');
@@ -197,6 +301,27 @@ void main() {
     expect(warn, isNotNull);
     expect(leak, isNot(warn));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the stopped dashboard keeps incomplete changes visible', (
+    tester,
+  ) async {
+    await pumpCard(
+      tester,
+      _state(detected: false).copyWith(
+        snapshot: EnvironmentSnapshot(
+          EnvironmentJournal(original: {'timezone': 'Asia/Shanghai'}),
+          {'timezone': 'America/Los_Angeles'},
+          {},
+        ),
+      ),
+      expanded: true,
+    );
+    expect(
+      find.text('Settings changed earlier are still in place'),
+      findsOneWidget,
+    );
+    expect(find.text('America/Los_Angeles'), findsOneWidget);
   });
 
   testWidgets('safe mode shows the state and leaves the switch alone', (

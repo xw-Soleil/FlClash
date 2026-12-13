@@ -1,45 +1,63 @@
 part of '../mac_environment_widgets.dart';
 
-class GuardAdvancedHeader extends StatelessWidget {
-  const GuardAdvancedHeader({
+class GuardHomeZoneCard extends StatelessWidget {
+  const GuardHomeZoneCard({
     super.key,
-    required this.expanded,
-    required this.onToggle,
+    required this.zone,
+    required this.onEdit,
   });
 
-  final bool expanded;
-  final VoidCallback onToggle;
+  final String? zone;
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
     final strings = context.appLocalizations;
     final colors = context.colorScheme;
-    return Semantics(
-      button: true,
-      expanded: expanded,
-      child: _ElevatedCard(
-        onPressed: onToggle,
-        child: Row(
-          spacing: 12,
-          children: [
-            Expanded(
-              child: _SectionHeader(
-                glyph: AppGlyphs.sliders,
-                title: strings.macEnvAdvanced,
-                subtitle: strings.macEnvAdvancedDesc,
-              ),
+    return _GuardCard(
+      child: Row(
+        spacing: 12,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 2,
+              children: [
+                Wrap(
+                  spacing: 10,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      strings.macEnvHomeZone,
+                      style: AppTextStyle.subheadline.of(
+                        context,
+                        emphasized: true,
+                      ),
+                    ),
+                    Text(
+                      zone ?? strings.unknown,
+                      style: AppTextStyle.subheadline
+                          .of(context)
+                          .toTabular
+                          .copyWith(color: colors.onSurfaceVariant),
+                    ),
+                  ],
+                ),
+                Text(
+                  strings.macEnvHomeZoneDesc,
+                  style: AppTextStyle.caption1
+                      .of(context)
+                      .copyWith(color: colors.onSurfaceVariant),
+                ),
+              ],
             ),
-            AnimatedRotation(
-              turns: expanded ? 0.5 : 0,
-              duration: commonDuration,
-              child: GlyphIcon(
-                AppGlyphs.chevronDown,
-                size: 20,
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
+          ),
+          TonalButton(
+            size: TonalButtonSize.compact,
+            label: strings.edit,
+            onPressed: onEdit,
+          ),
+        ],
       ),
     );
   }
@@ -67,7 +85,7 @@ class RegionPresetsCard extends StatelessWidget {
     final colors = context.colorScheme;
     final snapshot = state.snapshot;
     final mode = state.prefs.chromeLanguageMode;
-    return _ElevatedCard(
+    return _GuardCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 16,
@@ -81,9 +99,11 @@ class RegionPresetsCard extends StatelessWidget {
             builder: (context, constraints) {
               final cols = constraints.maxWidth >= 780
                   ? 4
-                  : constraints.maxWidth >= 500
+                  : constraints.maxWidth >= 550
                   ? 3
-                  : 2;
+                  : constraints.maxWidth >= 340
+                  ? 2
+                  : 1;
               return _CardGrid(
                 columns: cols,
                 spacing: 10,
@@ -119,21 +139,39 @@ class RegionPresetsCard extends StatelessWidget {
                         emphasized: true,
                       ),
                     ),
-                    SegmentedControl<ChromeLanguageMode>(
-                      size: TonalButtonSize.compact,
-                      value: mode,
-                      onChanged: state.busy ? (_) {} : onChangeChromeMode,
-                      segments: [
-                        (ChromeLanguageMode.policy, strings.macEnvChromePolicy),
-                        (
-                          ChromeLanguageMode.profile,
-                          strings.macEnvChromeProfileMode,
-                        ),
-                      ],
-                    ),
+                    if (snapshot?.chromeManaged == true)
+                      Text(
+                        'ForcedLanguages · ${(snapshot!.values['chromePolicy'] as List).join(', ')}',
+                        style: AppTextStyle.subheadline.of(context),
+                      )
+                    else
+                      SegmentedControl<ChromeLanguageMode>(
+                        size: TonalButtonSize.compact,
+                        value: mode,
+                        onChanged: state.busy ? (_) {} : onChangeChromeMode,
+                        segments: [
+                          (
+                            ChromeLanguageMode.policy,
+                            strings.macEnvChromePolicy,
+                          ),
+                          (
+                            ChromeLanguageMode.profile,
+                            strings.macEnvChromeProfileMode,
+                          ),
+                        ],
+                      ),
                   ],
                 ),
-                if (mode == ChromeLanguageMode.profile)
+                Text(
+                  snapshot?.chromeManaged == true
+                      ? strings.macEnvChromeManaged
+                      : strings.macEnvChromeGuide,
+                  style: AppTextStyle.footnote
+                      .of(context)
+                      .copyWith(color: colors.onSurfaceVariant),
+                ),
+                if (mode == ChromeLanguageMode.profile ||
+                    snapshot?.chromeManaged == true)
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
@@ -189,50 +227,45 @@ class _RegionPresetTile extends StatelessWidget {
     final strings = context.appLocalizations;
     final colors = context.colorScheme;
     final base = SurfaceLevel.block.colorOf(colors);
-    final fill = selected
-        ? Color.alphaBlend(colors.primary.withValues(alpha: 0.1), base)
-        : base;
-    final shape = AppShape.all(AppCorner.lg);
+    final shape = AppShape.all(AppCorner.md);
     return DecoratedBox(
-      decoration: ShapeDecoration(
-        color: fill,
-        shape: selected
-            ? shape.copyWith(
-                side: BorderSide(color: colors.primary, width: 1.5),
-              )
-            : shape,
-      ),
+      decoration: ShapeDecoration(color: base, shape: shape),
       child: PressSurface(
         fill: Colors.transparent,
         shape: shape,
+        selected: selected,
         onPressed: enabled ? onPressed : null,
         childFills: true,
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 8,
             children: [
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                spacing: 6,
                 children: [
-                  TonalChip(
-                    label: region.code,
-                    color: selected
-                        ? colors.primaryContainer
-                        : SurfaceLevel.inset.colorOf(colors),
-                    foregroundColor: selected
-                        ? colors.onPrimaryContainer
-                        : colors.onSurface,
+                  Expanded(
+                    child: Text(
+                      region.label(strings),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyle.subheadline.of(
+                        context,
+                        emphasized: true,
+                      ),
+                    ),
                   ),
-                  if (selected) const SelectionCheck(),
+                  if (selected)
+                    const SelectionBadge(size: 18)
+                  else
+                    Text(
+                      region.code,
+                      style: AppTextStyle.caption1
+                          .of(context)
+                          .copyWith(color: colors.onSurfaceVariant),
+                    ),
                 ],
-              ),
-              Text(
-                region.label(strings),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTextStyle.subheadline.of(context, emphasized: true),
               ),
               Text(
                 '${region.timezone} · ${region.language}',
@@ -280,7 +313,7 @@ class SystemDnsCard extends StatelessWidget {
         service != null &&
         (state.snapshot?.journal.original.containsKey('dns:$service') ?? false);
 
-    return _ElevatedCard(
+    return _GuardCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 14,
@@ -288,6 +321,7 @@ class SystemDnsCard extends StatelessWidget {
           _SectionHeader(
             glyph: AppGlyphs.dns,
             title: strings.macEnvSystemDns,
+            subtitle: strings.macEnvDnsProbeHint,
             trailing: [
               TonalButton(
                 size: TonalButtonSize.compact,
@@ -354,8 +388,8 @@ class SystemDnsCard extends StatelessWidget {
                 else if (dns.isEmpty)
                   TonalChip(
                     label: strings.auto,
-                    color: colors.primaryContainer,
-                    foregroundColor: colors.onPrimaryContainer,
+                    color: SurfaceLevel.inset.colorOf(colors),
+                    foregroundColor: colors.onSurface,
                   )
                 else
                   for (final server in dns)

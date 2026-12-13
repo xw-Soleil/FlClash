@@ -27,6 +27,40 @@ void main() {
   }
 
   test(
+    'background checks request a non-activating local tab and can be cancelled',
+    () async {
+      final calls = <List<String>>[];
+      final verifier = BrowserLanguageVerifier(
+        runner: (cmd, args, {input}) async {
+          calls.add([cmd, ...args]);
+          return ProcessResult(1, 0, '', '');
+        },
+      );
+      addTearDown(verifier.cancel);
+      final cancelled = verifier.open(null, background: true);
+      verifier.cancel();
+      await cancelled;
+      expect(calls, isEmpty);
+      await verifier.open(
+        null,
+        background: true,
+        preferChrome: true,
+        onResult: (_) {},
+      );
+      expect(calls.single.take(4), [
+        '/usr/bin/open',
+        '-g',
+        '-b',
+        'com.google.Chrome',
+      ]);
+      final url = Uri.parse(calls.single.last);
+      expect(url.host, '127.0.0.1');
+      final html = await utf8.decoder.bind(await request(url)).join();
+      expect(html, contains('if (response.ok) window.close()'));
+    },
+  );
+
+  test(
     'one-use loopback page escapes header and restricts script to its own nonce',
     () async {
       late Uri url;
@@ -59,6 +93,8 @@ void main() {
       expect(policy, contains("default-src 'none'"));
       expect(policy, contains("frame-ancestors 'none'"));
       expect(page, contains('nonce="$nonce"'));
+      expect(page, contains('<h1>FlClash'));
+      expect(page, contains('one-time page'));
       expect(page, contains('&lt;script&gt;'));
       expect(page, isNot(contains('<script>bad()')));
       for (final part in [
@@ -119,6 +155,70 @@ void main() {
       final response = await request(Uri.parse(command.last));
       expect(response.statusCode, 200);
       await response.drain<void>();
+    },
+  );
+
+  test(
+    'reports the GET header and local script values once, only to the initiating app',
+    () async {
+      late Uri url;
+      final results = <BrowserCheck?>[];
+      final verifier = BrowserLanguageVerifier(
+        openBrowser: (value) async => url = value,
+      );
+      addTearDown(verifier.cancel);
+      await verifier.open(EnvironmentRegion.uk, onResult: results.add);
+      final get = await client.getUrl(url);
+      get.headers.set('Accept-Language', 'en-GB,en;q=0.9');
+      get.headers.set('User-Agent', 'Chrome/140');
+      final page = await utf8.decoder.bind(await get.close()).join();
+      final postUrl = url.resolve(
+        RegExp(r'fetch\("(/[a-zA-Z0-9_-]+)"').firstMatch(page)![1]!,
+      );
+      expect(postUrl.path, isNot(url.path));
+      Future<int> post(String origin, String data) async {
+        final req = await client.postUrl(postUrl);
+        req.headers.contentType = ContentType.json;
+        req.headers.set('origin', origin);
+        req.headers.set('Accept-Language', 'fr');
+        req.contentLength = utf8.encode(data).length;
+        req.write(data);
+        final response = await req.close();
+        await response.drain<void>();
+        return response.statusCode;
+      }
+
+      const data = '{"languages":["en-GB","en"],"zone":"Europe/London"}';
+      expect(await post('http://other.test', data), 404);
+      expect(await post(url.origin, '{"languages":[1],"zone":"UTC"}'), 400);
+      expect(await post(url.origin, 'not json'), 400);
+      expect(await post(url.origin, 'a' * 4097), 400);
+      expect(results, isEmpty);
+      expect(await post(url.origin, data), 204);
+      await Future<void>.delayed(Duration.zero);
+      final check = results.single!;
+      expect(check.acceptLanguage, 'en-GB');
+      expect(check.languages, ['en-GB', 'en']);
+      expect(check.chrome, true);
+      expect(check.matches('en-GB', 'Europe/London'), true);
+      expect(check.matches('en-GB', 'Europe/Paris'), false);
+      await expectLater(request(postUrl), throwsA(isA<IOException>()));
+    },
+  );
+
+  test(
+    'an unanswered check expires and a cancelled check stays silent',
+    () async {
+      final results = <BrowserCheck?>[];
+      final verifier = BrowserLanguageVerifier(
+        openBrowser: (_) async {},
+        timeout: const Duration(milliseconds: 50),
+      );
+      await verifier.open(null, onResult: results.add);
+      verifier.cancel();
+      await verifier.open(null, onResult: results.add);
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      expect(results, [null]);
     },
   );
 

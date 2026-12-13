@@ -38,7 +38,7 @@ void main() {
       if (item.modes.contains(mode)) item.label,
   ];
 
-  test('the desktop sidebar keeps connections right after proxies', () {
+  test('macOS groups profiles with AI protection before connections', () {
     for (final capturing in [false, true]) {
       expect(labelsFor(NavigationItemMode.desktop, capturing: capturing), [
         PageLabel.dashboard,
@@ -56,9 +56,9 @@ void main() {
         [
           PageLabel.dashboard,
           PageLabel.proxies,
-          PageLabel.requests,
           PageLabel.profiles,
           PageLabel.aiGuard,
+          PageLabel.requests,
           PageLabel.tools,
         ],
       );

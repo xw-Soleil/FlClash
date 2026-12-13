@@ -6,6 +6,7 @@ class CoreAction extends _$CoreAction {
 
   int _requestedRestartRevision = 0;
   Future<bool>? _restartOperation;
+  bool _restartAfterGrant = false;
 
   @override
   void build() {}
@@ -25,8 +26,12 @@ class CoreAction extends _$CoreAction {
   Future<void> startCore() async {
     ref.read(coreStatusProvider.notifier).value = CoreStatus.connecting;
     try {
-      final result = await startLifecycle();
-      await _applyLifecycleResult(result);
+      final setup = ref.read(setupActionProvider.notifier);
+      await setup._setupScheduler.run(
+        () => setup._listenerScheduler.run(
+          () async => _applyLifecycleResult(await startLifecycle()),
+        ),
+      );
     } catch (error) {
       _markStopped(error);
       dialogs.showBanner(
@@ -54,23 +59,12 @@ class CoreAction extends _$CoreAction {
     return _core.restart();
   }
 
-  // Nothing in lib/ calls CoreController.stop(); only close() (app exit)
-  // supersedes a start/restart. statusFirst lets onCrash catch a crash
-  // during initCore itself (it early-returns unless status is connected).
-  Future<bool> _applyLifecycleResult(
-    CoreLifecycleResult result, {
-    bool statusFirst = false,
-  }) async {
+  Future<bool> _applyLifecycleResult(CoreLifecycleResult result) async {
     if (result.outcome == CoreLifecycleOutcome.superseded) {
       return false;
     }
-    if (statusFirst) {
-      ref.read(coreStatusProvider.notifier).value = CoreStatus.connected;
-      await initCore();
-    } else {
-      await initCore();
-      ref.read(coreStatusProvider.notifier).value = CoreStatus.connected;
-    }
+    await initCore();
+    ref.read(coreStatusProvider.notifier).value = CoreStatus.connected;
     if (rsFeature && ref.read(patchClashConfigProvider).mitm.enable) {
       unawaited(ref.read(mitmTrustStateProvider.notifier).refresh());
     }
@@ -123,28 +117,29 @@ class CoreAction extends _$CoreAction {
     final setup = ref.read(setupActionProvider.notifier);
     var authorizedNow = false;
     try {
-      ref.read(coreStatusProvider.notifier).value = CoreStatus.connecting;
-      authorizedNow = await setup._authorizeTunBeforeRestart();
-      final result = await restartLifecycle();
-      if (!await _applyLifecycleResult(result, statusFirst: true)) {
-        return false;
-      }
-
       var appliedRevision = 0;
       var applied = true;
-      while (appliedRevision < _requestedRestartRevision) {
-        final revision = _requestedRestartRevision;
-        if (ref.read(setupActionProvider.notifier).wantsRunning) {
-          applied = await ref
-              .read(setupActionProvider.notifier)
-              .setRunning(true, initialize: true);
-        } else {
-          applied = await ref
-              .read(setupActionProvider.notifier)
-              .applyProfile(force: true);
+      do {
+        _restartAfterGrant = false;
+        ref.read(coreStatusProvider.notifier).value = CoreStatus.connecting;
+        final ready = await setup._setupScheduler.run(() async {
+          authorizedNow |= await setup._authorizeTunBeforeRestart();
+          return setup._listenerScheduler.run(
+            () async => _applyLifecycleResult(await restartLifecycle()),
+          );
+        });
+        if (!ready) return false;
+
+        while (appliedRevision < _requestedRestartRevision &&
+            !_restartAfterGrant) {
+          final revision = _requestedRestartRevision;
+          applied = setup.wantsRunning
+              ? await setup.setRunning(true, initialize: true)
+              : await setup.applyProfile(force: true);
+          appliedRevision = revision;
         }
-        appliedRevision = revision;
-      }
+        if (_restartAfterGrant) authorizedNow = true;
+      } while (_restartAfterGrant);
       return applied;
     } catch (error) {
       if (authorizedNow) {

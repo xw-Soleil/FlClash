@@ -4,7 +4,10 @@ import 'dart:io';
 
 import 'package:fl_clash/common/app_localizations.dart';
 import 'package:fl_clash/common/exception.dart';
+import 'package:fl_clash/features/mac_environment/mac_dns_path.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_models.dart';
+import 'package:fl_clash/features/mac_environment/mac_process.dart';
+import 'package:fl_clash/features/mac_environment/mac_proxy_observation.dart';
 import 'package:path/path.dart' as p;
 
 typedef ProcessRunner =
@@ -24,12 +27,30 @@ Future<ProcessResult> runMacCommand(
     args,
     environment: {'LC_ALL': 'C', 'LANG': 'C'},
   );
-  final output = process.stdout.transform(utf8.decoder).join();
+  final decoded = process.stdout.transform(utf8.decoder);
+  final output = executable == '/usr/sbin/netstat'
+      ? decoded
+            .transform(const LineSplitter())
+            .where(
+              (line) =>
+                  line.contains('LISTEN') ||
+                  line.trimRight().endsWith('com.apple.net.utun_control'),
+            )
+            .join('\n')
+      : decoded.join();
   final errors = process.stderr.transform(utf8.decoder).join();
   if (input != null) process.stdin.write(input);
   await process.stdin.close();
   final status = process.exitCode;
-  final exitCode = executable == '/usr/bin/dscacheutil'
+  final exitCode =
+      const {
+        '/usr/bin/dscacheutil',
+        '/usr/bin/dig',
+        '/bin/ps',
+        '/usr/sbin/netstat',
+        '/usr/sbin/scutil',
+        '/sbin/route',
+      }.contains(executable)
       ? await status.timeout(
           const Duration(seconds: 5),
           onTimeout: () async {
@@ -66,6 +87,7 @@ class MacWriteFailure implements Exception {
 }
 
 abstract class MacSettingsAdapter {
+  Future<List<String>?> managedChromeLanguages() async => null;
   Future<bool> hasTimezone(String timezone) async => true;
   Future<List<String>> servicesWithActiveSystemProxy(
     List<String> services,
@@ -99,14 +121,20 @@ abstract class MacSettingsAdapter {
   Future<void> writeManyDetached(Map<String, Object?> values) =>
       writeMany(values);
 
-  Future<List<String>> detectRunningAiApps();
-  Future<List<String>> detectConflictProxyApps();
+  Future<List<MacProcess>> detectAiProcesses();
+  Future<List<String>> detectRunningAiApps() async =>
+      (await detectAiProcesses()).map((m) => m.label).toSet().toList();
+  Future<void> revealProcess(MacProcess process);
+  Future<void> forceQuitProcess(MacProcess process);
+  Future<MacProxyObservation> observeProxies();
   Future<List<String>> terminateAiDesktopApps(List<String> apps);
 
   /// Kills Claude desktop and Claude Code at once, without asking them to
   /// quit; returns which of the two were running.
   Future<List<String>> killClaudeApps() async => const [];
   Future<void> clearSystemProxies(List<String> services);
+  Future<MacDnsPath> readDnsPath() async => const MacDnsPath();
+  Future<DnsProbeResult?> probeTunDns(MacDnsPath path) async => null;
   Future<List<DnsProbeResult>> testDnsResolution(
     List<String> servers, {
     String host = 'example.com',
@@ -147,13 +175,12 @@ Map<int, String> claudeProcesses(String paths, String commands, {int? except}) {
   return found;
 }
 
-bool validChromeProfile(String name) =>
-    RegExp(r'^(Default|Profile [0-9]+)$').hasMatch(name);
-
 class ProcessMacSettingsAdapter extends MacSettingsAdapter {
   ProcessMacSettingsAdapter({
     this.runner = runMacCommand,
     this.detach = startDetachedMacCommand,
+    this.readManagedLanguages,
+    this.applyWithService,
     String? chromeDir,
     this.zoneinfoDir = '/usr/share/zoneinfo',
     this.localtime = '/etc/localtime',
@@ -164,6 +191,18 @@ class ProcessMacSettingsAdapter extends MacSettingsAdapter {
 
   final ProcessRunner runner;
   final DetachedRunner detach;
+  final Future<List<String>?> Function()? readManagedLanguages;
+  final Future<bool> Function(Map<String, Object?>)? applyWithService;
+
+  @override
+  Future<List<String>?> managedChromeLanguages() async =>
+      isMacOS ? await readManagedLanguages?.call() : null;
+
+  Future<bool> _tryService(Map<String, Object?> values) async =>
+      !readOnly &&
+      isMacOS &&
+      applyWithService != null &&
+      await applyWithService!(values);
   final String? _chromeDir;
   late final String chromeDir =
       _chromeDir ??
@@ -274,6 +313,10 @@ class ProcessMacSettingsAdapter extends MacSettingsAdapter {
   @override
   Future<void> preflight(List<String> keys) async {
     if (readOnly) throw MessageException(currentAppLocalizations.safeMode);
+    if (keys.any((key) => key == 'chromePolicy' || key.startsWith('chrome:')) &&
+        await managedChromeLanguages() != null) {
+      throw MessageException(currentAppLocalizations.macEnvChromeManaged);
+    }
     for (final key in keys.where((k) => k.startsWith('chrome:'))) {
       if (await FileSystemEntity.type(
             p.join(chromeDir, 'SingletonLock'),
@@ -392,6 +435,7 @@ class ProcessMacSettingsAdapter extends MacSettingsAdapter {
 
   Future<void> _writeUser(String key, Object? value) async {
     if (key == 'chromePolicy') {
+      await preflight([key]);
       const domain = 'com.google.Chrome';
       const name = 'ForcedLanguages';
       if (value == null || (value is List && value.isEmpty)) {
@@ -496,6 +540,7 @@ class ProcessMacSettingsAdapter extends MacSettingsAdapter {
           (throw _invalid(entry.key));
     }
     if (batch.isEmpty) return;
+    if (await _tryService(values)) return;
     await detach(
       _osascript,
       _adminScript(_batchCommands(batch), timezone: batch['timezone']?.last),
@@ -509,6 +554,10 @@ class ProcessMacSettingsAdapter extends MacSettingsAdapter {
     Future<void> flush() async {
       if (batch.isEmpty) return;
       attempted.addAll(batch.keys);
+      if (await _tryService({for (final key in batch.keys) key: values[key]})) {
+        batch.clear();
+        return;
+      }
       await _run(
         _osascript,
         _adminScript(_batchCommands(batch), timezone: batch['timezone']?.last),
@@ -539,56 +588,96 @@ class ProcessMacSettingsAdapter extends MacSettingsAdapter {
       .map((line) => p.basename(line.trim()))
       .toSet();
 
-  Future<List<String>> _detect(
-    Map<String, String> labels, {
-    bool lowercase = false,
-  }) async {
+  static const _clients = {
+    ...aiAppLabels,
+    'Safari': 'Safari',
+    'firefox': 'Firefox',
+    'Microsoft Edge': 'Microsoft Edge',
+    'Google Chrome': 'Google Chrome',
+    'Arc': 'Arc',
+    'Brave Browser': 'Brave Browser',
+  };
+
+  Future<String> _processTable() =>
+      _run('/bin/ps', ['-axww', '-o', processColumns]);
+
+  @override
+  Future<List<MacProcess>> detectAiProcesses() async {
     if (!isMacOS) return [];
+    final processes = parseMacProcesses(await _processTable(), _clients);
+    final order = _clients.values.toList();
+    processes.sort((a, b) {
+      final byName = order.indexOf(a.label).compareTo(order.indexOf(b.label));
+      return byName == 0 ? a.pid.compareTo(b.pid) : byName;
+    });
+    return processes;
+  }
+
+  @override
+  Future<List<String>> detectRunningAiApps() async {
     try {
-      final names = await _processNames();
-      final keys = lowercase
-          ? names.map((name) => name.toLowerCase()).toSet()
-          : names;
-      return {
-        for (final entry in labels.entries)
-          if (keys.contains(entry.key)) entry.value,
-      }.toList();
+      return await super.detectRunningAiApps();
     } catch (_) {
       return [];
     }
   }
 
   @override
-  Future<List<String>> detectRunningAiApps() => _detect(const {
-    'Claude': 'Claude',
-    'claude': 'Claude Code',
-    'ChatGPT': 'ChatGPT',
-    'codex': 'Codex',
-    'Cursor': 'Cursor',
-    'Google Chrome': 'Google Chrome',
-    'Arc': 'Arc',
-    'Brave Browser': 'Brave Browser',
-  });
+  Future<void> revealProcess(MacProcess process) async {
+    if (!isMacOS || !p.posix.isAbsolute(process.path)) {
+      throw _invalid(process.label);
+    }
+    await _run('/usr/bin/open', ['-R', process.bundle ?? process.path]);
+  }
 
   @override
-  Future<List<String>> detectConflictProxyApps() => _detect(const {
-    'clash verge': 'Clash Verge',
-    'clash-verge': 'Clash Verge',
-    'clash-verge-service': 'Clash Verge',
-    'verge-mihomo': 'Clash Verge',
-    'verge-mihomo-alpha': 'Clash Verge',
-    'clashx': 'ClashX',
-    'clashx pro': 'ClashX Pro',
-    'easyai': 'easyAI',
-    'easyai-engine': 'easyAI',
-    'easyai-helper': 'easyAI',
-    'mihomo': 'mihomo',
-    'sing-box': 'sing-box',
-    'stash': 'Stash',
-    'surge': 'Surge',
-    'v2ray': 'v2ray',
-    'xray': 'xray',
-  }, lowercase: true);
+  Future<void> forceQuitProcess(MacProcess process) async {
+    final strings = currentAppLocalizations;
+    if (!isMacOS || readOnly || !process.canQuit || process.pid == pid) {
+      throw MessageException(strings.macEnvProcessProtected);
+    }
+    Future<bool> stillRunning() async {
+      final table = await _processTable();
+      final exact = [
+        ...parseMacProcesses(table, _clients),
+        ...proxyProcesses(table).where((m) => !m.label.startsWith('flclash')),
+      ];
+      return exact.contains(process);
+    }
+
+    if (!await stillRunning()) {
+      throw MessageException(strings.macEnvProcessChanged);
+    }
+    await _run('/bin/kill', ['-KILL', process.pid.toString()]);
+    for (var attempt = 0; attempt < 5; attempt++) {
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      if (!await stillRunning()) return;
+    }
+    throw MessageException(strings.macEnvQuitFailed);
+  }
+
+  @override
+  Future<MacProxyObservation> observeProxies() async {
+    if (!isMacOS) return const MacProxyObservation(available: false);
+    Future<String?> read(String command, List<String> args) async {
+      try {
+        return await _run(command, args);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    final (processes, sockets, proxy) = await (
+      read('/bin/ps', ['-axww', '-o', processColumns]),
+      read('/usr/sbin/netstat', ['-anv']),
+      read('/usr/sbin/scutil', ['--proxy']),
+    ).wait;
+    return parseMacProxyObservation(
+      processes: processes ?? '',
+      sockets: sockets,
+      systemProxy: proxy,
+    );
+  }
 
   @override
   Future<List<String>> terminateAiDesktopApps(List<String> apps) async {
@@ -674,6 +763,41 @@ class ProcessMacSettingsAdapter extends MacSettingsAdapter {
         ])
           [_ns, flag, service, 'off'],
     ]);
+  }
+
+  @override
+  Future<MacDnsPath> readDnsPath() async {
+    if (!isMacOS) return const MacDnsPath();
+    final plan = parseMacDnsPlan(await _run('/usr/sbin/scutil', ['--dns']));
+    final pattern = RegExp(r'^\s*interface:\s*(\w+)', multiLine: true);
+    final routes = await Future.wait(
+      plan.servers.map((server) async {
+        String? device;
+        try {
+          final text = await _run('/sbin/route', [
+            '-n',
+            'get',
+            if (server.contains(':')) '-inet6',
+            server,
+          ]);
+          device = pattern.firstMatch(text)?[1];
+        } catch (_) {
+          device = null;
+        }
+        return MapEntry(server, device);
+      }),
+    );
+    return MacDnsPath(
+      plan: plan,
+      routes: Map.unmodifiable(Map.fromEntries(routes)),
+    );
+  }
+
+  @override
+  Future<DnsProbeResult?> probeTunDns(MacDnsPath path) async {
+    final server = path.probeServer;
+    if (!isMacOS || server == null) return null;
+    return _probe(server, 'example.com');
   }
 
   @override

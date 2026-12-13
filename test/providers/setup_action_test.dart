@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/controller.dart';
+import 'package:fl_clash/core/desktop/model.dart';
 import 'package:fl_clash/core/interface.dart';
 import 'package:fl_clash/core/method.dart';
 import 'package:fl_clash/core/spill.dart';
@@ -30,6 +31,38 @@ import '../helpers/preferences.dart';
 import '../helpers/test_profiles.dart';
 
 class _MockCoreHandlerInterface extends Mock implements CoreHandlerInterface {}
+
+class _DelayedRestart extends CoreAction {
+  final initializing = Completer<void>();
+  final ready = Completer<void>();
+  int restarts = 0;
+
+  @override
+  Future<CoreLifecycleResult> restartLifecycle() async {
+    restarts++;
+    return CoreLifecycleResult(
+      revision: restarts,
+      outcome: CoreLifecycleOutcome.applied,
+    );
+  }
+
+  @override
+  Future<void> initCore() {
+    if (!initializing.isCompleted) initializing.complete();
+    return ready.future;
+  }
+}
+
+class _DelayedAuthorization extends SetupAction {
+  final prompted = Completer<void>();
+  final answer = Completer<AuthorizeCode>();
+
+  @override
+  Future<AuthorizeCode> authorizeCore() {
+    prompted.complete();
+    return answer.future;
+  }
+}
 
 // checkAndUpdateAndCopy checks the file system before it refreshes, so its
 // failure tests need appPath to resolve to a real, writable directory.
@@ -1399,6 +1432,87 @@ void main() {
       addedRules: [],
       script: null,
       overrides: ProfileOverrides(),
+    );
+
+    test(
+      'a pending TUN grant and a fresh Core cannot receive config writes',
+      () async {
+        final core = _MockCoreHandlerInterface();
+        final setup = _DelayedAuthorization();
+        final restart = _DelayedRestart();
+        final writes = <String>[];
+        when(() => core.setupConfig(any())).thenAnswer((_) async {
+          writes.add('setup');
+        });
+        when(() => core.updateConfig(any())).thenAnswer((_) async {
+          writes.add('update');
+        });
+        final scoped = ProviderContainer(
+          overrides: [
+            currentProfileProvider.overrideWithValue(null),
+            setupStateProvider.overrideWith((_, _) => nullProfileSetupState),
+            coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+            setupActionProvider.overrideWith(() => setup),
+            coreActionProvider.overrideWith(() => restart),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        scoped.read(setupActionProvider);
+        scoped.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+        scoped
+            .read(patchClashConfigProvider.notifier)
+            .update((s) => s.copyWith.tun(enable: true));
+        final first = setup.applyProfile(force: true);
+        await setup.prompted.future;
+        final duringPrompt = setup.updateConfig();
+        await Future<void>.delayed(Duration.zero);
+        expect(writes, isEmpty);
+        setup.answer.complete(AuthorizeCode.success);
+        await restart.initializing.future;
+        expect(scoped.read(coreStatusProvider), CoreStatus.connecting);
+        final duringInit = setup.updateConfig();
+        await Future<void>.delayed(Duration.zero);
+        expect(writes, isEmpty);
+        restart.ready.complete();
+        expect(await first.timeout(const Duration(seconds: 5)), isTrue);
+        await Future.wait([duringPrompt, duringInit]);
+        expect(writes, isNotEmpty);
+        expect(writes, everyElement('setup'));
+        expect(restart.restarts, 1);
+        expect(scoped.read(coreStatusProvider), CoreStatus.connected);
+      },
+    );
+
+    test(
+      'an authorization granted during restart replays on a privileged Core',
+      () async {
+        final core = _MockCoreHandlerInterface();
+        final setup = _DelayedAuthorization();
+        final restart = _DelayedRestart();
+        when(() => core.setupConfig(any())).thenAnswer((_) async {});
+        final scoped = ProviderContainer(
+          overrides: [
+            currentProfileProvider.overrideWithValue(null),
+            setupStateProvider.overrideWith((_, _) => nullProfileSetupState),
+            coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+            setupActionProvider.overrideWith(() => setup),
+            coreActionProvider.overrideWith(() => restart),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        scoped.read(coreActionProvider);
+        final operation = restart.restartCore();
+        await restart.initializing.future;
+        scoped
+            .read(patchClashConfigProvider.notifier)
+            .update((s) => s.copyWith.tun(enable: true));
+        restart.ready.complete();
+        await setup.prompted.future.timeout(const Duration(seconds: 5));
+        setup.answer.complete(AuthorizeCode.success);
+        expect(await operation.timeout(const Duration(seconds: 5)), isTrue);
+        expect(restart.restarts, 2);
+        verify(() => core.setupConfig(any())).called(1);
+      },
     );
 
     test(

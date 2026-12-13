@@ -5,17 +5,19 @@ class RunningAiGuardCard extends StatelessWidget {
     super.key,
     required this.state,
     required this.onScanNow,
+    this.showProcessOption = false,
   });
 
   final MacEnvironmentState state;
   final VoidCallback onScanNow;
+  final bool showProcessOption;
 
   @override
   Widget build(BuildContext context) {
     final strings = context.appLocalizations;
     final colors = context.colorScheme;
-    final apps = state.runningAiApps;
-    return _ElevatedCard(
+    final apps = state.aiProcesses;
+    return _GuardCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 14,
@@ -32,33 +34,53 @@ class RunningAiGuardCard extends StatelessWidget {
               ),
             ],
           ),
-          _Block(
-            child: apps.isEmpty
-                ? Row(
-                    spacing: 8,
-                    children: [
-                      _StatusDot(colors.success),
-                      Expanded(
-                        child: Text(
-                          strings.macEnvNoRunningAi,
-                          style: AppTextStyle.footnote.of(context),
-                        ),
-                      ),
-                    ],
-                  )
-                : Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final app in apps)
-                        TonalChip(
-                          label: app,
-                          color: colors.warningContainer,
-                          foregroundColor: colors.onWarningContainer,
-                        ),
-                    ],
+          if (apps.isEmpty)
+            _Block(
+              child: Row(
+                spacing: 8,
+                children: [
+                  _StatusDot(colors.success),
+                  Expanded(
+                    child: Text(
+                      strings.macEnvNoRunningAi,
+                      style: AppTextStyle.footnote.of(context),
+                    ),
                   ),
-          ),
+                ],
+              ),
+            )
+          else
+            _ProcessList(
+              items: apps,
+              busy: state.busy,
+              hint: strings.macEnvAppHint,
+            ),
+          if (showProcessOption)
+            Consumer(
+              builder: (_, ref, _) {
+                final always = ref.watch(
+                  patchClashConfigProvider.select(
+                    (s) => s.findProcessMode == FindProcessMode.always,
+                  ),
+                );
+                return _SwitchRow(
+                  title: strings.alwaysFindProcess,
+                  subtitle: strings.macEnvProcessHint,
+                  value: always,
+                  onChanged: ref.watch(safeModeProvider)
+                      ? null
+                      : (enabled) => ref
+                            .read(patchClashConfigProvider.notifier)
+                            .update(
+                              (s) => s.copyWith(
+                                findProcessMode: enabled
+                                    ? FindProcessMode.always
+                                    : FindProcessMode.strict,
+                              ),
+                            ),
+                );
+              },
+            ),
         ],
       ),
     );
@@ -82,9 +104,7 @@ class GuardCutOffCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final strings = context.appLocalizations;
     final colors = context.colorScheme;
-    return _ElevatedCard(
-      side: BorderSide(color: colors.error.withValues(alpha: 0.45), width: 1.5),
-      tint: colors.error.withValues(alpha: 0.03),
+    return _GuardCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 14,
@@ -95,8 +115,7 @@ class GuardCutOffCard extends StatelessWidget {
             subtitle: killed.isEmpty
                 ? strings.macEnvCutOffDesc
                 : strings.macEnvCutOffKilled(killed.join('、')),
-            iconFill: colors.errorContainer,
-            iconColor: colors.onErrorContainer,
+            iconColor: colors.error,
           ),
           Align(
             alignment: AlignmentDirectional.centerStart,
@@ -138,9 +157,7 @@ class EmergencyRecoveryCard extends StatelessWidget {
     final strings = context.appLocalizations;
     final colors = context.colorScheme;
     final report = state.report;
-    return _ElevatedCard(
-      side: BorderSide(color: colors.error.withValues(alpha: 0.45), width: 1.5),
-      tint: colors.error.withValues(alpha: 0.03),
+    return _GuardCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 14,
@@ -149,8 +166,7 @@ class EmergencyRecoveryCard extends StatelessWidget {
             glyph: AppGlyphs.warning,
             title: strings.macEnvEmergency,
             subtitle: strings.macEnvEmergencyDesc,
-            iconFill: colors.errorContainer,
-            iconColor: colors.onErrorContainer,
+            iconColor: colors.error,
           ),
           DecoratedBox(
             decoration: ShapeDecoration(

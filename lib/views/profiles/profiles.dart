@@ -93,52 +93,189 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer(
-      builder: (_, ref, _) {
-        final appLocalizations = context.appLocalizations;
-        final isLoading = ref.watch(loadingProvider(LoadingTag.profiles));
-        final state = ref.watch(profilesStateProvider);
-        final spacing = cardSpacingOf(context, ref.watch(viewModeProvider));
-        final picker = widget.picker;
-        return Scaffold(
-          isLoading: isLoading,
-          title: appLocalizations.profiles,
-          iconActions: picker ? const [] : _buildActions(state.profiles),
-          actions: state.profiles.isEmpty || picker
-              ? null
-              : [
-                  AddProfileMenu(
-                    builder: (open) => IconButton(
-                      tooltip: appLocalizations.addProfile,
-                      onPressed: open,
-                      icon: const GlyphIcon(AppGlyphs.addCircle),
-                    ),
+    return WidthBuilder(
+      builder: (context, width) => Consumer(
+        builder: (context, ref, _) {
+          final appLocalizations = context.appLocalizations;
+          final isLoading = ref.watch(loadingProvider(LoadingTag.profiles));
+          final state = ref.watch(profilesStateProvider);
+          final spacing = cardSpacingOf(context, ref.watch(viewModeProvider));
+          final picker = widget.picker;
+          final desktop =
+              !picker &&
+              width >=
+                  520 *
+                      math.max(1, MediaQuery.textScalerOf(context).scale(1)) &&
+              !isCompactBar(context, ViewScope.isMobileOf(context));
+          final showImport = desktop && state.profiles.isNotEmpty;
+          final selected = showImport
+              ? ref.watch(currentProfileProvider)
+              : null;
+          final importButton = FilledButton.icon(
+            onPressed: () => AddProfileMenu.importSubscription(context, ref),
+            icon: const GlyphIcon(AppGlyphs.cloudDownload, fill: 1),
+            label: Text(
+              appLocalizations.importSubscription,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          );
+          return Scaffold(
+            isLoading: isLoading,
+            title: appLocalizations.profiles,
+            iconActions: picker ? const [] : _buildActions(state.profiles),
+            menuItems: showImport
+                ? AddProfileMenu.items(context, ref, separateLink: true)
+                : const [],
+            actions: [
+              if (showImport)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 280),
+                  child: importButton,
+                )
+              else if (!picker && state.profiles.isNotEmpty)
+                AddProfileMenu(
+                  builder: (open) => IconButton(
+                    tooltip: appLocalizations.addProfile,
+                    onPressed: open,
+                    icon: const GlyphIcon(AppGlyphs.addCircle),
                   ),
-                ],
-          body: NullStatusSwitcher(
-            isEmpty: state.profiles.isEmpty,
-            nullStatus: NullStatus(
-              label: appLocalizations.nullTip(appLocalizations.profiles),
-              description: appLocalizations.nullProfileDesc,
-              illustration: NullStatusIllustration.profile,
-              action: AddProfileMenu(
-                builder: (open) => TonalButton(
-                  size: TonalButtonSize.bar,
-                  glyph: AppGlyphs.addCircle,
-                  label: appLocalizations.addProfile,
-                  onPressed: open,
+                ),
+            ],
+            header: selected != null && selected.type == ProfileType.url
+                ? _SubscriptionSummary(profile: selected)
+                : null,
+            body: NullStatusSwitcher(
+              isEmpty: state.profiles.isEmpty,
+              nullStatus: NullStatus(
+                label: appLocalizations.nullTip(appLocalizations.profiles),
+                description: appLocalizations.nullProfileDesc,
+                illustration: NullStatusIllustration.profile,
+                action: Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (desktop) importButton,
+                    AddProfileMenu(
+                      builder: (open) => TonalButton(
+                        size: TonalButtonSize.bar,
+                        glyph: AppGlyphs.addCircle,
+                        label: appLocalizations.addProfile,
+                        onPressed: open,
+                      ),
+                    ),
+                  ],
                 ),
               ),
+              child: _ProfilesGrid(
+                profiles: state.profiles,
+                currentProfileId: state.currentProfileId,
+                spacing: spacing,
+                revealsSelected: !picker,
+              ),
             ),
-            child: _ProfilesGrid(
-              profiles: state.profiles,
-              currentProfileId: state.currentProfileId,
-              spacing: spacing,
-              revealsSelected: !picker,
+          );
+        },
+      ),
+    );
+  }
+}
+
+void _openProfileEditor(BuildContext context, Profile profile) {
+  showNestedExtend(
+    context,
+    builder: (context) => EditProfileView(profile: profile),
+  );
+}
+
+class _SubscriptionSummary extends ConsumerWidget {
+  const _SubscriptionSummary({required this.profile});
+
+  final Profile profile;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = context.appLocalizations;
+    final updating = ref.watch(isUpdatingProvider(profile.updatingKey));
+    final info = profile.subscriptionInfo;
+    final usage = info?.usage;
+    final remaining = info?.expireDate?.difference(DateTime.now());
+    final update = profile.autoUpdate ? strings.enabled : strings.disabled;
+    final details = [
+      '${strings.autoUpdate} · $update',
+      if (remaining != null && !remaining.isNegative)
+        strings.profileDaysLeft(remaining.inDays),
+    ].join(' · ');
+    return Padding(
+      padding: context.listInsets.page(top: 8, bottom: 14),
+      child: Row(
+        spacing: 20,
+        children: [
+          Expanded(
+            flex: 3,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 5,
+              children: [
+                EmojiText(
+                  '${strings.subscriptionInfo} · ${profile.realLabel}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyle.headline.of(context),
+                ),
+                Text(
+                  details,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyle.footnote.of(context).toLighter,
+                ),
+              ],
             ),
           ),
-        );
-      },
+          if (usage != null)
+            Expanded(
+              flex: 2,
+              child: Column(
+                spacing: 8,
+                children: [
+                  Row(
+                    spacing: 6,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          strings.usedTraffic,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyle.footnote.of(context).toLighter,
+                        ),
+                      ),
+                      Text(
+                        '${(usage * 100).round()}%',
+                        style: AppTextStyle.subheadline.of(
+                          context,
+                          emphasized: true,
+                        ),
+                      ),
+                    ],
+                  ),
+                  LinearProgressIndicator(
+                    value: usage,
+                    backgroundColor: context.colorScheme.primary.opacity15,
+                  ),
+                ],
+              ),
+            ),
+          TonalButton(
+            glyph: AppGlyphs.edit,
+            label: strings.edit,
+            onPressed: updating
+                ? null
+                : () => _openProfileEditor(context, profile),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -348,13 +485,6 @@ class ProfileItem extends ConsumerWidget {
     }, tag: LoadingTag.profiles);
   }
 
-  void _handleShowEditExtendPage(BuildContext context) {
-    showNestedExtend(
-      context,
-      builder: (context) => EditProfileView(profile: profile),
-    );
-  }
-
   SubscriptionInfo? get _subscriptionInfo =>
       profile.type == ProfileType.url ? profile.subscriptionInfo : null;
 
@@ -431,7 +561,7 @@ class ProfileItem extends ConsumerWidget {
     if (profile.type == ProfileType.custom) {
       _handlePushCustomProfilePage(context, profile.id);
     } else {
-      _handleShowEditExtendPage(context);
+      _openProfileEditor(context, profile);
     }
   }
 

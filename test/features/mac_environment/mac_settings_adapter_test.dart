@@ -3,8 +3,11 @@ import 'dart:io';
 
 import 'package:fl_clash/common/app_localizations.dart';
 import 'package:fl_clash/common/exception.dart';
+import 'package:fl_clash/core/interface.dart';
+import 'package:fl_clash/features/mac_environment/mac_diagnostics_service.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_controller.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_models.dart';
+import 'package:fl_clash/features/mac_environment/mac_process.dart';
 import 'package:fl_clash/features/mac_environment/mac_settings_adapter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -54,6 +57,181 @@ void main() {
   });
 
   test(
+    'DNS paths include AI suffix resolvers and ignore other split or scoped DNS',
+    () async {
+      output['scutil'] = '''
+DNS configuration
+
+resolver #1
+  search domain[0] : local
+  nameserver[0] : 198.18.0.2
+  nameserver[1] : invalid
+resolver #2
+  domain : corp.test
+  nameserver[0] : 192.0.2.10
+resolver #3
+  domain : chatgpt.com
+  nameserver[0] : 2001:db8::2
+DNS configuration (for scoped queries)
+resolver #1
+  nameserver[0] : 192.0.2.2
+''';
+      output['route'] = '  interface: utun22';
+      expect((await mac.readDnsPath()).routes, {
+        '198.18.0.2': 'utun22',
+        '2001:db8::2': 'utun22',
+      });
+      expect(calls, [
+        ['/usr/sbin/scutil', '--dns'],
+        ['/sbin/route', '-n', 'get', '198.18.0.2'],
+        ['/sbin/route', '-n', 'get', '-inet6', '2001:db8::2'],
+      ]);
+      failing.add('route');
+      expect((await mac.readDnsPath()).routes.values, everyElement(isNull));
+      output['scutil'] = 'No DNS configuration available';
+      expect((await mac.readDnsPath()).routes, isEmpty);
+    },
+  );
+
+  test(
+    'only the verified TUN resolver gets a manual comparison query',
+    () async {
+      output['scutil'] = '''
+resolver #1
+  nameserver[0] : 198.19.0.2
+  flags : Supplemental, Request A records
+  reach : 0x00000002 (Reachable)
+  order : 1
+''';
+      output['route'] = 'interface: utun34';
+      output['dig'] = '198.19.0.4';
+      Future<CoreNetworkSnapshot> core() async => (
+        tun: true,
+        ipv6Off: true,
+        device: 'utun34',
+        resolvers: ['198.19.0.2'],
+      );
+      final path = await observeMacDnsPath(mac, readCore: core);
+      expect(path.plan?.servers, {'198.19.0.2'});
+      expect((await mac.probeTunDns(path))?.answers, ['198.19.0.4']);
+      expect(calls.last, [
+        '/usr/bin/dig',
+        '+short',
+        '+time=2',
+        '+tries=1',
+        '@198.19.0.2',
+        '-q',
+        'example.com',
+        '-t',
+        'A',
+      ]);
+      output['route'] = 'interface: en0';
+      final changed = await observeMacDnsPath(mac, readCore: core);
+      expect(await mac.probeTunDns(changed), isNull);
+      expect(calls.where((call) => call.first == '/usr/bin/dig'), hasLength(1));
+    },
+  );
+
+  test(
+    'Finder selects a bundle and quit rechecks the entire identity',
+    () async {
+      const chrome =
+          '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+      const started = 'Sat Dec  5 02:43:21 2026';
+      final self =
+          '$pid 501 $started /Applications/FlClash.app/Contents/MacOS/FlClash';
+      final target = pid + 1;
+      final current = '$self\n$target 501 $started $chrome';
+      var table = current;
+      final recorder = ProcessMacSettingsAdapter(
+        isMacOS: true,
+        runner: (cmd, args, {input}) async {
+          calls.add([cmd, ...args]);
+          if (cmd == '/bin/kill') table = self;
+          return ProcessResult(1, 0, cmd == '/bin/ps' ? table : '', '');
+        },
+      );
+      final process = (await recorder.detectAiProcesses()).single;
+      expect(process.pid, target);
+      expect(process.path, chrome);
+      expect(process.canQuit, isTrue);
+      await recorder.revealProcess(process);
+      expect(calls.last, [
+        '/usr/bin/open',
+        '-R',
+        '/Applications/Google Chrome.app',
+      ]);
+      for (final changed in [
+        self,
+        current.replaceFirst('$target 501', '$target 502'),
+        current.replaceFirst(chrome, '/tmp/Google Chrome'),
+        current.replaceAll('02:43:21', '02:43:22'),
+        '$target 501 $started $chrome',
+      ]) {
+        table = changed;
+        await expectLater(recorder.forceQuitProcess(process), messageError);
+      }
+      expect(calls.where((c) => c.first == '/bin/kill'), isEmpty);
+      table = current;
+      await recorder.forceQuitProcess(process);
+      expect(calls.where((c) => c.first == '/bin/kill'), [
+        ['/bin/kill', '-KILL', '$target'],
+      ]);
+      expect((await recorder.detectAiProcesses()), isEmpty);
+    },
+  );
+
+  test('root, foreign and incomplete process records are read only', () async {
+    const started = 'Sat Dec 12 02:43:21 2026';
+    output['ps'] =
+        '$pid 501 $started /Applications/FlClash.app/Contents/MacOS/FlClash\n'
+        '${pid + 1} 0 $started /Library/PrivilegedHelperTools/easyai-helper\n'
+        '${pid + 2} 502 $started /Applications/Clash Verge.app/Contents/MacOS/clash-verge\n'
+        '${pid + 3} /Applications/ChatGPT.app/Contents/MacOS/ChatGPT\n'
+        '${pid + 4} 501 $started /System/Applications/Safari.app/Contents/MacOS/Safari';
+    final proxy = await mac.observeProxies();
+    expect(proxy.processes, hasLength(2));
+    expect(proxy.processes.first.helper, isTrue);
+    final apps = await mac.detectAiProcesses();
+    expect(apps, hasLength(2));
+    for (final process in [...apps, ...proxy.processes]) {
+      expect(process.canQuit, isFalse);
+      await expectLater(mac.forceQuitProcess(process), messageError);
+    }
+    expect(calls.where((c) => c.first == '/bin/kill'), isEmpty);
+  });
+
+  test('a missing proxy scan is never treated as a clean scan', () async {
+    output['ps'] = '310 /bin/FlClashCore\n311 /bin/easyai-helper';
+    output['netstat'] =
+        'tcp4 0 0 127.0.0.1.9876 *.* LISTEN 0 0 1024 1024 310 0';
+    output['scutil'] = '''
+<dictionary> {
+  HTTPEnable : 1
+  HTTPProxy : 127.0.0.1
+  HTTPPort : 9876
+}
+''';
+    final result = await mac.observeProxies();
+    expect(result.available, isTrue);
+    expect(result.helpers, ['easyAI']);
+    expect(result.conflicts, isEmpty);
+    expect(calls, [
+      ['/bin/ps', '-axww', '-o', 'pid=,uid=,lstart=,comm='],
+      ['/usr/sbin/netstat', '-anv'],
+      ['/usr/sbin/scutil', '--proxy'],
+    ]);
+    for (final command in ['ps', 'netstat', 'scutil']) {
+      failing
+        ..clear()
+        ..add(command);
+      final missing = await mac.observeProxies();
+      expect(missing.available, isFalse);
+      expect(missing.confirmed, isEmpty);
+    }
+  });
+
+  test(
     'reads time zone symlink, OpenStep languages, booleans and unset preferences',
     () async {
       final link = Link(mac.localtime);
@@ -96,6 +274,21 @@ void main() {
       await expectLater(mac.read('networkTime'), messageError);
       await expectLater(mac.read('other'), messageError);
       expect(calls.where((cmd) => cmd.first.endsWith('/osascript')), isEmpty);
+    },
+  );
+
+  test(
+    'a managed Chrome policy blocks both preference and profile writes',
+    () async {
+      final adapter = ProcessMacSettingsAdapter(
+        isMacOS: true,
+        readManagedLanguages: () async => ['it-IT'],
+        runner: (cmd, args, {input}) async =>
+            throw StateError('unexpected write'),
+      );
+      await expectLater(adapter.write('chromePolicy', ['de-DE']), messageError);
+      await expectLater(adapter.write('chrome:Default', 'de-DE'), messageError);
+      await adapter.preflight(['timezone']);
     },
   );
 
@@ -554,7 +747,7 @@ void main() {
         'Arc',
         'Brave Browser',
       ]);
-      expect(await mac.detectConflictProxyApps(), [
+      expect((await mac.observeProxies()).conflicts, [
         'Clash Verge',
         'ClashX',
         'ClashX Pro',
@@ -567,7 +760,7 @@ void main() {
         'xray',
       ]);
       output['ps'] = 'FlClashCore\nFlClash';
-      expect(await mac.detectConflictProxyApps(), isEmpty);
+      expect((await mac.observeProxies()).conflicts, isEmpty);
     },
   );
 

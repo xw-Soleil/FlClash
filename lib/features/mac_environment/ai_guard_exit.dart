@@ -1,4 +1,5 @@
 import 'package:fl_clash/common/ai_guard_config.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 
 final _aiGroupName = RegExp(
@@ -7,6 +8,19 @@ final _aiGroupName = RegExp(
 );
 
 const _builtIns = {'DIRECT', 'REJECT', 'REJECT-DROP', 'PASS', 'COMPATIBLE'};
+
+bool isAiExitNode(Proxy proxy) =>
+    proxy.name.isNotEmpty &&
+    !_builtIns.contains(proxy.name) &&
+    GroupTypeExtension.getGroupType(proxy.type) == null &&
+    !const {
+      'direct',
+      'reject',
+      'rejectdrop',
+      'pass',
+      'compatible',
+      'dns',
+    }.contains(proxy.type.toLowerCase());
 
 /// The proxy the guard's group holds now; null while it blocks AI traffic.
 String? aiGuardExitOf(List<Group> groups) =>

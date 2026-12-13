@@ -6,19 +6,26 @@ GroupsState currentGroupsState(Ref ref) {
     patchClashConfigProvider.select((state) => state.mode),
   );
   final groups = ref.watch(groupsProvider);
+  final excluded = ref.watch(aiGuardActiveProvider) ? aiGuardGroupName : null;
   final shown = switch (mode) {
     Mode.direct => const <Group>[],
     Mode.global => groups,
     Mode.rule => groups.where((item) => item.hidden == false),
   };
-  return GroupsState(value: shown.map(_withoutSelection).toList());
+  return GroupsState(
+    value: [
+      for (final group in shown)
+        if (group.name != excluded) _withoutSelection(group, excluded),
+    ],
+  );
 }
 
-Group _withoutSelection(Group group) {
-  final all = group.all.any(_hasSelection)
+Group _withoutSelection(Group group, String? excluded) {
+  final all = group.all.any((p) => p.name == excluded || _hasSelection(p))
       ? [
           for (final proxy in group.all)
-            _hasSelection(proxy) ? proxy.copyWith(now: '') : proxy,
+            if (proxy.name != excluded)
+              _hasSelection(proxy) ? proxy.copyWith(now: '') : proxy,
         ]
       : group.all;
   return group.copyWith(now: '', all: all);
@@ -126,12 +133,17 @@ ProxiesListState proxiesListState(Ref ref) {
   final query = ref.watch(queryProvider(QueryTag.proxies));
   final currentGroups = ref.watch(filterGroupsStateProvider(query));
   final currentUnfoldSet = ref.watch(unfoldSetProvider);
+  final hideGuard =
+      currentUnfoldSet.contains(aiGuardGroupName) &&
+      ref.watch(aiGuardActiveProvider);
   final cardType = ref.watch(
     proxiesStyleSettingProvider.select((state) => state.cardType),
   );
   return ProxiesListState(
     groups: currentGroups.value,
-    currentUnfoldSet: currentUnfoldSet,
+    currentUnfoldSet: hideGuard
+        ? currentUnfoldSet.difference(const {aiGuardGroupName})
+        : currentUnfoldSet,
     proxyCardType: cardType,
   );
 }
@@ -143,12 +155,16 @@ ProxiesTabState proxiesTabState(Ref ref) {
   final currentGroupName = ref.watch(
     currentProfileProvider.select((state) => state?.currentGroupName),
   );
+  final hideGuard =
+      currentGroupName == aiGuardGroupName && ref.watch(aiGuardActiveProvider);
   final cardType = ref.watch(
     proxiesStyleSettingProvider.select((state) => state.cardType),
   );
   return ProxiesTabState(
     groups: currentGroups.value,
-    currentGroupName: currentGroupName,
+    currentGroupName: hideGuard
+        ? currentGroups.value.firstOrNull?.name
+        : currentGroupName,
     proxyCardType: cardType,
   );
 }
@@ -257,7 +273,11 @@ String? selectedProxyName(Ref ref, String groupName) {
   final group = ref.watch(
     groupsProvider.select((state) => state.getGroup(groupName)),
   );
-  return group?.getCurrentSelectedName(proxyName ?? '');
+  final selected = group?.getCurrentSelectedName(proxyName ?? '');
+  if (selected == aiGuardGroupName && ref.watch(aiGuardActiveProvider)) {
+    return null;
+  }
+  return selected;
 }
 
 @riverpod

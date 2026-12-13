@@ -8,9 +8,13 @@ import 'package:fl_clash/features/mac_environment/ai_exit_observer.dart';
 import 'package:fl_clash/features/mac_environment/ai_guard_exit.dart';
 import 'package:fl_clash/features/mac_environment/exit_ip_geo.dart';
 import 'package:fl_clash/features/mac_environment/mac_diagnostics_service.dart';
+import 'package:fl_clash/features/mac_environment/mac_dns_path.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_controller.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_models.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_prompts.dart';
+import 'package:fl_clash/features/mac_environment/mac_process.dart';
+import 'package:fl_clash/features/mac_environment/mac_proxy_observation.dart';
+import 'package:fl_clash/features/mac_environment/mac_service.dart';
 import 'package:fl_clash/features/mac_environment/mac_settings_adapter.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/outbound_ip.dart';
@@ -19,6 +23,7 @@ import 'package:fl_clash/providers/routed_probe.dart';
 import 'package:fl_clash/providers/service_status.dart';
 import 'package:fl_clash/state.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -26,13 +31,19 @@ final macEnvironmentControllerProvider =
     FutureProvider<MacEnvironmentController>((ref) async {
       final adapter = ProcessMacSettingsAdapter(
         readOnly: ref.watch(safeModeProvider),
+        readManagedLanguages: () => const MethodChannel(
+          'com.follow.clash/managedPreferences',
+        ).invokeListMethod<String>('chromeLanguages'),
+        applyWithService: MacEnvironmentService.tryApply,
       );
       return MacEnvironmentController(await appPath.homeDirPath, adapter);
     });
 
-final browserLanguageVerifierProvider = Provider(
-  (_) => BrowserLanguageVerifier(),
-);
+final browserLanguageVerifierProvider = Provider((ref) {
+  final verifier = BrowserLanguageVerifier();
+  ref.onDispose(verifier.cancel);
+  return verifier;
+});
 final aiExitObserverProvider = Provider((_) => AiExitObserver());
 final exitIpGeoResolverProvider = Provider((_) => ExitIpGeoResolver());
 final macDiagnosticsServiceProvider = Provider(
@@ -52,6 +63,8 @@ final macEnvironmentProvider =
 
 final guardNetworkChecksProvider = Provider<GuardNetworkChecks>((ref) {
   final guarded = ref.watch(aiGuardActiveProvider);
+  final groups = guarded ? ref.watch(groupsProvider) : const <Group>[];
+  final exit = aiGuardExitOf(groups);
   final (tun, ipv6Off) = ref.watch(
     patchClashConfigProvider.select(
       (config) => (
@@ -62,13 +75,17 @@ final guardNetworkChecksProvider = Provider<GuardNetworkChecks>((ref) {
     ),
   );
   return GuardNetworkChecks(
-    tun: tun || guarded,
-    ipv6Off: ipv6Off || guarded,
+    tun: tun,
+    ipv6Off: ipv6Off,
     systemProxy: ref.watch(
       networkSettingProvider.select((setting) => setting.systemProxy),
     ),
     guarded: guarded,
-    aiExit: guarded ? aiGuardExitOf(ref.watch(groupsProvider)) : null,
+    aiExit: exit,
+    aiExitPending:
+        guarded &&
+        exit == null &&
+        groups.getGroup(aiGuardGroupName)?.now != 'REJECT',
   );
 });
 
@@ -119,6 +136,7 @@ class MacEnvironmentState {
     this.selectedService,
     this.profile,
     this.dns,
+    this.dnsPath,
     this.results = const [],
     this.busy = false,
     this.notice,
@@ -126,14 +144,17 @@ class MacEnvironmentState {
     this.report,
     this.prefs = const EnvironmentGuardPrefs(),
     this.observation,
+    this.liveSample,
     this.observing = false,
     this.detectedExitProfile,
     this.resolvingExitGeo = false,
     this.diagnostics,
     this.diagnosing = false,
-    this.runningAiApps = const [],
-    this.conflictProxyApps = const [],
+    this.aiProcesses = const [],
+    this.proxies = const MacProxyObservation(available: false),
     this.chromeLanguages = const {},
+    this.browserCheck,
+    this.checkingBrowser = false,
     this.cutOff,
   });
   final EnvironmentSnapshot? snapshot;
@@ -142,6 +163,7 @@ class MacEnvironmentState {
   final String? selectedService;
   final String? profile;
   final List<String>? dns;
+  final MacDnsPath? dnsPath;
   final List<DnsProbeResult> results;
   final bool busy;
   final String? notice;
@@ -149,17 +171,23 @@ class MacEnvironmentState {
   final EnvironmentRecoveryReport? report;
   final EnvironmentGuardPrefs prefs;
   final AiExitObservation? observation;
+  final AiRouteSample? liveSample;
+  AiRouteSample? get routeSample => liveSample ?? observation?.routeSample;
   final bool observing;
   final EnvironmentProfile? detectedExitProfile;
   final bool resolvingExitGeo;
   final MacDiagnosticReport? diagnostics;
   final bool diagnosing;
-  final List<String> runningAiApps;
-  final List<String> conflictProxyApps;
+  final List<MacProcess> aiProcesses;
+  List<String> get runningAiApps =>
+      aiProcesses.map((m) => m.label).toSet().toList();
+  final MacProxyObservation proxies;
 
   /// The first language each Chrome profile sets for itself; a profile that
   /// sets none follows the system and is left out.
   final Map<String, String> chromeLanguages;
+  final BrowserCheck? browserCheck;
+  final bool checkingBrowser;
 
   /// Set while the Core is down under the guard and Claude is kept closed,
   /// with which of Claude desktop and Claude Code were killed so far.
@@ -174,6 +202,7 @@ class MacEnvironmentState {
     Object? selectedService = _keep,
     Object? profile = _keep,
     Object? dns = _keep,
+    Object? dnsPath = _keep,
     List<DnsProbeResult>? results,
     bool? busy,
     Object? notice = _keep,
@@ -181,14 +210,17 @@ class MacEnvironmentState {
     EnvironmentRecoveryReport? report,
     EnvironmentGuardPrefs? prefs,
     Object? observation = _keep,
+    AiRouteSample? liveSample,
     bool? observing,
     Object? detectedExitProfile = _keep,
     bool? resolvingExitGeo,
-    MacDiagnosticReport? diagnostics,
+    Object? diagnostics = _keep,
     bool? diagnosing,
-    List<String>? runningAiApps,
-    List<String>? conflictProxyApps,
+    List<MacProcess>? aiProcesses,
+    MacProxyObservation? proxies,
     Map<String, String>? chromeLanguages,
+    Object? browserCheck = _keep,
+    bool? checkingBrowser,
     Object? cutOff = _keep,
   }) => MacEnvironmentState(
     snapshot: snapshot ?? this.snapshot,
@@ -199,6 +231,7 @@ class MacEnvironmentState {
         : selectedService as String?,
     profile: identical(profile, _keep) ? this.profile : profile as String?,
     dns: identical(dns, _keep) ? this.dns : dns as List<String>?,
+    dnsPath: identical(dnsPath, _keep) ? this.dnsPath : dnsPath as MacDnsPath?,
     results: results ?? this.results,
     busy: busy ?? this.busy,
     notice: identical(notice, _keep) ? this.notice : notice as String?,
@@ -208,16 +241,24 @@ class MacEnvironmentState {
     observation: identical(observation, _keep)
         ? this.observation
         : observation as AiExitObservation?,
+    liveSample:
+        liveSample ?? (identical(observation, _keep) ? this.liveSample : null),
     observing: observing ?? this.observing,
     detectedExitProfile: identical(detectedExitProfile, _keep)
         ? this.detectedExitProfile
         : detectedExitProfile as EnvironmentProfile?,
     resolvingExitGeo: resolvingExitGeo ?? this.resolvingExitGeo,
-    diagnostics: diagnostics ?? this.diagnostics,
+    diagnostics: identical(diagnostics, _keep)
+        ? this.diagnostics
+        : diagnostics as MacDiagnosticReport?,
     diagnosing: diagnosing ?? this.diagnosing,
-    runningAiApps: runningAiApps ?? this.runningAiApps,
-    conflictProxyApps: conflictProxyApps ?? this.conflictProxyApps,
+    aiProcesses: aiProcesses ?? this.aiProcesses,
+    proxies: proxies ?? this.proxies,
     chromeLanguages: chromeLanguages ?? this.chromeLanguages,
+    browserCheck: identical(browserCheck, _keep)
+        ? this.browserCheck
+        : browserCheck as BrowserCheck?,
+    checkingBrowser: checkingBrowser ?? this.checkingBrowser,
     cutOff: identical(cutOff, _keep) ? this.cutOff : cutOff as List<String>?,
   );
 
@@ -238,7 +279,13 @@ class MacEnvironmentState {
 
 class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
   int _observationId = 0;
+  int _appScanId = 0;
+  bool _sampling = false;
+  int _proxyScanId = 0;
   int _geoId = 0;
+  int _browserId = 0;
+  bool _browserAttempted = false;
+  bool _automaticCheck = false;
   OutboundIpProbe? _watchedProbe;
   String? _lastAutoSyncedKey;
   var _asking = false;
@@ -298,7 +345,11 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
       if (running) {
         _endCutOff();
         _restoreTimer?.cancel();
-        if (state.prefs.enabled) unawaited(refreshObservation());
+        if (state.prefs.enabled) {
+          unawaited(refreshObservation());
+        } else if (state.prefs.autoVerifyBrowser) {
+          unawaited(_verifyManualEnvironment());
+        }
         return;
       }
       if (previous != true) return;
@@ -311,7 +362,7 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
       (previous, next) {
         if (previous == null || previous.ip == next?.ip || !_running) return;
         if (state.observing || state.observation?.proxyRunning == true) {
-          _resetObservation(resetBaseline: false);
+          _resetObservation(resetBaseline: false, resetBrowser: false);
           unawaited(refreshObservation());
         }
       },
@@ -319,13 +370,31 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
     return const MacEnvironmentState();
   }
 
-  void _resetObservation({bool resetBaseline = true}) {
+  void _invalidateBrowser() {
+    _browserId++;
+    _browserAttempted = false;
+    if (state.checkingBrowser) {
+      ref.read(browserLanguageVerifierProvider).cancel();
+    }
+    if (state.checkingBrowser || state.browserCheck != null) {
+      state = state.copyWith(browserCheck: null, checkingBrowser: false);
+    }
+  }
+
+  void _resetObservation({
+    bool resetBaseline = true,
+    bool resetBrowser = true,
+  }) {
+    if (resetBrowser) _invalidateBrowser();
     _observationId++;
+    _proxyScanId++;
     _geoId++;
     if (resetBaseline) ref.read(aiExitObserverProvider).resetBaseline();
     state = state.copyWith(
       observing: false,
       observation: null,
+      dnsPath: null,
+      proxies: const MacProxyObservation(available: false),
       resolvingExitGeo: false,
       detectedExitProfile: null,
     );
@@ -334,11 +403,7 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
   Future<MacEnvironmentController> get _controller =>
       ref.read(macEnvironmentControllerProvider.future);
 
-  Future<void> _load({
-    String? service,
-    String? profile,
-    bool selectProfile = false,
-  }) async {
+  Future<void> _load({String? service}) async {
     final controller = await _controller;
     final adapter = controller.adapter;
     final snapshot = await controller.current();
@@ -371,7 +436,6 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
     }
     final wanted = service ?? state.selectedService;
     final selected = services.contains(wanted) ? wanted : services.firstOrNull;
-    final wantedProfile = selectProfile ? profile : state.profile;
     List<String>? dns;
     if (selected != null) {
       try {
@@ -380,7 +444,9 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
         errors.add(error.toString());
       }
     }
-    Future<List<String>> scan(Future<List<String>> Function() detect) async {
+    Future<List<MacProcess>> scan(
+      Future<List<MacProcess>> Function() detect,
+    ) async {
       try {
         return await detect();
       } catch (error) {
@@ -389,17 +455,27 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
       }
     }
 
-    final (prefs, apps, conflicts) = await (
+    _appScanId++;
+    final (prefs, apps) = await (
       controller.readPrefs(),
-      scan(adapter.detectRunningAiApps),
-      scan(adapter.detectConflictProxyApps),
+      scan(adapter.detectAiProcesses),
     ).wait;
     _syncOutboundWatch(prefs.enabled);
     _publishActive(prefs);
+    _compareBrowserSettings(snapshot);
+    if (_browserAttempted &&
+        (state.profiles.isEmpty != profiles.isEmpty ||
+            state.profile !=
+                (profiles.contains(prefs.chromeProfile)
+                    ? prefs.chromeProfile
+                    : null) ||
+            state.prefs.chromeLanguageMode != prefs.chromeLanguageMode ||
+            !mapEquals(state.chromeLanguages, chromeLanguages))) {
+      _invalidateBrowser();
+    }
     state = state.copyWith(
       prefs: prefs,
-      runningAiApps: apps,
-      conflictProxyApps: conflicts,
+      aiProcesses: apps,
       chromeLanguages: chromeLanguages,
       results: const <DnsProbeResult>[],
       snapshot: snapshot,
@@ -407,7 +483,9 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
       profiles: profiles,
       selectedService: selected,
       dns: dns,
-      profile: profiles.contains(wantedProfile) ? wantedProfile : null,
+      profile: profiles.contains(prefs.chromeProfile)
+          ? prefs.chromeProfile
+          : null,
       busy: true,
       error: errors.isEmpty ? null : errors.join('\n'),
       report: state.report,
@@ -461,7 +539,11 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
       await _load();
     });
     _syncObserveTimer();
-    if (state.prefs.enabled) await refreshObservation();
+    if (state.prefs.enabled) {
+      await refreshObservation();
+    } else if (state.prefs.autoVerifyBrowser) {
+      await _verifyIfReady(_browserProfile);
+    }
   }
 
   bool get _running => ref.read(runTimeProvider) != null;
@@ -476,11 +558,30 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
 
   void _scheduleRestore() {
     _restoreTimer?.cancel();
-    if (!_restoreOwed) return;
-    _restoreTimer = Timer(restoreDelay, () {
+    if (_exiting ||
+        !state.busy && state.snapshot != null && !state.hasPendingRestore) {
+      return;
+    }
+    // The running flag and the journal can both lag the stop notification.
+    _restoreTimer = Timer(restoreDelay, () async {
       if (state.busy) return _scheduleRestore();
-      if (_restoreOwed) {
-        unawaited(restore(cause: GuardRestoreCause.proxyStopped));
+      final stop = _restoreTimer;
+      if (state.snapshot == null &&
+          state.prefs.enabled &&
+          !_running &&
+          !ref.read(safeModeProvider)) {
+        await _run(_load);
+      }
+      if (!ref.mounted || stop != _restoreTimer || !_restoreOwed) return;
+      await restore(cause: GuardRestoreCause.proxyStopped);
+      if (!ref.mounted || stop != _restoreTimer || !_restoreOwed) return;
+      final error = state.error;
+      if (error != null &&
+          await ref.read(guardPromptsProvider).retryRestore(error) &&
+          ref.mounted &&
+          stop == _restoreTimer &&
+          _restoreOwed) {
+        await restore(cause: GuardRestoreCause.proxyStopped);
       }
     });
   }
@@ -502,9 +603,10 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
   Future<void> restoreOnExit() async {
     final owed =
         state.prefs.enabled &&
-        state.hasPendingRestore &&
+        (state.hasPendingRestore || state.busy || state.snapshot == null) &&
         !ref.read(safeModeProvider);
     _exiting = true;
+    _invalidateBrowser();
     _observeTimer?.cancel();
     _restoreTimer?.cancel();
     _endCutOff();
@@ -516,28 +618,52 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
     await refreshObservation();
   }
 
+  Future<void> recheckAiExit({bool reload = false}) async {
+    if (state.busy) return;
+    if (_running && ref.read(aiGuardActiveProvider)) {
+      await _run(ref.read(proxiesActionProvider.notifier).updateGroups);
+      if (!ref.mounted) return;
+    }
+    ref.read(environmentVerificationProvider).refresh();
+    await (reload ? refresh() : refreshObservation());
+  }
+
   Future<void> selectService(String service) =>
       _run(() => _load(service: service));
-  Future<void> selectProfile(String? profile) =>
-      _run(() => _load(profile: profile, selectProfile: true));
+  Future<void> selectProfile(String? profile) => _run(() async {
+    if (profile != null && !state.profiles.contains(profile)) {
+      throw MessageException(currentAppLocalizations.macEnvInvalid(profile));
+    }
+    await (await _controller).savePrefs(
+      state.prefs.copyWith(chromeProfile: profile),
+    );
+    _invalidateBrowser();
+    _lastAutoSyncedKey = null;
+    await _load();
+  });
 
   Future<void> applyRegion(EnvironmentRegion region) =>
       applyProfile(EnvironmentProfile.fromRegion(region));
 
-  Future<void> applyProfile(EnvironmentProfile profile) => _run(
-    () async {
-      await (await _controller).applyProfile(
-        profile,
-        chromeProfile: state.profile,
-        chromeLanguageMode: state.prefs.chromeLanguageMode,
-      );
-      _appliedProfile = profile;
-      _resetObservation();
-      unawaited(refreshObservation());
-    },
-    reload: true,
-    notice: () => _doneWithReminder(currentAppLocalizations.done),
-  );
+  Future<void> applyProfile(EnvironmentProfile profile) async {
+    if (state.busy) return;
+    await _run(
+      () async {
+        _invalidateBrowser();
+        await (await _controller).applyProfile(
+          profile,
+          chromeProfile: state.profile,
+          chromeLanguageMode: state.prefs.chromeLanguageMode,
+        );
+        _appliedProfile = profile;
+        _resetObservation();
+        unawaited(refreshObservation());
+      },
+      reload: true,
+      notice: () => _doneWithReminder(currentAppLocalizations.done),
+    );
+    if (ref.mounted && state.error == null) await _verifyIfReady(profile);
+  }
 
   Future<void> syncToExitIp() async {
     if (state.detectedExitProfile == null) {
@@ -566,8 +692,11 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
     final before = state.snapshot;
     return _run(
       () async {
-        await (await _controller).restore(exactKey: exactKey);
-        _resetObservation();
+        try {
+          await (await _controller).restore(exactKey: exactKey);
+        } finally {
+          _resetObservation();
+        }
         unawaited(refreshObservation());
       },
       reload: true,
@@ -593,15 +722,113 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
     state = state.activity(busy: true, results: results);
   });
 
-  Future<void> openBrowser() => _run(
-    () => ref
-        .read(browserLanguageVerifierProvider)
-        .open(
-          state.snapshot?.targetRegion,
-          profile: _browserProfile,
-          chromeProfile: state.profile,
-        ),
-  );
+  void _compareBrowserSettings(EnvironmentSnapshot snapshot) {
+    if (!_browserAttempted) return;
+    final old = state.snapshot;
+    final profile = state.profile;
+    final key = 'chrome:$profile';
+    if (old?.currentTimezone != snapshot.currentTimezone ||
+        old?.currentLanguage != snapshot.currentLanguage ||
+        old?.chromeManaged != snapshot.chromeManaged ||
+        !listEquals(
+          old?.values['chromePolicy'] as List?,
+          snapshot.values['chromePolicy'] as List?,
+        ) ||
+        (profile != null &&
+            snapshot.values.containsKey(key) &&
+            old?.values.containsKey(key) == true &&
+            old?.values[key] != snapshot.values[key])) {
+      _invalidateBrowser();
+    }
+  }
+
+  Future<void> setAutoVerifyBrowser(bool value) async {
+    if (state.busy || ref.read(safeModeProvider)) return;
+    await _savePrefs(state.prefs.copyWith(autoVerifyBrowser: value));
+    if (!ref.mounted || state.prefs.autoVerifyBrowser != value) return;
+    if (!value) {
+      if (_automaticCheck && state.checkingBrowser) _invalidateBrowser();
+      return;
+    }
+    if (state.browserCheck == null && !state.checkingBrowser) {
+      _browserAttempted = false;
+    }
+    await _verifyIfReady(
+      state.prefs.enabled
+          ? state.detectedExitProfile
+          : _browserProfile ?? state.detectedExitProfile,
+    );
+  }
+
+  Future<void> _verifyManualEnvironment() async {
+    if (!_running || state.busy || ref.read(safeModeProvider)) return;
+    await _run(_load);
+    if (ref.mounted && state.error == null && !state.prefs.enabled) {
+      await _verifyIfReady(_browserProfile);
+    }
+  }
+
+  Future<void> _verifyIfReady(EnvironmentProfile? profile) async {
+    if (profile == null ||
+        _exiting ||
+        !_running ||
+        state.busy ||
+        !state.prefs.autoVerifyBrowser ||
+        _browserAttempted ||
+        ref.read(safeModeProvider) ||
+        state.cutOff != null ||
+        state.snapshot?.matchesEditableSettings(
+              profile,
+              mode: state.prefs.chromeLanguageMode,
+              chromeProfile: state.profile,
+            ) !=
+            true) {
+      return;
+    }
+    try {
+      await _openBrowser(automatic: true, target: profile);
+    } catch (error) {
+      if (ref.mounted) state = state.copyWith(error: error.toString());
+    }
+  }
+
+  Future<void> openBrowser() => _run(() => _openBrowser(automatic: false));
+
+  Future<void> _openBrowser({
+    required bool automatic,
+    EnvironmentProfile? target,
+  }) async {
+    _automaticCheck = automatic;
+    _browserAttempted = true;
+    final id = ++_browserId;
+    state = state.copyWith(checkingBrowser: true, browserCheck: null);
+    try {
+      await ref
+          .read(browserLanguageVerifierProvider)
+          .open(
+            state.snapshot?.targetRegion,
+            profile: target ?? state.detectedExitProfile ?? _browserProfile,
+            background: automatic,
+            chromeProfile: state.profile,
+            preferChrome: state.profiles.isNotEmpty,
+            onResult: (check) {
+              if (!ref.mounted || id != _browserId) return;
+              state = state.copyWith(
+                checkingBrowser: false,
+                browserCheck: check,
+                error: check == null
+                    ? currentAppLocalizations.timeout
+                    : state.error,
+              );
+            },
+          );
+    } catch (_) {
+      if (ref.mounted && id == _browserId) {
+        state = state.copyWith(checkingBrowser: false);
+        rethrow;
+      }
+    }
+  }
 
   EnvironmentProfile? get _browserProfile {
     final snapshot = state.snapshot;
@@ -673,11 +900,43 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
     );
   }
 
-  void openAiExitGroup() {
-    ref
-        .read(proxiesActionProvider.notifier)
-        .updateCurrentGroupName(aiGuardGroupName);
-    ref.read(currentPageLabelProvider.notifier).toPage(PageLabel.proxies);
+  Future<void> changeAiExit(int profileId, String proxyName) async {
+    bool active() =>
+        ref.mounted &&
+        !_exiting &&
+        _running &&
+        !ref.read(safeModeProvider) &&
+        ref.read(aiGuardActiveProvider) &&
+        ref.read(currentProfileProvider)?.id == profileId;
+    if (state.busy || !active()) return;
+    final group = ref.read(groupsProvider).getGroup(aiGuardGroupName);
+    if (group == null ||
+        group.type != GroupType.Selector ||
+        group.now == proxyName ||
+        !group.all.any(
+          (item) =>
+              item.name == proxyName &&
+              (proxyName == 'REJECT' || isAiExitNode(item)),
+        )) {
+      return;
+    }
+    final proxies = ref.read(proxiesActionProvider.notifier);
+    await _run(() async {
+      _resetObservation(resetBrowser: false);
+      await proxies.changeProxy(
+        groupName: aiGuardGroupName,
+        proxyName: proxyName,
+      );
+      if (active()) await proxies.updateGroups();
+    });
+    if (!active()) return;
+    // Only the Core's selection can confirm the switch. A profile pick is optimistic.
+    final selected = ref.read(groupsProvider).getGroup(aiGuardGroupName)?.now;
+    if (selected != proxyName) {
+      state = state.copyWith(error: currentAppLocalizations.macEnvExitPending);
+    }
+    ref.read(environmentVerificationProvider).refresh();
+    await refreshObservation();
   }
 
   /// With the TUN gone, Claude would reach out directly: it is killed now
@@ -747,7 +1006,6 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
       }
       return;
     }
-    if (!ref.read(guardNetworkChecksProvider).ipv6Off) disableIpv6();
     if (_running) await refreshObservation();
   }
 
@@ -767,8 +1025,13 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
       .read(patchClashConfigProvider.notifier)
       .update((config) => config.copyWith.tun(enable: true));
 
-  Future<void> setChromeLanguageMode(ChromeLanguageMode mode) =>
-      _savePrefs(state.prefs.copyWith(chromeLanguageMode: mode));
+  Future<void> setChromeLanguageMode(ChromeLanguageMode mode) async {
+    await _savePrefs(state.prefs.copyWith(chromeLanguageMode: mode));
+    if (state.prefs.chromeLanguageMode == mode) {
+      _invalidateBrowser();
+      _lastAutoSyncedKey = null;
+    }
+  }
 
   Future<void> setHomeTimezone(String zone) => _run(() async {
     final controller = await _controller;
@@ -784,20 +1047,75 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
       .read(coreHandlerProvider)
       .getConnectionsWith((connections) => connections);
 
+  Future<void> refreshTraffic({required bool scanApps}) async {
+    if (_sampling || _exiting || state.busy || state.observing) return;
+    final running = _running && state.cutOff == null;
+    if (!running && !scanApps) return;
+    final id = _observationId;
+    final scanId = _appScanId;
+    _sampling = true;
+    try {
+      final sample = await ref
+          .read(aiExitObserverProvider)
+          .sampleAiConnections(
+            proxyRunning: running,
+            readConnections: _connections,
+          );
+      if (!ref.mounted || _exiting || id != _observationId) return;
+      List<MacProcess>? apps;
+      String? scanError;
+      if (scanApps) {
+        try {
+          apps = await (await _controller).adapter.detectAiProcesses();
+        } catch (error) {
+          apps = const [];
+          scanError = error.toString();
+        }
+      }
+      if (!ref.mounted ||
+          _exiting ||
+          id != _observationId ||
+          scanId != _appScanId ||
+          running != (_running && state.cutOff == null)) {
+        return;
+      }
+      state = state.copyWith(
+        liveSample: sample,
+        aiProcesses: apps,
+        error: scanError ?? state.error,
+      );
+    } catch (error) {
+      if (ref.mounted &&
+          !_exiting &&
+          id == _observationId &&
+          scanId == _appScanId) {
+        state = state.copyWith(
+          liveSample: AiRouteSample(error: error.toString()),
+        );
+      }
+    } finally {
+      _sampling = false;
+    }
+  }
+
   Future<void> refreshObservation() async {
     if (state.observing) return;
     final id = ++_observationId;
-    state = state.copyWith(observing: true);
+    state = state.copyWith(observing: true, dnsPath: null);
     try {
-      final result = await ref
-          .read(aiExitObserverProvider)
-          .observe(
-            proxyRunning: ref.read(runTimeProvider) != null,
-            mixedPort: ref.read(patchClashConfigProvider).mixedPort,
-            readConnections: _connections,
-          );
+      final (result, path, _) = await (
+        ref
+            .read(aiExitObserverProvider)
+            .observe(
+              proxyRunning: _running,
+              mixedPort: ref.read(patchClashConfigProvider).mixedPort,
+              readConnections: _connections,
+            ),
+        _readDnsPath(),
+        _scanProxies(),
+      ).wait;
       if (ref.mounted && id == _observationId) {
-        state = state.copyWith(observation: result);
+        state = state.copyWith(observation: result, dnsPath: path);
       }
     } catch (error) {
       if (ref.mounted && id == _observationId) {
@@ -862,15 +1180,33 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
         _asking) {
       return;
     }
+    final mode = state.prefs.chromeLanguageMode;
+    final picked = mode == ChromeLanguageMode.profile ? state.profile : null;
     final key =
-        '${profile.countryCode}|${profile.timezone}|${profile.language}';
-    if (_lastAutoSyncedKey == key) return;
-    final snapshot = await (await _controller).current();
-    if (!ref.mounted || id != _geoId || state.busy || _asking) return;
+        '${profile.countryCode}|${profile.timezone}|${profile.language}|${profile.exitIp}|$mode|$picked';
+    final snapshot = await (await _controller).current(chromeProfile: picked);
+    if (!ref.mounted ||
+        id != _geoId ||
+        state.busy ||
+        _asking ||
+        !state.prefs.enabled ||
+        mode != state.prefs.chromeLanguageMode ||
+        (mode == ChromeLanguageMode.profile && picked != state.profile)) {
+      return;
+    }
+    _compareBrowserSettings(snapshot);
     state = state.copyWith(snapshot: snapshot);
-    if (snapshot.matches(profile)) return;
+    if (snapshot.matchesEditableSettings(
+      profile,
+      mode: mode,
+      chromeProfile: picked,
+    )) {
+      await _verifyIfReady(profile);
+      return;
+    }
+    if (_lastAutoSyncedKey == key) return;
     _lastAutoSyncedKey = key;
-    unawaited(_askThenApply(profile, snapshot));
+    unawaited(_askThenApply(profile, snapshot, id, key));
   }
 
   /// The guard never changes the system unasked. A refusal holds for this
@@ -879,24 +1215,57 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
   Future<void> _askThenApply(
     EnvironmentProfile exit,
     EnvironmentSnapshot now,
+    int id,
+    String key,
   ) async {
     _asking = true;
     try {
+      final strings = currentAppLocalizations;
       final agreed = await ref
           .read(guardPromptsProvider)
           .confirmChange(
             exit,
             guardChangeTo(now, exit),
             home: state.prefs.homeTimezone ?? now.currentTimezone,
+            detail: now.chromeManaged
+                ? (strings.macEnvChromeLanguage, strings.macEnvChromeManaged)
+                : state.prefs.chromeLanguageMode == ChromeLanguageMode.policy
+                ? (strings.macEnvChromeMode, strings.macEnvChromePolicy)
+                : state.profile == null
+                ? null
+                : (strings.macEnvProfile, state.profile!),
           );
-      if (!agreed || !ref.mounted || !state.prefs.enabled || !_running) return;
-      if (state.busy) {
+      if (!ref.mounted ||
+          _exiting ||
+          !state.prefs.enabled ||
+          !_running ||
+          ref.read(safeModeProvider) ||
+          _lastAutoSyncedKey != key) {
+        return;
+      }
+      if (state.busy || id != _geoId || state.detectedExitProfile != exit) {
         _lastAutoSyncedKey = null;
         return;
       }
+      if (!agreed) return;
       await applyProfile(exit);
+      if (ref.mounted && state.error != null) _lastAutoSyncedKey = null;
     } finally {
       _asking = false;
+    }
+  }
+
+  Future<MacDnsPath> _readDnsPath() async {
+    try {
+      final running = _running;
+      final core = ref.read(coreHandlerProvider);
+      final adapter = (await _controller).adapter;
+      return await observeMacDnsPath(
+        adapter,
+        readCore: running ? core.networkSnapshot : null,
+      );
+    } catch (_) {
+      return const MacDnsPath();
     }
   }
 
@@ -906,20 +1275,31 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
     try {
       final controller = await _controller;
       final config = ref.read(patchClashConfigProvider);
+      final observationId = _observationId;
+      final scanId = ++_proxyScanId;
+      final path = await _readDnsPath();
+      if (!ref.mounted) return;
       final report = await ref
           .read(macDiagnosticsServiceProvider)
           .run(
             proxyRunning: ref.read(runTimeProvider) != null,
             mixedPort: config.mixedPort,
-            tunEnabled: config.tun.enable,
+            dnsPath: path,
+            readQueries: () => ref.read(dnsQueriesProvider).list,
             systemProxyEnabled: ref.read(networkSettingProvider).systemProxy,
             adapter: controller.adapter,
             readSnapshot: controller.current,
             activeExitProfile: state.detectedExitProfile,
-            currentDns: state.dns,
+            browserCheck: state.browserCheck,
             readConnections: _connections,
           );
-      if (ref.mounted) state = state.copyWith(diagnostics: report);
+      if (ref.mounted && observationId == _observationId) {
+        state = state.copyWith(
+          diagnostics: report,
+          dnsPath: path,
+          proxies: scanId == _proxyScanId ? report.proxies : null,
+        );
+      }
     } catch (error) {
       if (ref.mounted) state = state.copyWith(error: error.toString());
     } finally {
@@ -927,14 +1307,61 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
     }
   }
 
-  Future<void> scanProcesses() => _run(() async {
+  Future<void> _scanProxies() async {
+    final id = ++_proxyScanId;
+    var proxies = const MacProxyObservation(available: false);
+    try {
+      proxies = await (await _controller).adapter.observeProxies();
+    } catch (_) {}
+    if (ref.mounted && id == _proxyScanId) {
+      state = state.copyWith(proxies: proxies);
+    }
+  }
+
+  Future<void> _readProcesses() async {
+    _appScanId++;
     final adapter = (await _controller).adapter;
-    final (apps, conflicts) = await (
-      adapter.detectRunningAiApps(),
-      adapter.detectConflictProxyApps(),
-    ).wait;
-    state = state.copyWith(runningAiApps: apps, conflictProxyApps: conflicts);
+    try {
+      final (apps, _) = await (
+        adapter.detectAiProcesses(),
+        _scanProxies(),
+      ).wait;
+      state = state.copyWith(aiProcesses: apps);
+    } catch (_) {
+      state = state.copyWith(aiProcesses: const []);
+      rethrow;
+    }
+  }
+
+  Future<void> scanProcesses() => _run(_readProcesses);
+
+  Future<void> revealProcess(MacProcess process) => _run(() async {
+    await (await _controller).adapter.revealProcess(process);
   });
+
+  Future<void> forceQuitProcess(MacProcess process) => _run(() async {
+    final strings = currentAppLocalizations;
+    if (!process.canQuit || ref.read(safeModeProvider)) {
+      throw MessageException(strings.macEnvProcessProtected);
+    }
+    if (!state.aiProcesses.contains(process) &&
+        !state.proxies.processes.contains(process)) {
+      throw MessageException(strings.macEnvProcessChanged);
+    }
+    _appScanId++;
+    try {
+      await (await _controller).adapter.forceQuitProcess(process);
+      if (state.proxies.processes.contains(process)) {
+        state = state.copyWith(diagnostics: null);
+      }
+      if (process.label == 'Google Chrome') {
+        _invalidateBrowser();
+        _browserAttempted = true;
+      }
+    } finally {
+      await _readProcesses();
+    }
+  }, notice: () => currentAppLocalizations.done);
 
   Future<void> openCleanIpCheck() => _run(
     () =>

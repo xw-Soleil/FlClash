@@ -171,6 +171,11 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
         final proxiesLayout = ref.watch(
           proxiesStyleSettingProvider.select((state) => state.layout),
         );
+        final singleColumn = ref.watch(
+          proxiesStyleSettingProvider.select(
+            (state) => state.singleColumnGroups,
+          ),
+        );
         final isSearching = ref.watch(
           queryProvider(
             QueryTag.proxies,
@@ -188,12 +193,12 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
               final gap = cardSpacingOf(context, viewMode);
               final margin = context.listInsets.margin;
               final width = max(maxWidth - margin * 2, 0.0);
-              final groupColumns = viewMode == ViewMode.mobile
+              final groupColumns = viewMode == ViewMode.mobile || singleColumn
                   ? 1
-                  : ((width + gap) / (_groupMinWidth + gap)).floor().clamp(
-                      1,
-                      _groupMaxColumns,
-                    );
+                  : ((width + gap) / (_groupMinWidth + gap))
+                        .floor()
+                        .clamp(1, min(_groupMaxColumns, max(groups.length, 1)))
+                        .toInt();
               final groupWidth =
                   (width - gap * (groupColumns - 1)) / groupColumns;
               final columns = getProxiesColumns(

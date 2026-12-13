@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:fl_clash/common/app_localizations.dart';
 import 'package:fl_clash/common/exception.dart';
+import 'package:fl_clash/features/mac_environment/mac_proxy_observation.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 
 enum EnvironmentRegion {
@@ -65,6 +66,7 @@ class EnvironmentProfile {
   final String? exitIp;
   final String? source;
   String get locale => language.replaceAll('-', '_');
+  List<String> get chromeLanguages => [language, language.split('-').first];
 
   factory EnvironmentProfile.fromRegion(EnvironmentRegion region) =>
       EnvironmentProfile(
@@ -241,11 +243,26 @@ class EnvironmentSnapshot {
   String? get targetCountryCode =>
       journal.countryCode ?? targetRegion?.countryCode;
 
-  bool matches(EnvironmentProfile profile) =>
-      currentTimezone == profile.timezone &&
-      currentLanguage == profile.language &&
-      values['locale'] == profile.locale &&
-      values['autoTimezone'] == false;
+  bool get chromeManaged => values['chromeManaged'] == true;
+
+  bool matchesEditableSettings(
+    EnvironmentProfile profile, {
+    ChromeLanguageMode mode = ChromeLanguageMode.policy,
+    String? chromeProfile,
+  }) {
+    if (currentTimezone != profile.timezone ||
+        currentLanguage != profile.language ||
+        values['locale'] != profile.locale ||
+        values['autoTimezone'] != false) {
+      return false;
+    }
+    if (chromeManaged) return true;
+    final expected = profile.chromeLanguages.join(',');
+    if (mode == ChromeLanguageMode.policy) {
+      return (values['chromePolicy'] as List?)?.join(',') == expected;
+    }
+    return chromeProfile == null || values['chrome:$chromeProfile'] == expected;
+  }
 
   ConsistencyCheckItem timezoneCheck(String? expectedTimezone) =>
       ConsistencyCheckItem(expected: expectedTimezone, actual: currentTimezone);
@@ -262,6 +279,25 @@ class ConsistencyCheckItem {
   bool? get matches => expected == null || actual == null || actual!.isEmpty
       ? null
       : expected == actual;
+}
+
+class BrowserCheck {
+  const BrowserCheck({
+    required this.acceptLanguage,
+    required this.languages,
+    required this.timezone,
+    required this.chrome,
+  });
+
+  final String acceptLanguage;
+  final List<String> languages;
+  final String timezone;
+  final bool chrome;
+
+  bool matches(String language, String zone) =>
+      acceptLanguage.toLowerCase() == language.toLowerCase() &&
+      languages.firstOrNull?.toLowerCase() == language.toLowerCase() &&
+      timezone == zone;
 }
 
 class DnsProbeResult {
@@ -283,23 +319,33 @@ class EnvironmentRecoveryReport {
   bool get ok => steps.every((step) => step.error == null);
 }
 
+bool validChromeProfile(String name) =>
+    RegExp(r'^(Default|Profile [0-9]+)$').hasMatch(name);
+
 enum ChromeLanguageMode { policy, profile }
 
 class EnvironmentGuardPrefs {
   const EnvironmentGuardPrefs({
     this.enabled = false,
+    this.autoVerifyBrowser = false,
     this.chromeLanguageMode = ChromeLanguageMode.policy,
+    this.chromeProfile,
     this.homeTimezone,
   });
 
   factory EnvironmentGuardPrefs.fromJson(Map<String, dynamic> json) =>
       EnvironmentGuardPrefs(
         enabled: json['enabled'] == true,
+        autoVerifyBrowser: json['autoVerifyBrowser'] == true,
         chromeLanguageMode:
             ChromeLanguageMode.values
                 .where((mode) => mode.name == json['chromeLanguageMode'])
                 .firstOrNull ??
             ChromeLanguageMode.policy,
+        chromeProfile: switch (json['chromeProfile']) {
+          final String name when validChromeProfile(name) => name,
+          _ => null,
+        },
         homeTimezone: switch (json['homeTimezone']) {
           final String zone when validTimezone(zone) => zone,
           _ => null,
@@ -307,25 +353,37 @@ class EnvironmentGuardPrefs {
       );
 
   final bool enabled;
+  final bool autoVerifyBrowser;
   final ChromeLanguageMode chromeLanguageMode;
+  final String? chromeProfile;
 
   /// Where a restore puts the time zone. Kept apart from the journal, which
   /// would take a zone another proxy app had set for the user's own.
   final String? homeTimezone;
 
+  static const _keep = Object();
+
   EnvironmentGuardPrefs copyWith({
+    Object? chromeProfile = _keep,
     bool? enabled,
+    bool? autoVerifyBrowser,
     ChromeLanguageMode? chromeLanguageMode,
     String? homeTimezone,
   }) => EnvironmentGuardPrefs(
     enabled: enabled ?? this.enabled,
+    autoVerifyBrowser: autoVerifyBrowser ?? this.autoVerifyBrowser,
+    chromeProfile: identical(chromeProfile, _keep)
+        ? this.chromeProfile
+        : chromeProfile as String?,
     chromeLanguageMode: chromeLanguageMode ?? this.chromeLanguageMode,
     homeTimezone: homeTimezone ?? this.homeTimezone,
   );
 
   Map<String, Object?> toJson() => {
     'enabled': enabled,
+    if (autoVerifyBrowser) 'autoVerifyBrowser': true,
     'chromeLanguageMode': chromeLanguageMode.name,
+    'chromeProfile': ?chromeProfile,
     'homeTimezone': ?homeTimezone,
   };
 }
@@ -337,21 +395,18 @@ class GuardNetworkChecks {
     this.systemProxy = false,
     this.guarded = false,
     this.aiExit,
+    this.aiExitPending = false,
   });
   final bool tun;
   final bool ipv6Off;
   final bool systemProxy;
 
-  /// The guard's rules are in force: the TUN, rule mode and the AI exit group.
+  /// Requested guard settings, independent of the running Core.
   final bool guarded;
 
-  /// The proxy picked in the AI exit group; null while it blocks AI traffic.
+  /// The Core has not yet reported the group's selection.
+  final bool aiExitPending;
   final String? aiExit;
-
-  /// Something hands the machine's traffic to the proxy. The system proxy
-  /// counts, though an app is free to ignore it where TUN leaves no choice.
-  bool get captured => tun || systemProxy;
-  bool get ok => captured && ipv6Off;
 }
 
 enum AiTraceTarget {
@@ -400,13 +455,28 @@ class AiExitTraceResult {
   bool get ok => stage == AiTraceStage.ok && (ip?.isNotEmpty ?? false);
 }
 
-class AiDirectConnectionItem {
-  const AiDirectConnectionItem({
+const aiAppLabels = {
+  'Claude': 'Claude',
+  'claude': 'Claude Code',
+  'ChatGPT': 'ChatGPT',
+  'codex': 'Codex',
+  'Codex': 'Codex',
+  'Cursor': 'Cursor',
+};
+
+enum AiRouteKind { proxy, direct, rejected, unknown }
+
+class AiRouteItem {
+  const AiRouteItem({
+    required this.kind,
+    this.iconPath,
     required this.host,
     required this.process,
     required this.rule,
     required this.chain,
   });
+  final AiRouteKind kind;
+  final String? iconPath;
   final String host;
   final String process;
   final String rule;
@@ -420,7 +490,9 @@ class AiRouteSample {
     this.directCount = 0,
     this.rejectedCount = 0,
     this.unknownCount = 0,
-    this.directItems = const [],
+    this.items = const [],
+    this.otherAppItems = const [],
+    this.sampledAt,
     this.error,
   });
   final bool sampled;
@@ -428,7 +500,11 @@ class AiRouteSample {
   final int directCount;
   final int rejectedCount;
   final int unknownCount;
-  final List<AiDirectConnectionItem> directItems;
+  final List<AiRouteItem> items;
+  final List<AiRouteItem> otherAppItems;
+  final DateTime? sampledAt;
+  Iterable<AiRouteItem> get directItems =>
+      items.where((item) => item.kind == AiRouteKind.direct).take(20);
   final String? error;
   int get total => proxyCount + directCount + rejectedCount + unknownCount;
   bool get hasDirectLeak => directCount > 0;
@@ -476,14 +552,15 @@ class MacDiagnosticReport {
     required this.startedAt,
     required this.durationMs,
     required this.checks,
-    required this.conflictProcesses,
+    required this.proxies,
     required this.findings,
     required this.scrubbedText,
   });
   final DateTime startedAt;
   final int durationMs;
   final List<DiagnosticCheckItem> checks;
-  final List<String> conflictProcesses;
+  final MacProxyObservation proxies;
+  List<String> get conflictProcesses => proxies.conflicts;
   final List<String> findings;
   final String scrubbedText;
 }

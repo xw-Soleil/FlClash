@@ -565,8 +565,6 @@ class DashboardSwitch extends StatelessWidget {
   }
 }
 
-/// A row holding one setting behind a switch: a cookie-6 icon container while
-/// it is on, a plain circle while it is off.
 class DashboardSwitchRow extends StatelessWidget {
   const DashboardSwitchRow({
     super.key,
@@ -642,13 +640,13 @@ class DashboardSwitchRow extends StatelessWidget {
               child: value
                   ? ShapeBadge(
                       key: const ValueKey(true),
-                      shape: MaterialShapes.cookie6Sided,
-                      color: colorScheme.primary,
+                      shape: MaterialShapes.circle,
+                      color: Colors.transparent,
                       size: iconSize,
                       child: GlyphIcon(
                         glyph,
                         size: glyphSize,
-                        color: colorScheme.onPrimary,
+                        color: colorScheme.primary,
                       ),
                     )
                   : ShapeBadge(

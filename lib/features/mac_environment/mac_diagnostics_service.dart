@@ -2,8 +2,13 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:collection/collection.dart';
+import 'package:fl_clash/common/app_localizations.dart';
+import 'package:fl_clash/core/interface.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/mac_environment/ai_exit_observer.dart';
+import 'package:fl_clash/features/mac_environment/mac_dns_path.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_models.dart';
+import 'package:fl_clash/features/mac_environment/mac_proxy_observation.dart';
 import 'package:fl_clash/features/mac_environment/mac_settings_adapter.dart';
 import 'package:fl_clash/models/common.dart';
 
@@ -20,6 +25,46 @@ String scrubDiagnosticText(String raw) => raw
       ),
       (match) => '${match[1]}[redacted]',
     );
+
+Future<MacDnsPath> observeMacDnsPath(
+  MacSettingsAdapter adapter, {
+  Future<CoreNetworkSnapshot?> Function()? readCore,
+}) async {
+  Future<T?> attempt<T>(Future<T> Function() read) async {
+    try {
+      return await read().timeout(const Duration(seconds: 3));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  final (core, path) = await (
+    readCore == null ? Future<CoreNetworkSnapshot?>.value() : attempt(readCore),
+    attempt(adapter.readDnsPath),
+  ).wait;
+  return MacDnsPath(
+    core: core,
+    routes: path?.routes ?? const {},
+    plan: path?.plan,
+  );
+}
+
+String? _upstreamOf(String raw) {
+  if (raw.isEmpty) return null;
+  final uri = Uri.tryParse(raw.contains('://') ? raw : 'udp://$raw');
+  if (uri == null || uri.host.isEmpty) return null;
+  final scheme = uri.scheme;
+  if (!const {'udp', 'tcp', 'tls', 'https', 'quic', 'h3'}.contains(scheme)) {
+    return null;
+  }
+  final ip = InternetAddress.tryParse(uri.host);
+  if (ip == null) return scheme.toUpperCase();
+  return Uri(
+    scheme: scheme,
+    host: ip.address,
+    port: uri.hasPort ? uri.port : null,
+  ).toString();
+}
 
 typedef _Finding = (DiagnosticStatus, String, String?);
 
@@ -66,16 +111,147 @@ class MacDiagnosticsService {
     );
   }
 
+  Future<_Finding> _dnsCheck({
+    required MacSettingsAdapter adapter,
+    required MacDnsPath path,
+    required bool running,
+    required DateTime started,
+    required Future<AiExitObservation> observation,
+    required List<DnsQuery> Function() readQueries,
+  }) async {
+    final strings = currentAppLocalizations;
+    const host = 'example.com';
+    final results = await adapter.testDnsResolution(const [], host: host);
+    final system = results.where((probe) => probe.server.isEmpty).firstOrNull;
+    final answers = system?.answers ?? const <String>[];
+    final detail = [
+      'macOS · ${path.routes.isEmpty ? strings.macEnvDnsUnverified : path.detail}',
+      if (running && path.hasSecondary) strings.macEnvDnsPriority,
+      if (path.core case final core?)
+        '${strings.core} · ${core.tun ? core.device : strings.disabled} · DNS ${core.resolvers.join(", ")}',
+      '$host · ${answers.isEmpty ? strings.macEnvDnsFailed : answers.join(", ")}',
+    ];
+    if (system == null || system.error != null || answers.isEmpty) {
+      return (
+        DiagnosticStatus.error,
+        strings.macEnvDnsFailed,
+        detail.join('\n'),
+      );
+    }
+    if (!running) {
+      return (
+        DiagnosticStatus.skipped,
+        strings.macEnvDnsUnverified,
+        detail.join('\n'),
+      );
+    }
+    if (timeout > const Duration(milliseconds: 250)) {
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+    }
+    // Reserve time for the independent TUN probe even when an AI site stalls.
+    final remaining = timeout * .7 - DateTime.now().difference(started);
+    if (remaining > Duration.zero) {
+      try {
+        await observation.timeout(remaining);
+      } catch (_) {
+        // AI probe failures are reported by the separate AI path check.
+      }
+    }
+    final queries = readQueries().reversed.where(
+      (query) =>
+          !query.time.isBefore(started) &&
+          !query.time.isAfter(DateTime.now()) &&
+          (query.type == 'A' || query.type == 'AAAA'),
+    );
+    var linked = false;
+    for (final name in [
+      host,
+      for (final target in AiTraceTarget.values) target.host,
+    ]) {
+      final matches = queries.where(
+        (query) =>
+            query.domain.toLowerCase().replaceFirst(RegExp(r'\.$'), '') ==
+                name &&
+            (name != host || query.initiator == DnsQueryInitiator.app),
+      );
+      final fresh = matches.firstWhereOrNull(
+        (q) =>
+            !q.cached &&
+            !q.isFailed &&
+            (name != host || q.answers.any(answers.contains)) &&
+            _upstreamOf(q.upstream) != null,
+      );
+      if (name == host && fresh != null) linked = true;
+      final event = fresh ?? matches.firstOrNull;
+      final result = event == null
+          ? strings.macEnvDnsNoRecord
+          : event.isFailed
+          ? strings.error
+          : event.cached
+          ? strings.cache
+          : _upstreamOf(event.upstream) ?? strings.unknown;
+      detail.add('$name · ${strings.upstream} · $result');
+    }
+    // Capture system lookup evidence before our own TUN query can add events.
+    final probe = path.probeServer == null
+        ? null
+        : await adapter.probeTunDns(path);
+    var comparable = true;
+    var matchesFakeIpRange = false;
+    if (probe != null) {
+      final systemV4 = answers
+          .where(
+            (ip) =>
+                InternetAddress.tryParse(ip)?.type == InternetAddressType.IPv4,
+          )
+          .toSet();
+      final tunV4 = probe.answers.toSet();
+      final valid =
+          probe.error == null && tunV4.isNotEmpty && systemV4.isNotEmpty;
+      comparable = valid && const SetEquality<String>().equals(systemV4, tunV4);
+      matchesFakeIpRange =
+          comparable &&
+          systemV4.length == answers.toSet().length &&
+          systemV4.every((ip) => ip.startsWith('198.18.'));
+      detail.add(
+        'TUN · ${probe.server} · ${tunV4.isEmpty ? strings.unknown : tunV4.join(", ")}',
+      );
+      detail.add(
+        !valid
+            ? strings.macEnvDnsProbeFailed
+            : comparable
+            ? strings.macEnvDnsProbeSame
+            : strings.macEnvDnsProbeMismatch,
+      );
+    }
+    detail.add(strings.macEnvBrowserDnsUnknown);
+    if (matchesFakeIpRange && !linked) {
+      return (
+        DiagnosticStatus.warning,
+        strings.macEnvDnsFakeIp,
+        detail.join('\n'),
+      );
+    }
+    return linked && path.verified && comparable
+        ? (DiagnosticStatus.ok, strings.macEnvDnsResolved, detail.join('\n'))
+        : (
+            DiagnosticStatus.warning,
+            strings.macEnvDnsPartial,
+            detail.join('\n'),
+          );
+  }
+
   Future<MacDiagnosticReport> run({
     required bool proxyRunning,
     required int? mixedPort,
-    required bool tunEnabled,
+    required MacDnsPath dnsPath,
     required bool systemProxyEnabled,
     required MacSettingsAdapter adapter,
     EnvironmentSnapshot? snapshot,
     EnvironmentProfile? activeExitProfile,
+    BrowserCheck? browserCheck,
     Future<EnvironmentSnapshot> Function()? readSnapshot,
-    required List<String>? currentDns,
+    required List<DnsQuery> Function() readQueries,
     required Future<List<TrackerInfo>> Function() readConnections,
   }) async {
     final startedAt = DateTime.now();
@@ -85,11 +261,12 @@ class MacDiagnosticsService {
       mixedPort: mixedPort,
       readConnections: readConnections,
     );
-    var conflicts = <String>[];
+    var proxies = const MacProxyObservation(available: false);
     final checks = await Future.wait([
       _check(DiagnosticCheckId.corePorts, () async {
+        final core = dnsPath.core;
         final detail =
-            'mixedPort=$mixedPort; TUN=$tunEnabled; systemProxy=$systemProxyEnabled';
+            'mixedPort=$mixedPort; TUN=${core?.tun ?? "?"}; Core IPv6 off=${core?.ipv6Off ?? "?"}; systemProxySetting=$systemProxyEnabled';
         if (!proxyRunning) {
           return (DiagnosticStatus.skipped, 'Core stopped', detail);
         }
@@ -97,10 +274,12 @@ class MacDiagnosticsService {
           return (DiagnosticStatus.error, 'Invalid mixed port', detail);
         }
         await _checkPort(mixedPort, timeout);
-        return !tunEnabled && !systemProxyEnabled
+        return core == null || !core.tun && !systemProxyEnabled
             ? (
                 DiagnosticStatus.warning,
-                'Neither system proxy nor TUN is enabled',
+                core == null
+                    ? currentAppLocalizations.macEnvDnsUnverified
+                    : 'Neither system proxy nor TUN is enabled',
                 detail,
               )
             : (DiagnosticStatus.ok, 'Local proxy reachable', detail);
@@ -127,7 +306,11 @@ class MacDiagnosticsService {
         if (result.traces.values.any((trace) => !trace.ok)) {
           return (DiagnosticStatus.error, 'AI trace failed', detail);
         }
-        if (!routes.sampled || result.hasIpDrift || routes.unknownCount > 0) {
+        if (!routes.sampled ||
+            result.hasIpDrift ||
+            routes.unknownCount > 0 ||
+            routes.rejectedCount > 0 ||
+            routes.proxyCount == 0) {
           return (
             DiagnosticStatus.warning,
             'AI path changed or unverified',
@@ -136,43 +319,27 @@ class MacDiagnosticsService {
         }
         return (DiagnosticStatus.ok, 'AI paths verified', detail);
       }),
-      _check(DiagnosticCheckId.dns, () async {
-        final results = await adapter.testDnsResolution(currentDns ?? const []);
-        final system = results
-            .where((probe) => probe.server.isEmpty)
-            .firstOrNull;
-        final detail = results
-            .map(
-              (probe) =>
-                  '${probe.server.isEmpty ? 'system' : probe.server}: ${probe.error ?? probe.answers.join(', ')}',
-            )
-            .join('; ');
-        if (system == null ||
-            results.any(
-              (probe) => probe.error != null || probe.answers.isEmpty,
-            )) {
-          return (DiagnosticStatus.error, 'DNS lookup failed', detail);
-        }
-        if (results.any(
-          (probe) => !probe.answers.any(system.answers.contains),
-        )) {
-          return (
-            DiagnosticStatus.warning,
-            'System and configured DNS answers differ',
-            detail,
-          );
-        }
-        return (DiagnosticStatus.ok, 'DNS resolved', detail);
-      }),
+      _check(
+        DiagnosticCheckId.dns,
+        () => _dnsCheck(
+          path: dnsPath,
+          adapter: adapter,
+          running: proxyRunning,
+          started: startedAt,
+          observation: observation,
+          readQueries: readQueries,
+        ),
+      ),
       _check(DiagnosticCheckId.conflicts, () async {
-        conflicts = await adapter.detectConflictProxyApps();
-        return conflicts.isEmpty
-            ? (DiagnosticStatus.ok, 'No competing proxy detected', null)
-            : (
-                DiagnosticStatus.warning,
-                'Competing proxy software detected',
-                conflicts.join(', '),
-              );
+        final strings = currentAppLocalizations;
+        proxies = await adapter.observeProxies().timeout(timeout);
+        final status =
+            proxies.confirmed.isNotEmpty && proxyRunning && systemProxyEnabled
+            ? DiagnosticStatus.error
+            : proxies.conflicts.isNotEmpty || !proxies.available
+            ? DiagnosticStatus.warning
+            : DiagnosticStatus.ok;
+        return (status, proxies.summary(strings), proxies.detail(strings));
       }),
       _check(DiagnosticCheckId.systemEnv, () async {
         final current = readSnapshot == null ? snapshot : await readSnapshot();
@@ -203,6 +370,26 @@ class MacDiagnosticsService {
             'exitTimezone: ${current.currentTimezone} ≠ ${activeExitProfile!.timezone}',
           );
         }
+        final language = activeExitProfile?.language ?? current.targetLanguage;
+        final zone = activeExitProfile?.timezone ?? current.targetTimezone;
+        final policy = current.values['chromePolicy'] as List?;
+        if (language != null &&
+            current.chromeManaged &&
+            policy?.firstOrNull != language) {
+          mismatches.add('ForcedLanguages');
+        }
+        if (browserCheck != null &&
+            language != null &&
+            zone != null &&
+            !browserCheck.matches(language, zone)) {
+          mismatches.add(currentAppLocalizations.macEnvMismatch);
+        }
+        if (activeExitProfile != null) {
+          if (current.currentLanguage != language) mismatches.add('languages');
+          if (current.values['locale'] != activeExitProfile.locale) {
+            mismatches.add('locale');
+          }
+        }
         final expected = {
           if (current.targetTimezone != null)
             'timezone': current.targetTimezone,
@@ -229,6 +416,14 @@ class MacDiagnosticsService {
           'languages=${current.values['languages']}',
           'locale=${current.values['locale']}',
           'pending=${current.journal.original.length}',
+          if (current.chromeManaged) 'ForcedLanguages=${policy?.join(", ")}',
+          if (browserCheck == null)
+            currentAppLocalizations.macEnvBrowserUnverified
+          else ...[
+            'Accept-Language=${browserCheck.acceptLanguage}',
+            'navigator.languages=${browserCheck.languages.join(", ")}',
+            'Intl.timeZone=${browserCheck.timezone}',
+          ],
           ...mismatches.toSet(),
         ].join('; ');
         return mismatches.isEmpty
@@ -264,7 +459,7 @@ class MacDiagnosticsService {
       startedAt: startedAt,
       durationMs: duration,
       checks: List.unmodifiable(checks),
-      conflictProcesses: List.unmodifiable(conflicts),
+      proxies: proxies,
       findings: List.unmodifiable(findings),
       scrubbedText: scrubDiagnosticText(text),
     );

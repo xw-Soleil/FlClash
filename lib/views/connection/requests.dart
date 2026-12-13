@@ -586,6 +586,12 @@ class _RequestsViewState extends ConsumerState<RequestsView>
             return _buildPage(
               body,
               split: split,
+              listWidth: split
+                  ? (width - RequestsDetailPane.minWidth).clamp(
+                      _minTableWidth,
+                      740.0,
+                    )
+                  : width,
               hasActive: hasActive,
               showsHttp: showsHttp,
               offersCapture: offersCapture,
@@ -662,15 +668,27 @@ class _RequestsViewState extends ConsumerState<RequestsView>
   Widget _buildPage(
     Widget body, {
     required bool split,
+    required double listWidth,
     required bool hasActive,
     required bool showsHttp,
     required bool offersCapture,
   }) {
     final mobile = ViewScope.isMobileOf(context);
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    final columns = !mobile && listWidth >= _minTableWidth && scale <= 1.25;
     final list = mobile
         ? body
-        : TrackerSelection(selected: _selected, onSelect: _select, child: body);
-    final header = _buildHeader(showsHttp: showsHttp);
+        : TrackerSelection(
+            selected: _selected,
+            onSelect: _select,
+            showColumns: columns,
+            child: body,
+          );
+    final header = _buildHeader(
+      showsHttp: showsHttp,
+      inline: !mobile && listWidth >= (showsHttp ? 490 : 388) * scale,
+      columns: columns && _segment == RequestsSegment.connections,
+    );
     return Scaffold(
       title: PageLabel.requests.label,
       searchState: AppBarSearchState(onSearch: _search),
@@ -679,13 +697,13 @@ class _RequestsViewState extends ConsumerState<RequestsView>
         hasActive: hasActive,
         offersCapture: offersCapture,
       ),
-      body: split ? _buildSplit(header, list) : list,
+      body: split ? _buildSplit(header, list, listWidth) : list,
     );
   }
 
   /// The bar spans both panes; the list keeps its header to itself, and the
   /// pane beside it starts level with the header.
-  Widget _buildSplit(Widget header, Widget list) {
+  Widget _buildSplit(Widget header, Widget list, double listWidth) {
     return Builder(
       builder: (context) {
         final barInset = MediaQuery.paddingOf(context).top;
@@ -693,7 +711,7 @@ class _RequestsViewState extends ConsumerState<RequestsView>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(
-              width: _listWidth,
+              width: listWidth,
               child: Padding(
                 padding: EdgeInsets.only(top: barInset),
                 child: Column(
@@ -732,39 +750,56 @@ class _RequestsViewState extends ConsumerState<RequestsView>
     );
   }
 
-  Widget _buildHeader({required bool showsHttp}) {
+  Widget _buildHeader({
+    required bool showsHttp,
+    required bool inline,
+    required bool columns,
+  }) {
+    final segments = [
+      (RequestsSegment.connections, context.appLocalizations.connections),
+      if (showsHttp) (RequestsSegment.http, 'HTTP'),
+      (RequestsSegment.dns, 'DNS'),
+    ];
+    final leading = inline
+        ? SegmentedControl<RequestsSegment>(
+            size: TonalButtonSize.section,
+            segments: segments,
+            value: _segment,
+            onChanged: _setSegment,
+          )
+        : null;
     return Padding(
       padding: const EdgeInsets.only(top: _headerTop, bottom: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 12,
+        spacing: inline ? 8 : 12,
         children: [
-          Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: context.listInsets.margin,
+          if (!inline)
+            Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: context.listInsets.margin,
+              ),
+              child: ConnectedButtonBar<RequestsSegment>(
+                segments: segments,
+                value: _segment,
+                onChanged: _setSegment,
+              ),
             ),
-            child: ConnectedButtonBar<RequestsSegment>(
-              segments: [
-                (
-                  RequestsSegment.connections,
-                  context.appLocalizations.connections,
-                ),
-                if (showsHttp) (RequestsSegment.http, 'HTTP'),
-                (RequestsSegment.dns, 'DNS'),
-              ],
-              value: _segment,
-              onChanged: _setSegment,
-            ),
-          ),
           switch (_segment) {
             RequestsSegment.connections => ConditionFilterRow(
               controller: _filters,
+              leading: leading,
             ),
             RequestsSegment.http => ConditionFilterRow(
               controller: _httpFilters,
+              leading: leading,
             ),
-            RequestsSegment.dns => ConditionFilterRow(controller: _dnsFilters),
+            RequestsSegment.dns => ConditionFilterRow(
+              controller: _dnsFilters,
+              leading: leading,
+            ),
           },
+          if (columns) RequestColumns.header(context),
         ],
       ),
     );
@@ -830,6 +865,6 @@ bool _showsHttp(PatchClashConfig state) => rsFeature && httpCapturing(state);
 
 bool _offersCapture(PatchClashConfig state) => rsFeature && state.mitm.enable;
 
-const _listWidth = 392.0;
+const _minTableWidth = 640.0;
 const _headerTop = 4.0;
-final _splitMinWidth = _listWidth + RequestsDetailPane.minWidth;
+final _splitMinWidth = _minTableWidth + RequestsDetailPane.minWidth;

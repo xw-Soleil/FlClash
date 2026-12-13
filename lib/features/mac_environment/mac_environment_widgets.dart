@@ -1,114 +1,79 @@
+import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:fl_clash/common/ai_guard_config.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/service_probe.dart';
+import 'package:fl_clash/enum/enum.dart' show FindProcessMode;
 import 'package:fl_clash/features/mac_environment/mac_environment_models.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_prompts.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_provider.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_status.dart';
+import 'package:fl_clash/features/mac_environment/mac_process.dart';
+import 'package:fl_clash/features/mac_environment/mac_service.dart';
 import 'package:fl_clash/l10n/l10n.dart';
+import 'package:fl_clash/models/models.dart' show GroupsExt;
+import 'package:fl_clash/providers/providers.dart'
+    show
+        delayProvider,
+        groupsProvider,
+        patchClashConfigProvider,
+        safeModeProvider;
 import 'package:fl_clash/providers/routed_probe.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 part 'widgets/advanced_cards.dart';
+part 'widgets/app_routes_card.dart';
 part 'widgets/checklist_card.dart';
 part 'widgets/diagnostics_card.dart';
 part 'widgets/exits_card.dart';
+part 'widgets/process_list.dart';
 part 'widgets/recovery_cards.dart';
+part 'widgets/service_card.dart';
 part 'widgets/status_card.dart';
 
-(Color fill, Color foreground, Color accent) _toneColors(
+(Color fill, Color foreground) _toneColors(
   ColorScheme colors,
   AiGuardTone tone,
 ) => switch (tone) {
-  AiGuardTone.protected => (
-    colors.successContainer,
-    colors.onSuccessContainer,
-    colors.success,
-  ),
-  AiGuardTone.attention => (
-    colors.warningContainer,
-    colors.onWarningContainer,
-    colors.warning,
-  ),
-  AiGuardTone.leak => (
-    colors.errorContainer,
-    colors.onErrorContainer,
-    colors.error,
-  ),
+  AiGuardTone.protected => (colors.successContainer, colors.onSuccessContainer),
+  AiGuardTone.attention => (colors.warningContainer, colors.onWarningContainer),
+  AiGuardTone.leak => (colors.errorContainer, colors.onErrorContainer),
   AiGuardTone.idle => (
     SurfaceLevel.block.colorOf(colors),
     colors.onSurfaceVariant,
-    colors.primary,
   ),
 };
 
-class _ElevatedCard extends StatelessWidget {
-  const _ElevatedCard({
-    required this.child,
-    this.side = BorderSide.none,
-    this.tint,
-    this.onPressed,
-  });
+class _GuardCard extends StatelessWidget {
+  const _GuardCard({this.onPressed, required this.child});
+
+  final VoidCallback? onPressed;
 
   final Widget child;
-  final BorderSide side;
-  final Color? tint;
-  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colorScheme;
-    final dark = colors.brightness == Brightness.dark;
-    final base = SurfaceLevel.card.colorOf(colors);
-    final surface = tint == null ? base : Color.alphaBlend(tint!, base);
-    final shape = AppShape.all(AppCorner.xl);
-    final shadows = dark
-        ? const [
-            BoxShadow(
-              color: Color(0x66000000),
-              offset: Offset(0, 1),
-              blurRadius: 2,
+    final fill = SurfaceLevel.card.colorOf(context.colorScheme);
+    final shape = AppShape.all(AppCorner.lg);
+    final body = Padding(padding: const EdgeInsets.all(16), child: child);
+    return SurfaceScope(
+      level: SurfaceLevel.card,
+      child: onPressed == null
+          ? DecoratedBox(
+              decoration: ShapeDecoration(color: fill, shape: shape),
+              child: body,
+            )
+          : PressSurface(
+              fill: fill,
+              shape: shape,
+              onPressed: onPressed,
+              child: body,
             ),
-            BoxShadow(
-              color: Color(0x70000000),
-              offset: Offset(0, 10),
-              blurRadius: 24,
-              spreadRadius: -6,
-            ),
-          ]
-        : const [
-            BoxShadow(
-              color: Color(0x0D000000),
-              offset: Offset(0, 1),
-              blurRadius: 2,
-            ),
-            BoxShadow(
-              color: Color(0x14000000),
-              offset: Offset(0, 8),
-              blurRadius: 22,
-              spreadRadius: -6,
-            ),
-          ];
-    final padded = Padding(padding: const EdgeInsets.all(20), child: child);
-    final content = onPressed == null
-        ? padded
-        : PressSurface(
-            fill: Colors.transparent,
-            shape: shape,
-            onPressed: onPressed,
-            childFills: true,
-            child: padded,
-          );
-    return DecoratedBox(
-      decoration: ShapeDecoration(
-        color: surface,
-        shape: side == BorderSide.none ? shape : shape.copyWith(side: side),
-        shadows: shadows,
-      ),
-      child: content,
     );
   }
 }
@@ -118,22 +83,21 @@ class _SectionHeader extends StatelessWidget {
     required this.glyph,
     required this.title,
     this.subtitle,
-    this.iconFill,
     this.iconColor,
+    this.minTitleHeight = 0,
     this.trailing = const [],
   });
 
   final Glyph glyph;
   final String title;
   final String? subtitle;
-  final Color? iconFill;
   final Color? iconColor;
+  final double minTitleHeight;
   final List<Widget> trailing;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colorScheme;
-    final fill = iconFill ?? SurfaceLevel.block.colorOf(colors);
     final fg = iconColor ?? colors.primary;
     return Wrap(
       alignment: WrapAlignment.spaceBetween,
@@ -141,40 +105,37 @@ class _SectionHeader extends StatelessWidget {
       runSpacing: 10,
       spacing: 12,
       children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 10,
-          children: [
-            DecoratedBox(
-              decoration: ShapeDecoration(
-                color: fill,
-                shape: AppShape.all(AppCorner.sm),
-              ),
-              child: SizedBox.square(
-                dimension: 32,
-                child: Center(child: GlyphIcon(glyph, size: 18, color: fg)),
-              ),
-            ),
-            Flexible(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    title,
-                    style: AppTextStyle.headline.of(context, emphasized: true),
-                  ),
-                  if (subtitle case final sub?)
+        ConstrainedBox(
+          constraints: BoxConstraints(minHeight: minTitleHeight),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 10,
+            children: [
+              GlyphIcon(glyph, size: 19, color: fg),
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                     Text(
-                      sub,
-                      style: AppTextStyle.footnote
-                          .of(context)
-                          .copyWith(color: colors.onSurfaceVariant),
+                      title,
+                      style: AppTextStyle.headline.of(
+                        context,
+                        emphasized: true,
+                      ),
                     ),
-                ],
+                    if (subtitle case final sub?)
+                      Text(
+                        sub,
+                        style: AppTextStyle.footnote
+                            .of(context)
+                            .copyWith(color: colors.onSurfaceVariant),
+                      ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         if (trailing.isNotEmpty)
           Wrap(
@@ -190,18 +151,20 @@ class _SectionHeader extends StatelessWidget {
 
 /// A block inside a card, one tone off the card itself.
 class _Block extends StatelessWidget {
-  const _Block({required this.child, this.padding = const EdgeInsets.all(14)});
+  const _Block({required this.child});
 
   final Widget child;
-  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: ShapeDecoration(
       color: SurfaceLevel.block.colorOf(context.colorScheme),
-      shape: AppShape.all(AppCorner.lg),
+      shape: AppShape.all(AppCorner.md),
     ),
-    child: Padding(padding: padding, child: child),
+    child: SurfaceScope(
+      level: SurfaceLevel.block,
+      child: Padding(padding: const EdgeInsets.all(14), child: child),
+    ),
   );
 }
 
@@ -273,6 +236,7 @@ class _AlertStrip extends StatelessWidget {
 
 class _SwitchRow extends StatelessWidget {
   const _SwitchRow({
+    this.detail,
     required this.title,
     required this.subtitle,
     required this.value,
@@ -281,6 +245,7 @@ class _SwitchRow extends StatelessWidget {
 
   final String title;
   final String subtitle;
+  final String? detail;
   final bool value;
   final ValueChanged<bool>? onChanged;
 
@@ -308,7 +273,21 @@ class _SwitchRow extends StatelessWidget {
             ],
           ),
         ),
-        Switch(value: value, onChanged: onChanged),
+        if (detail case final text?)
+          IconButton(
+            tooltip: context.appLocalizations.details(title),
+            icon: const GlyphIcon(AppGlyphs.info, size: 18),
+            onPressed: () => unawaited(
+              dialogs.showAlert(
+                title: title,
+                message: TextSpan(text: text),
+              ),
+            ),
+          ),
+        Semantics(
+          label: title,
+          child: Switch(value: value, onChanged: onChanged),
+        ),
       ],
     );
   }

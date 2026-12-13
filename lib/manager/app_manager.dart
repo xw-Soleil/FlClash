@@ -120,7 +120,8 @@ class AppEnvManager extends ConsumerWidget {
     if (safeMode) {
       return 'SAFE MODE';
     }
-    if (!globalState.isPre) {
+    if (!globalState.isPre ||
+        (kReleaseMode && system.isMacOS && globalState.appEnv == 'pre')) {
       return null;
     }
     return kDebugMode ? 'DEBUG' : globalState.appEnv.toUpperCase();

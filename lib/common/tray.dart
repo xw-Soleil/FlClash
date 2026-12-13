@@ -1,4 +1,5 @@
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -12,6 +13,56 @@ import 'keyboard.dart';
 import 'provider_reader.dart';
 import 'system.dart';
 import 'window.dart';
+
+enum MacTrayStatus {
+  stopped,
+  running,
+  systemProxy,
+  tun,
+  both,
+  safe;
+
+  static MacTrayStatus resolve({
+    required bool running,
+    required bool systemProxy,
+    required bool tun,
+    required bool safeMode,
+  }) {
+    if (safeMode) return MacTrayStatus.safe;
+    if (!running) return MacTrayStatus.stopped;
+    return switch ((systemProxy, tun)) {
+      (true, true) => MacTrayStatus.both,
+      (true, false) => MacTrayStatus.systemProxy,
+      (false, true) => MacTrayStatus.tun,
+      (false, false) => MacTrayStatus.running,
+    };
+  }
+
+  static MacTrayStatus of(TrayState state) => resolve(
+    running: state.isStart && !state.suspended,
+    systemProxy: state.systemProxy,
+    tun: state.tunEnable,
+    safeMode: state.safeMode,
+  );
+
+  String label(AppLocalizations labels) => switch (this) {
+    stopped => labels.notRunning,
+    running => labels.running,
+    systemProxy => labels.systemProxy,
+    tun => labels.tun,
+    both => '${labels.systemProxy} + ${labels.tun}',
+    safe => labels.safeMode,
+  };
+
+  String asset(bool monochrome) {
+    if (this == stopped || this == safe) {
+      final directory = monochrome ? 'macos' : 'unix';
+      return 'assets/images/tray/$directory/status_${this == safe ? 4 : 1}.png';
+    }
+    final suffix = monochrome ? '' : '_color';
+    return 'assets/images/tray/macos/status_$name$suffix.png';
+  }
+}
 
 class AppTray implements TrayPort {
   static AppTray? _instance;
@@ -39,38 +90,49 @@ class AppTray implements TrayPort {
     return AppTray._internal(isMacOS: isMacOS, isWindows: isWindows);
   }
 
-  String get _trayIconSuffix {
-    return isWindows ? 'ico' : 'png';
-  }
-
   bool _isTemplate(bool monochrome) => isMacOS && monochrome;
-
-  String _trayIconDir(bool monochrome) {
-    if (isWindows) {
-      return 'assets/images/tray/windows';
-    }
-    return _isTemplate(monochrome)
-        ? 'assets/images/tray/macos'
-        : 'assets/images/tray/unix';
-  }
 
   String getTrayIcon({
     required bool isStart,
     required bool tunEnable,
     required bool safeMode,
+    bool systemProxy = false,
     bool monochrome = true,
   }) {
-    final status = switch ((
-      safeMode,
-      _isTemplate(monochrome) || !isStart,
-      tunEnable,
-    )) {
-      (true, _, _) => 4,
-      (false, true, _) => 1,
-      (false, false, false) => 2,
-      (false, false, true) => 3,
-    };
-    return '${_trayIconDir(monochrome)}/status_$status.$_trayIconSuffix';
+    if (isMacOS) {
+      return MacTrayStatus.resolve(
+        running: isStart,
+        systemProxy: systemProxy,
+        tun: tunEnable,
+        safeMode: safeMode,
+      ).asset(monochrome);
+    }
+    final status = safeMode
+        ? 4
+        : !isStart
+        ? 1
+        : tunEnable
+        ? 3
+        : 2;
+    return isWindows
+        ? 'assets/images/tray/windows/status_$status.ico'
+        : 'assets/images/tray/unix/status_$status.png';
+  }
+
+  String _toolTip(TrayState state) {
+    final labels = currentAppLocalizations;
+    if (state.safeMode) return labels.safeModeAppTitle(appName);
+    if (!isMacOS) return appName;
+    final status = MacTrayStatus.of(state);
+    return [
+      appName,
+      if (state.suspended)
+        labels.suspended
+      else ...[
+        if (state.isStart && status != MacTrayStatus.running) labels.running,
+        status.label(labels),
+      ],
+    ].join(' · ');
   }
 
   @override
@@ -99,15 +161,14 @@ class AppTray implements TrayPort {
           getTrayIcon(
             isStart: trayState.isStart && !trayState.suspended,
             tunEnable: trayState.tunEnable,
+            systemProxy: trayState.systemProxy,
             safeMode: trayState.safeMode,
             monochrome: trayState.monochromeTrayIcon,
           ),
           isTemplate: _isTemplate(trayState.monochromeTrayIcon),
           size: isMacOS ? 18 : 16,
         ),
-        toolTip: trayState.safeMode
-            ? currentAppLocalizations.safeModeAppTitle(appName)
-            : appName,
+        toolTip: _toolTip(trayState),
         menu: _buildMenu(trayState: trayState, read: read),
       ),
     );
@@ -158,19 +219,25 @@ class AppTray implements TrayPort {
         detail: shortcut(HotAction.start),
         onSelected: commonAction.toggleRunning,
       ),
-      if (isMacOS) ...[
-        TrayMenuCheckbox(
-          label: appLocalizations.speedStatistics,
-          checked: trayState.showTrayTitle,
-          onSelected: commonAction.updateSpeedStatistics,
-        ),
-        TrayMenuCheckbox(
-          label: appLocalizations.monochromeIcon,
-          checked: trayState.monochromeTrayIcon,
-          onSelected: commonAction.updateMonochromeTrayIcon,
-        ),
-      ],
       const TrayMenuSeparator(),
+      if (trayState.isStart) ...[
+        TrayMenuCheckbox(
+          label: appLocalizations.tun,
+          checked: trayState.tunEnable,
+          enabled: !trayState.tunLocked && !trayState.safeMode,
+          detail: trayState.tunLocked
+              ? appLocalizations.macEnvKeptByGuard
+              : shortcut(HotAction.tun),
+          onSelected: systemAction.updateTun,
+        ),
+        TrayMenuCheckbox(
+          label: appLocalizations.systemProxy,
+          checked: trayState.systemProxy,
+          detail: shortcut(HotAction.proxy),
+          onSelected: systemAction.updateSystemProxy,
+        ),
+        const TrayMenuSeparator(),
+      ],
       for (final mode in Mode.values)
         TrayMenuCheckbox(
           label: mode.label,
@@ -186,21 +253,22 @@ class AppTray implements TrayPort {
         ),
       const TrayMenuSeparator(),
       if (isMacOS) ..._buildGroupMenu(trayState: trayState, read: read),
-      if (trayState.isStart) ...[
-        TrayMenuCheckbox(
-          label: appLocalizations.tun,
-          checked: trayState.tunEnable,
-          detail: shortcut(HotAction.tun),
-          onSelected: systemAction.updateTun,
+      if (isMacOS)
+        TrayMenuSubmenu(
+          label: appLocalizations.macMenuBar,
+          items: [
+            TrayMenuCheckbox(
+              label: appLocalizations.speedStatistics,
+              checked: trayState.showTrayTitle,
+              onSelected: commonAction.updateSpeedStatistics,
+            ),
+            TrayMenuCheckbox(
+              label: appLocalizations.monochromeIcon,
+              checked: trayState.monochromeTrayIcon,
+              onSelected: commonAction.updateMonochromeTrayIcon,
+            ),
+          ],
         ),
-        TrayMenuCheckbox(
-          label: appLocalizations.systemProxy,
-          checked: trayState.systemProxy,
-          detail: shortcut(HotAction.proxy),
-          onSelected: systemAction.updateSystemProxy,
-        ),
-        const TrayMenuSeparator(),
-      ],
       TrayMenuCheckbox(
         label: appLocalizations.autoLaunch,
         checked: trayState.autoLaunch,
@@ -247,26 +315,32 @@ class AppTray implements TrayPort {
     final delays = read(trayDelaysProvider);
     final proxiesAction = read(proxiesActionProvider.notifier);
     return [
-      for (final group in trayState.groups)
-        _buildGroupSubmenu(
-          group,
-          selectedName: read(selectedProxyNameProvider(group.name)),
-          delays: delays[group.name] ?? const {},
-          onSelected: (proxyName) {
-            proxiesAction.changeProxy(
-              groupName: group.name,
-              proxyName: proxyName,
-            );
-          },
-        ),
-      TrayMenuAction(
-        label: HotAction.delayTest.label,
-        detail: _shortcut(trayState, HotAction.delayTest),
-        onSelected: () {
-          proxiesAction.delayTestGroups(trayState.groups);
-        },
+      TrayMenuSubmenu(
+        label: currentAppLocalizations.proxyGroup,
+        detail: trayState.groups.length.toString(),
+        items: [
+          TrayMenuAction(
+            label: HotAction.delayTest.label,
+            detail: _shortcut(trayState, HotAction.delayTest),
+            onSelected: () {
+              proxiesAction.delayTestGroups(trayState.groups);
+            },
+          ),
+          const TrayMenuSeparator(),
+          for (final group in trayState.groups)
+            _buildGroupSubmenu(
+              group,
+              selectedName: read(selectedProxyNameProvider(group.name)),
+              delays: delays[group.name] ?? const {},
+              onSelected: (proxyName) {
+                proxiesAction.changeProxy(
+                  groupName: group.name,
+                  proxyName: proxyName,
+                );
+              },
+            ),
+        ],
       ),
-      const TrayMenuSeparator(),
     ];
   }
 
