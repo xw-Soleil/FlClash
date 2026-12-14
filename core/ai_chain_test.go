@@ -554,7 +554,7 @@ dns:
 	if snapshot.AIChainID != "fixture" || snapshot.AIChainNow != "UNAVAILABLE" || chain.cancel != nil {
 		t.Fatalf("missing TUN reported as ready: %+v", snapshot)
 	}
-	chain.sync(true) // simulate an authorized, active TUN without system changes
+	chain.sync(true, nil) // simulate an authorized, active TUN without system changes
 	defer chain.stop()
 	select {
 	case <-begin:

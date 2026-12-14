@@ -19,6 +19,9 @@ func handleNetworkSnapshot() *NetworkSnapshot {
 	}
 	snapshot := networkSnapshot(listener.GetTunConf(), resolver.DisableIPv6)
 	if chain := chainFor(currentConfig); chain != nil {
+		if !chain.linkFresh() {
+			snapshot = networkSnapshot(LC.Tun{}, resolver.DisableIPv6)
+		}
 		snapshot.AIChainID = chain.params.ID
 		snapshot.AIChainNow = chain.Now()
 		if !snapshot.Tun || chain.cancel == nil {

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/netip"
@@ -20,6 +21,7 @@ import (
 
 	"github.com/metacubex/mihomo/adapter"
 	"github.com/metacubex/mihomo/adapter/outbound"
+	"github.com/metacubex/mihomo/common/buf"
 	N "github.com/metacubex/mihomo/common/net"
 	"github.com/metacubex/mihomo/component/process"
 	"github.com/metacubex/mihomo/component/proxydialer"
@@ -85,11 +87,12 @@ type aiChain struct {
 	params *AIChainParams
 	probe  func(context.Context, constant.Proxy) bool
 
-	worker sync.WaitGroup
-	drain  sync.Mutex
-	mu     sync.Mutex
-	cancel context.CancelFunc
-	active *chainPath
+	linkCheck atomic.Pointer[time.Time]
+	worker    sync.WaitGroup
+	drain     sync.Mutex
+	mu        sync.Mutex
+	cancel    context.CancelFunc
+	active    *chainPath
 }
 
 type chainPath struct {
@@ -98,6 +101,7 @@ type chainPath struct {
 	index   int
 	front   constant.Proxy
 	exit    constant.Proxy
+	dials   sync.WaitGroup
 	streams map[*chainConn]struct{}
 }
 
@@ -110,13 +114,28 @@ type chainConn struct {
 
 func (c *chainConn) Upstream() any { return c.Conn }
 
+func (c *chainConn) Write(data []byte) (int, error) {
+	if c.path.ctx.Err() != nil || !c.chain.linkFresh() {
+		return 0, errChainBlocked
+	}
+	return c.Conn.Write(data)
+}
+
+func (c *chainConn) WriteBuffer(buffer *buf.Buffer) error {
+	if c.path.ctx.Err() != nil || !c.chain.linkFresh() {
+		buffer.Release()
+		return errChainBlocked
+	}
+	return c.Conn.WriteBuffer(buffer)
+}
+
 func (c *chainConn) Close() error {
 	var err error
 	c.closed.Do(func() {
+		err = c.Conn.Close()
 		c.chain.mu.Lock()
 		delete(c.path.streams, c)
 		c.chain.mu.Unlock()
-		err = c.Conn.Close()
 	})
 	return err
 }
@@ -204,7 +223,7 @@ func (r chainDomainRule) Match(m *constant.Metadata, _ constant.RuleMatchHelper)
 func (c *aiChain) Now() string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.active == nil {
+	if !c.usableLocked() {
 		return "REJECT"
 	}
 	return "AI#" + strconv.Itoa(c.active.index+1)
@@ -213,7 +232,7 @@ func (c *aiChain) Now() string {
 func (c *aiChain) routeKey() string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.active == nil {
+	if !c.usableLocked() {
 		return "REJECT"
 	}
 	return chainRouteKey(c.active.exit.Name(), c.active.front.Name())
@@ -236,10 +255,13 @@ func (c *aiChain) DialContext(ctx context.Context, metadata *constant.Metadata) 
 	}
 	c.mu.Lock()
 	p := c.active
-	c.mu.Unlock()
-	if p == nil {
+	if !c.usableLocked() || ctx.Err() != nil {
+		c.mu.Unlock()
 		return nil, errChainBlocked
 	}
+	p.dials.Add(1)
+	c.mu.Unlock()
+	defer p.dials.Done()
 	dialCtx, cancel := context.WithCancel(ctx)
 	stop := context.AfterFunc(p.ctx, cancel)
 	conn, err := p.exit.DialContext(dialCtx, metadata)
@@ -255,7 +277,7 @@ func (c *aiChain) DialContext(ctx context.Context, metadata *constant.Metadata) 
 	conn.AppendToChains(c)
 	tracked := &chainConn{Conn: conn, chain: c, path: p}
 	c.mu.Lock()
-	if p != c.active {
+	if p != c.active || !c.usableLocked() || ctx.Err() != nil {
 		c.mu.Unlock()
 		_ = conn.Close()
 		return nil, errChainBlocked
@@ -282,10 +304,18 @@ func (c *aiChain) retire(p *chainPath) {
 	streams := p.streams
 	p.streams = nil
 	c.mu.Unlock()
+	p.cancel()
 	for conn := range streams {
 		_ = conn.Close()
 	}
-	p.cancel()
+}
+
+func (c *aiChain) drainPath(p *chainPath) {
+	c.retire(p)
+	if p != nil {
+		// A dial failure can itself retire the path. Wait outside drain.
+		p.dials.Wait()
+	}
 }
 
 func (c *aiChain) stop() {
@@ -297,18 +327,18 @@ func (c *aiChain) stop() {
 	c.mu.Lock()
 	p := c.active
 	c.mu.Unlock()
-	c.retire(p)
+	c.drainPath(p)
 	c.worker.Wait()
 }
 
 func syncAIChain(cfg *config.Config) {
 	if chain := chainFor(cfg); chain != nil {
 		active := listener.GetTunConf()
-		chain.sync(cfg.General.Tun.Enable && active.Enable && active.AutoRoute)
+		chain.sync(cfg.General.Tun.Enable && active.Enable && active.AutoRoute, chainLinkCheck(active))
 	}
 }
 
-func (c *aiChain) sync(tunReady bool) {
+func (c *aiChain) sync(tunReady bool, check func() bool) {
 	if !tunReady || !isRunning.Load() || !c.params.valid() {
 		c.stop()
 		return
@@ -318,6 +348,12 @@ func (c *aiChain) sync(tunReady bool) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	c.cancel = cancel
+	if check != nil {
+		c.linkCheck.Store(&time.Time{})
+		c.worker.Go(func() { c.watchLink(ctx, check) })
+		return
+	}
+	c.linkCheck.Store(nil)
 	c.worker.Go(func() { c.monitor(ctx) })
 }
 
@@ -337,8 +373,24 @@ func (c *aiChain) monitor(ctx context.Context) {
 	}
 }
 
+func (p *AIChainParams) frontForDial(index int) map[string]any {
+	front := p.Fronts[index]
+	names := make(map[string]bool, len(p.Fronts))
+	for _, candidate := range p.Fronts {
+		name, _ := candidate["name"].(string)
+		if names[name] {
+			// Route hits carry names, not the originating subscription IDs.
+			front = maps.Clone(front)
+			front["name"] = fmt.Sprintf("AI#%d · %s", index+1, front["name"])
+			break
+		}
+		names[name] = true
+	}
+	return front
+}
+
 func (c *aiChain) tryPath(ctx context.Context, index int) {
-	front, err := adapter.ParseProxy(c.params.Fronts[index])
+	front, err := adapter.ParseProxy(c.params.frontForDial(index))
 	if err != nil {
 		return
 	}
@@ -354,7 +406,7 @@ func (c *aiChain) tryPath(ctx context.Context, index int) {
 		ctx: pathCtx, cancel: cancel, index: index,
 		front: front, exit: exit, streams: make(map[*chainConn]struct{}),
 	}
-	defer c.retire(p)
+	defer c.drainPath(p)
 	for pathCtx.Err() == nil {
 		probeCtx, finish := context.WithTimeout(pathCtx, aiChainTimeout)
 		ok := c.probe(probeCtx, exit) && probeCtx.Err() == nil
