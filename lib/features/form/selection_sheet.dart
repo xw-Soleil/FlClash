@@ -23,6 +23,7 @@ class SelectionSheet<T> extends ConsumerStatefulWidget {
   final Widget Function(T item, Widget title)? titleBuilder;
   final T? Function(WidgetRef ref) selectedOf;
   final ValueChanged<T> onSelected;
+  final List<Widget>? actions;
   final String? emptyLabel;
   final NullStatus? loadingStatus;
 
@@ -38,6 +39,7 @@ class SelectionSheet<T> extends ConsumerStatefulWidget {
     this.titleBuilder,
     required this.selectedOf,
     required this.onSelected,
+    this.actions,
     this.emptyLabel,
     this.loadingStatus,
     this.removeOnSelect = false,
@@ -304,6 +306,7 @@ class _SelectionSheetState<T> extends ConsumerState<SelectionSheet<T>>
         _countOf(widget.sections) >= sheetSearchMinItemCount;
     return Scaffold(
       title: widget.title,
+      actions: widget.actions,
       searchState: searchable
           ? AppBarSearchState(onSearch: _handleSearch)
           : null,

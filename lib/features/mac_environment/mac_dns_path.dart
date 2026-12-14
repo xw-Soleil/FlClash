@@ -108,7 +108,7 @@ class MacDnsPlan {
 }
 
 const macDnsProbeHost = 'example.com';
-const _targets = [...aiGuardDomains, macDnsProbeHost];
+const _targets = [...aiGuardDomains, ...aiGuardExactHosts, macDnsProbeHost];
 
 String _scopeLabel(String suffix) {
   if (suffix.isEmpty) return '';
@@ -163,7 +163,9 @@ MacDnsPlan parseMacDnsPlan(String output) {
     );
     if (suffix.isNotEmpty &&
         !_targets.any(
-          (host) => _matches(host, suffix) || _matches(suffix, host),
+          (host) =>
+              _matches(host, suffix) ||
+              (!aiGuardExactHosts.contains(host) && _matches(suffix, host)),
         )) {
       continue;
     }

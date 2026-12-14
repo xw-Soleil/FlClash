@@ -4258,7 +4258,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get macEnvOtherRoutes => 'AI 应用的其他连接';
 
   @override
-  String get macEnvOtherRoutesHint => '这些目标未命中 AI 域名或 AI 出口，不计入上方采样。';
+  String get macEnvOtherRoutesHint =>
+      '这些连接来自 AI 应用，但未命中受保护域名或 AI 专用出口。下方显示实际路径，普通代理也可能使用同一节点。';
 
   @override
   String get macEnvLocalBrowserHint =>
@@ -4550,6 +4551,58 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get macEnvDedicatedExit => 'AI 专用出口';
+
+  @override
+  String get aiChainTestAction => '测试双跳';
+
+  @override
+  String get aiChainTestHint => '测量每个前置经固定落地的完整链路，不保存或切换节点。';
+
+  @override
+  String get aiTestAll => '全部测速';
+
+  @override
+  String get aiTestOne => '测试延迟';
+
+  @override
+  String get macEnvBackgroundAlerts => '后台变化通知';
+
+  @override
+  String get macEnvBackgroundAlertsHint =>
+      '前台自动提示。开启后，FlClash 在后台也会通过 macOS 提醒出口 IP、链路或环境变化，不显示 IP 和节点名。';
+
+  @override
+  String get macEnvAlertsDenied => '无法启用通知，请在「系统设置 → 通知」中允许 FlClash 发送通知。';
+
+  @override
+  String get macEnvExitIpChanged => '出口 IP 已变化';
+
+  @override
+  String get macEnvExitChanged => 'AI 出口节点已切换';
+
+  @override
+  String get macEnvFrontChanged => '已切换前置节点';
+
+  @override
+  String get macEnvExitReady => 'AI 出口已恢复可用';
+
+  @override
+  String get macEnvSystemChanged => '系统时区或语言已变化';
+
+  @override
+  String get macEnvBrowserChanged => '浏览器语言或时区已变化';
+
+  @override
+  String get macEnvDirectDetected => '采样发现 AI 直连';
+
+  @override
+  String get macEnvNoDirectSample => '新采样未见 AI 直连';
+
+  @override
+  String get macEnvCoreStopped => '内核已停止，AI 防护未运行';
+
+  @override
+  String get macEnvDnsChanged => 'DNS 路径已变化';
 
   @override
   String get aiChainTitle => 'AI 代理链';

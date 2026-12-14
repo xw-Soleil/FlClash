@@ -8,6 +8,7 @@ import 'package:fl_clash/features/mac_environment/ai_chain_controller.dart';
 import 'package:fl_clash/features/mac_environment/ai_exit_observer.dart';
 import 'package:fl_clash/features/mac_environment/ai_guard_exit.dart';
 import 'package:fl_clash/features/mac_environment/ai_stop_guard.dart';
+import 'package:fl_clash/features/mac_environment/guard_notifications.dart';
 import 'package:fl_clash/features/mac_environment/exit_ip_geo.dart';
 import 'package:fl_clash/features/mac_environment/mac_diagnostics_service.dart';
 import 'package:fl_clash/features/mac_environment/mac_dns_path.dart';
@@ -47,6 +48,7 @@ final browserLanguageVerifierProvider = Provider((ref) {
   ref.onDispose(verifier.cancel);
   return verifier;
 });
+final guardNotificationsProvider = Provider((_) => const GuardNotifications());
 final aiExitObserverProvider = Provider((_) => AiExitObserver());
 final aiStopGuardProvider = Provider<AiStopGuard?>((ref) {
   if (!system.isMacOS) return null;
@@ -777,6 +779,25 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
             old?.values[key] != snapshot.values[key])) {
       _invalidateBrowser();
     }
+  }
+
+  Future<void> setBackgroundAlerts(bool value) async {
+    if (ref.read(safeModeProvider) || state.prefs.backgroundAlerts == value) {
+      return;
+    }
+    await _run(() async {
+      if (value &&
+          !await ref.read(guardNotificationsProvider).requestPermission()) {
+        if (ref.mounted) {
+          dialogs.showBanner(currentAppLocalizations.macEnvAlertsDenied);
+        }
+        return;
+      }
+      if (!ref.mounted || ref.read(safeModeProvider)) return;
+      final prefs = state.prefs.copyWith(backgroundAlerts: value);
+      await (await _controller).savePrefs(prefs);
+      if (ref.mounted) state = state.copyWith(prefs: prefs);
+    });
   }
 
   Future<void> setAutoVerifyBrowser(bool value) async {

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:fl_clash/common/ai_guard_config.dart';
+import 'package:fl_clash/common/dns_domain_provider.dart';
 import 'package:fl_clash/models/clash_config.dart';
 
 enum EnterpriseDnsIssue { domain, protectedDomain, server, interface, conflict }
@@ -60,23 +61,6 @@ EnterpriseDnsIssue? enterpriseDnsIssue(
 Map<String, dynamic> _map(Object? value) =>
     value is Map ? Map<String, dynamic>.from(value) : {};
 
-String _domainProvider(
-  Map<String, dynamic> providers,
-  String base,
-  List<String> payload,
-) {
-  var name = base;
-  for (var suffix = 2; providers.containsKey(name); suffix++) {
-    name = '$base-$suffix';
-  }
-  providers[name] = {
-    'type': 'inline',
-    'behavior': 'domain',
-    'payload': payload,
-  };
-  return name;
-}
-
 List<String> _whitelistRules(
   List<String> patterns,
   Map<String, dynamic> providers,
@@ -97,7 +81,7 @@ List<String> _whitelistRules(
     }
   }
   if (domains.isNotEmpty) {
-    final name = _domainProvider(providers, 'flclash-fake-ip', domains);
+    final name = addDnsDomainProvider(providers, 'flclash-fake-ip', domains);
     rules.add('RULE-SET,$name,fake-ip');
   }
   return [...rules, 'MATCH,real-ip'];
@@ -120,7 +104,7 @@ String? applyEnterpriseDns(
   // Consecutive literal DNS policies share a trie, where a subscription's
   // more specific name would win. An inline rule set is a separate matcher.
   final providers = _map(rawConfig['rule-providers']);
-  final name = _domainProvider(providers, 'flclash-enterprise', domains);
+  final name = addDnsDomainProvider(providers, 'flclash-enterprise', domains);
   final dns = _map(rawConfig['dns']);
   final servers = issue != null
       ? ['rcode://refused']

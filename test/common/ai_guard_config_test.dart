@@ -83,11 +83,60 @@ void main() {
         r'PROCESS-PATH-REGEX,/node_modules/@anthropic-ai/claude-code/bin/claude\.exe$,' +
             aiGuardGroupName,
         r'PROCESS-PATH-REGEX,/Claude\.app/Contents/,' + aiGuardGroupName,
+        r'PROCESS-PATH-REGEX,/ChatGPT\.app/Contents/,' + aiGuardGroupName,
       ]),
     );
     expect(rules.sublist(aiGuardRules().length), _profile['rules']);
     expect(rules.where((rule) => rule.endsWith(',DIRECT')), ['MATCH,DIRECT']);
     expect((config['mode'], config['ipv6']), ('rule', false));
+    expect(config['find-process-mode'], 'strict');
+  });
+
+  test('Claude MCP suffixes and dedicated tenants have precise routes', () {
+    final rules = aiGuardRules();
+    for (final domain in ['claudemcpclient.com', 'claudemcpcontent.com']) {
+      expect(rules, contains('DOMAIN-SUFFIX,$domain,$aiGuardGroupName'));
+      expect(matchesAiGuardHost('app.$domain'), isTrue);
+    }
+    for (final host in [
+      'anthropic.auth0.com',
+      'anthropic-com.ghost.io',
+      'anthropic.com.cdn.cloudflare.net',
+      'servd-anthropic-website.b-cdn.net',
+      'claude-code.mintlify.site',
+    ]) {
+      expect(rules, contains('DOMAIN,$host,$aiGuardGroupName'));
+      expect(matchesAiGuardHost(host), isTrue);
+      expect(matchesAiGuardHost('other.$host'), isFalse);
+    }
+    for (final host in [
+      'other.mintlify.site',
+      'other.auth0.com',
+      'other.ghost.io',
+      'other.cdn.cloudflare.net',
+      'other.b-cdn.net',
+      'a.nel.cloudflare.com',
+      'notclaudemcpclient.com',
+    ]) {
+      expect(matchesAiGuardHost(host), isFalse, reason: host);
+    }
+    expect(rules.where((rule) => rule.startsWith('DOMAIN-KEYWORD,')), isEmpty);
+    final pathRule = aiGuardProcessRules.singleWhere(
+      (rule) => rule.contains('ChatGPT'),
+    );
+    final matcher = RegExp(pathRule.split(',').last);
+    expect(
+      matcher.hasMatch('/Applications/ChatGPT.app/Contents/MacOS/ChatGPT'),
+      isTrue,
+    );
+    expect(
+      matcher.hasMatch('/Applications/MyChatGPT.app/Contents/helper'),
+      isFalse,
+    );
+    expect(
+      matcher.hasMatch('/Applications/Google Chrome.app/Contents/ChatGPT'),
+      isFalse,
+    );
   });
 
   test('only a strict chain replaces a conflicting selector with REJECT and '
@@ -119,11 +168,11 @@ void main() {
 
     final shared = [
       for (final domain in aiGuardDomains) 'DOMAIN-SUFFIX,$domain',
+      for (final host in aiGuardExactHosts) 'DOMAIN,$host',
       ...aiGuardProcessRules,
     ];
     final guarded = [
       ...shared,
-      r'PROCESS-PATH-REGEX,/ChatGPT\.app/Contents/',
       r'PROCESS-PATH-REGEX,/Codex\.app/Contents/',
       'PROCESS-NAME,codex',
     ];
@@ -236,6 +285,9 @@ void main() {
       'printer.lan': 'printer.corp.example',
       'near-match.example': 'notopenai.com',
       'openai.com.example': '192.0.2.1',
+      'auth0.com': '192.0.2.1',
+      'other.mintlify.site': '192.0.2.1',
+      'child.anthropic.auth0.com': '192.0.2.1',
     };
     const hosts = {
       ...retained,
@@ -247,6 +299,10 @@ void main() {
       '+.*': '192.0.2.7',
       'alias.example': 'OPENAI.COM.',
       'other-alias.example': ['api.claude.ai'],
+      'login-alias.example': 'ANTHROPIC.AUTH0.COM.',
+      'claude-code.mintlify.site': '192.0.2.4',
+      '*.auth0.com': '192.0.2.5',
+      '+.anthropic.*.com': '192.0.2.6',
     };
     const patch = PatchClashConfig(
       hosts: {'api.chatgpt.com': '192.0.2.8', 'local.example': 'chatgpt.com'},
@@ -276,7 +332,10 @@ void main() {
 
   test('only a strict chain disables HTTP/3 for DNS while both guard modes '
       'prioritize protected resolvers over the subscription', () async {
-    final policyKey = aiGuardDomains.map((domain) => '+.$domain').join(',');
+    final policyKey = [
+      for (final domain in aiGuardDomains) '+.$domain',
+      ...aiGuardExactHosts,
+    ].join(',');
     final profile = {
       ..._profile,
       'dns': {
@@ -307,6 +366,52 @@ void main() {
         ),
       );
       expect(policy['+.example.org'], ['192.0.2.10']);
+    }
+  });
+
+  test('a competing subscription policy cannot replace guarded DNS', () async {
+    for (final key in [
+      'other.auth0.com,anthropic.auth0.com',
+      'api.claudemcpcontent.com',
+      '*.claude.ai',
+    ]) {
+      final config = await _build({
+        'rule-providers': {
+          'flclash-ai': {
+            'type': 'inline',
+            'behavior': 'domain',
+            'payload': ['+.example.org'],
+          },
+        },
+        'dns': {
+          'nameserver-policy': {key: '192.0.2.53'},
+          'fake-ip-filter': [
+            'auth0.com',
+            'other.auth0.com',
+            'anthropic.auth0.com',
+            '*.mintlify.site',
+          ],
+        },
+        'sniffer': {
+          'skip-domain': ['other.auth0.com', 'claude-code.mintlify.site'],
+        },
+      });
+      final dns = config['dns'] as YamlMap;
+      final policies = dns['nameserver-policy'] as YamlMap;
+      final providers = config['rule-providers'] as YamlMap;
+      expect(policies.keys, ['rule-set:flclash-ai-2', key]);
+      expect(policies[key], '192.0.2.53');
+      expect(
+        policies.values.first,
+        everyElement(endsWith('#${Uri.encodeComponent(aiGuardGroupName)}')),
+      );
+      expect(providers['flclash-ai']['payload'], ['+.example.org']);
+      expect(providers['flclash-ai-2']['payload'], [
+        for (final domain in aiGuardDomains) '+.$domain',
+        ...aiGuardExactHosts,
+      ]);
+      expect(dns['fake-ip-filter'], ['auth0.com', 'other.auth0.com']);
+      expect(config['sniffer']['skip-domain'], ['other.auth0.com']);
     }
   });
 
@@ -348,11 +453,19 @@ void main() {
       return (config['dns']['fake-ip-filter'] as YamlList).toList();
     }
 
-    expect(await filterOf('whitelist'), contains('+.claude.ai'));
+    expect(
+      await filterOf('whitelist'),
+      containsAll([
+        '+.claude.ai',
+        '+.claudemcpcontent.com',
+        ...aiGuardExactHosts,
+      ]),
+    );
     expect(
       await filterOf('rule'),
       containsAllInOrder([
         'DOMAIN-SUFFIX,anthropic.com,fake-ip',
+        'DOMAIN,claude-code.mintlify.site,fake-ip',
         '+.example.com',
       ]),
     );
@@ -380,6 +493,10 @@ void main() {
       'api.anthropic.com',
       '+.com',
       'claude.*',
+      'mintlify.site',
+      'anthropic.auth0.com',
+      '+.auth0.com',
+      '*.auth0.com',
     ]) {
       expect(coversAiDomain(pattern), isTrue, reason: pattern);
     }
@@ -388,6 +505,8 @@ void main() {
       'geosite:anthropic',
       'rule-set:ai',
       'notclaude.ai',
+      'other.auth0.com',
+      'child.anthropic.auth0.com',
       'example.com',
       '',
     ]) {

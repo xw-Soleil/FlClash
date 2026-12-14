@@ -1,5 +1,6 @@
 import Cocoa
 import FlutterMacOS
+import UserNotifications
 
 class MainFlutterWindow: NSWindow {
     private var hiddenAtLaunch = false
@@ -12,6 +13,7 @@ class MainFlutterWindow: NSWindow {
         
         RegisterGeneratedPlugins(registry: flutterViewController)
         EnvironmentServiceChannel.register(on: flutterViewController.engine.binaryMessenger)
+        registerGuardAlerts(on: flutterViewController.engine.binaryMessenger)
         FlutterMethodChannel(
             name: "com.follow.clash/menuBar",
             binaryMessenger: flutterViewController.engine.binaryMessenger
@@ -44,6 +46,45 @@ class MainFlutterWindow: NSWindow {
             result(CFPreferencesCopyAppValue(key, app) as? [String] ?? [])
         }
         super.awakeFromNib()
+    }
+
+    private var shouldPostGuardAlert: Bool {
+        NSApp.isHidden || !NSApp.isActive || isMiniaturized || !isVisible
+    }
+
+    private func registerGuardAlerts(on messenger: FlutterBinaryMessenger) {
+        let channel = FlutterMethodChannel(name: "com.follow.clash/guardAlerts", binaryMessenger: messenger)
+        channel.setMethodCallHandler { [weak self] call, result in
+            switch call.method {
+            case "requestPermission":
+                UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) { allowed, error in
+                    DispatchQueue.main.async { result(allowed && error == nil) }
+                }
+            case "post":
+                guard self?.shouldPostGuardAlert == true,
+                      let values = call.arguments as? [String: String],
+                      let title = values["title"], !title.isEmpty,
+                      let body = values["body"], !body.isEmpty else { return result(false) }
+                let center = UNUserNotificationCenter.current()
+                center.getNotificationSettings { [weak self] settings in
+                    DispatchQueue.main.async {
+                        guard settings.authorizationStatus == .authorized,
+                              self?.shouldPostGuardAlert == true else { return result(false) }
+                        let content = UNMutableNotificationContent()
+                        content.title = title
+                        content.body = body
+                        let request = UNNotificationRequest(
+                            identifier: "com.follow.clash.guardAlert", content: content, trigger: nil
+                        )
+                        center.add(request) { error in
+                            DispatchQueue.main.async { result(error == nil) }
+                        }
+                    }
+                }
+            default:
+                result(FlutterMethodNotImplemented)
+            }
+        }
     }
 
     nonisolated private static func menuBarIconOnScreen(screens: [CGRect]) -> Bool? {

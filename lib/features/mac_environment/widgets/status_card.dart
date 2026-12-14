@@ -11,6 +11,7 @@ class GuardStatusCard extends StatelessWidget {
     required this.onRestoreAll,
     required this.onOpenBrowser,
     this.onAutoVerify,
+    this.onBackgroundAlerts,
     required this.onOpenCleanIp,
   });
 
@@ -22,6 +23,7 @@ class GuardStatusCard extends StatelessWidget {
   final VoidCallback onRestoreAll;
   final VoidCallback onOpenBrowser;
   final ValueChanged<bool>? onAutoVerify;
+  final ValueChanged<bool>? onBackgroundAlerts;
   final VoidCallback? onOpenCleanIp;
 
   @override
@@ -191,6 +193,15 @@ class GuardStatusCard extends StatelessWidget {
                     Expanded(flex: 5, child: toggle),
                   ],
                 ),
+              if (onBackgroundAlerts != null) ...[
+                const Divider(height: 1),
+                _SwitchRow(
+                  title: strings.macEnvBackgroundAlerts,
+                  subtitle: strings.macEnvBackgroundAlertsHint,
+                  value: state.prefs.backgroundAlerts,
+                  onChanged: idle ? null : onBackgroundAlerts,
+                ),
+              ],
               if (onAutoVerify != null) ...[
                 const Divider(height: 1),
                 _SwitchRow(

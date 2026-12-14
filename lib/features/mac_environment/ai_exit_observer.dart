@@ -212,11 +212,7 @@ String? _aiHost(String raw) {
       .toLowerCase()
       .replaceFirst(RegExp(r':\d+$'), '')
       .replaceFirst(RegExp(r'\.$'), '');
-  return aiGuardDomains.any(
-        (domain) => host == domain || host.endsWith('.$domain'),
-      )
-      ? host
-      : null;
+  return matchesAiGuardHost(host) ? host : null;
 }
 
 AiRouteSample sampleTrackerConnections(List<TrackerInfo> connections) {

@@ -85,7 +85,7 @@ type AIChainParams struct {
 type aiChain struct {
 	*outbound.Base
 	params *AIChainParams
-	probe  func(context.Context, constant.Proxy) bool
+	probe  chainProbe
 
 	linkCheck atomic.Pointer[time.Time]
 	worker    sync.WaitGroup
@@ -176,23 +176,29 @@ func installAIChain(cfg *config.Config, params *AIChainParams) error {
 		probe:  probeAIPath,
 	}
 	for i, rule := range cfg.Rules {
-		if rule.Adapter() != aiGroupName || rule.RuleType() != constant.DomainSuffix {
+		if rule.Adapter() != aiGroupName || (rule.RuleType() != constant.DomainSuffix && rule.RuleType() != constant.Domain) {
 			continue
 		}
 		// Keep mihomo's normal hit counters on the outer wrapper.
 		if outer, ok := rule.(constant.RuleWrapper); ok {
 			rule = outer.Unwrap()
 		}
-		cfg.Rules[i] = wrapper.NewRuleWrapper(chainDomainRule{rule})
+		cfg.Rules[i] = wrapper.NewRuleWrapper(chainDomainRule{
+			Rule: rule, target: chainDomain{name: rule.Payload(), suffix: rule.RuleType() == constant.DomainSuffix},
+		})
 	}
 	for i := range cfg.DNS.NameServerPolicy {
 		policy := &cfg.DNS.NameServerPolicy[i]
-		if !strings.HasPrefix(policy.Domain, "+.") || len(policy.NameServers) == 0 || policy.NameServers[0].ProxyName != aiGroupName {
+		if len(policy.NameServers) == 0 || policy.NameServers[0].ProxyName != aiGroupName {
+			continue
+		}
+		name, suffix := strings.CutPrefix(policy.Domain, "+.")
+		if name == "" || strings.HasPrefix(name, ".") || strings.Contains(name, "*") {
 			continue
 		}
 		// A separate matcher precedes the subscription's trie, which would
 		// otherwise let a more specific domain override the protected suffix.
-		policy.Matcher = chainDNSSuffix(strings.TrimPrefix(policy.Domain, "+."))
+		policy.Matcher = chainDomain{name: strings.ToLower(name), suffix: suffix}
 		for j := range policy.NameServers {
 			ns := &policy.NameServers[j]
 			ns.PreferH3 = false
@@ -202,22 +208,27 @@ func installAIChain(cfg *config.Config, params *AIChainParams) error {
 	return nil
 }
 
-type chainDNSSuffix string
+type chainDomain struct {
+	name   string
+	suffix bool
+}
 
-func (s chainDNSSuffix) MatchDomain(domain string) bool {
+func (s chainDomain) MatchDomain(domain string) bool {
 	if domain == "" {
 		return false
 	}
 	name := strings.TrimSuffix(strings.ToLower(domain), ".")
-	return name == string(s) || strings.HasSuffix(name, "."+string(s))
+	return name == s.name || s.suffix && strings.HasSuffix(name, "."+s.name)
 }
 
-type chainDomainRule struct{ constant.Rule }
+type chainDomainRule struct {
+	constant.Rule
+	target chainDomain
+}
 
 func (r chainDomainRule) Match(m *constant.Metadata, _ constant.RuleMatchHelper) (bool, string) {
 	// RuleHost alone lets sniffed names mask a protected CONNECT target.
-	suffix := chainDNSSuffix(r.Payload())
-	return suffix.MatchDomain(m.Host) || suffix.MatchDomain(m.SniffHost), r.Adapter()
+	return r.target.MatchDomain(m.Host) || r.target.MatchDomain(m.SniffHost), r.Adapter()
 }
 
 func (c *aiChain) Now() string {
@@ -389,40 +400,58 @@ func (p *AIChainParams) frontForDial(index int) map[string]any {
 	return front
 }
 
-func (c *aiChain) tryPath(ctx context.Context, index int) {
-	front, err := adapter.ParseProxy(c.params.frontForDial(index))
+type chainProbe func(context.Context, constant.Proxy) bool
+
+func (params *AIChainParams) openPath(ctx context.Context, index int) (path *chainPath) {
+	front, err := adapter.ParseProxy(params.frontForDial(index))
 	if err != nil {
-		return
+		return nil
 	}
-	defer front.Close()
-	exit, err := adapter.ParseProxy(c.params.Exit, adapter.WithDialerForAPI(proxydialer.New(front, false)))
+	defer func() {
+		if path == nil {
+			_ = front.Close()
+		}
+	}()
+	exit, err := adapter.ParseProxy(params.Exit, adapter.WithDialerForAPI(proxydialer.New(front, false)))
 	if err != nil {
-		return
+		return nil
 	}
-	defer exit.Close()
 	pathCtx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	p := &chainPath{
+	return &chainPath{
 		ctx: pathCtx, cancel: cancel, index: index,
 		front: front, exit: exit, streams: make(map[*chainConn]struct{}),
 	}
+}
+
+func (p *chainPath) close() {
+	p.cancel()
+	_ = p.exit.Close()
+	_ = p.front.Close()
+}
+
+func (c *aiChain) tryPath(ctx context.Context, index int) {
+	p := c.params.openPath(ctx, index)
+	if p == nil {
+		return
+	}
+	defer p.close()
 	defer c.drainPath(p)
-	for pathCtx.Err() == nil {
-		probeCtx, finish := context.WithTimeout(pathCtx, aiChainTimeout)
-		ok := c.probe(probeCtx, exit) && probeCtx.Err() == nil
+	for p.ctx.Err() == nil {
+		probeCtx, finish := context.WithTimeout(p.ctx, aiChainTimeout)
+		ok := c.probe(probeCtx, p.exit) && probeCtx.Err() == nil
 		finish()
 		if !ok {
 			return
 		}
 		c.mu.Lock()
-		if pathCtx.Err() != nil || p.streams == nil {
+		if p.ctx.Err() != nil || p.streams == nil {
 			c.mu.Unlock()
 			return
 		}
 		c.active = p
 		c.mu.Unlock()
 		select {
-		case <-pathCtx.Done():
+		case <-p.ctx.Done():
 			return
 		case <-time.After(aiChainInterval):
 		}

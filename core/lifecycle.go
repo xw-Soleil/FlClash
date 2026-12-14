@@ -42,6 +42,9 @@ func handleInitialized() bool {
 
 func setRunning(running bool) {
 	isRunning.Store(running)
+	if !running {
+		stopChainDelay()
+	}
 }
 
 func handleStartListener() {

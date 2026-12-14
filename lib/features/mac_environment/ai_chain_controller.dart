@@ -20,9 +20,16 @@ final aiChainProvider = NotifierProvider<AiChainController, AiChain?>(
 
 class AiChainController extends Notifier<AiChain?> {
   final _writes = SerialTaskScheduler();
+  final _delayTests = SerialTaskScheduler();
+  int _run = 0;
 
   @override
-  AiChain? build() => null;
+  AiChain? build() {
+    ref.listen(runTimeProvider.select((value) => value != null), (_, running) {
+      if (!running) _run++;
+    });
+    return null;
+  }
 
   Future<void> preload() async {
     if (ref.read(safeModeProvider)) return;
@@ -54,6 +61,53 @@ class AiChainController extends Notifier<AiChain?> {
       }
     }
     return AiChainSetup(chain.id, null);
+  }
+
+  Future<List<int>> testDelay(AiChain chain) async {
+    final strings = currentAppLocalizations;
+    final run = _run;
+    void checkRunning() {
+      if (!ref.mounted || !ref.read(isStartProvider) || run != _run) {
+        throw MessageException(strings.macEnvExitStopped);
+      }
+      if (ref.read(safeModeProvider)) throw MessageException(strings.safeMode);
+    }
+
+    checkRunning();
+    final profiles = ref.read(profilesProvider);
+    void checkSources() {
+      checkRunning();
+      final latest = ref.read(profilesProvider);
+      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      for (final id in chain.profileIds) {
+        final original = profiles.getProfile(id);
+        final source = latest.getProfile(id);
+        final expiry = source?.subscriptionInfo?.expire ?? 0;
+        if (original == null ||
+            source == null ||
+            original.type != source.type ||
+            original.url != source.url ||
+            original.lastUpdateDate != source.lastUpdateDate ||
+            (original.subscriptionInfo?.expire ?? 0) != expiry ||
+            (expiry > 0 && expiry <= now)) {
+          throw MessageException(strings.aiChainUnavailable);
+        }
+      }
+    }
+
+    return _delayTests.run(() async {
+      checkSources();
+      final setup = await resolve(chain);
+      if (setup.route == null) {
+        throw MessageException(strings.aiChainUnavailable);
+      }
+      checkSources();
+      final results = await ref
+          .read(coreHandlerProvider)
+          .testAiChainDelay(setup);
+      checkSources();
+      return results;
+    });
   }
 
   Future<void> save(AiChain? next) => _writes.run(() async {

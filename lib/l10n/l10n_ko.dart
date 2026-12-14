@@ -4389,7 +4389,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get macEnvOtherRoutes => 'AI 앱의 기타 연결';
 
   @override
-  String get macEnvOtherRoutesHint => 'AI 도메인 또는 AI 출구와 일치하지 않아 위 집계에서 제외됩니다.';
+  String get macEnvOtherRoutesHint =>
+      'AI 앱에서 발생했지만 보호 도메인이나 AI 전용 출구에 해당하지 않는 연결입니다. 다른 그룹에서 같은 노드를 사용할 수 있습니다.';
 
   @override
   String get macEnvLocalBrowserHint =>
@@ -4693,6 +4694,59 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get macEnvDedicatedExit => 'AI 전용 출구';
+
+  @override
+  String get aiChainTestAction => '두 홉 테스트';
+
+  @override
+  String get aiChainTestHint => '저장하거나 노드를 전환하지 않고 고정 출구를 거치는 각 경로를 측정합니다.';
+
+  @override
+  String get aiTestAll => '모두 테스트';
+
+  @override
+  String get aiTestOne => '지연 시간 테스트';
+
+  @override
+  String get macEnvBackgroundAlerts => '백그라운드 알림';
+
+  @override
+  String get macEnvBackgroundAlertsHint =>
+      '앱에서 변경 사항을 알립니다. 켜면 백그라운드에서도 macOS가 출구 IP, 경로, 환경 변경을 알립니다. IP와 노드 이름은 숨깁니다.';
+
+  @override
+  String get macEnvAlertsDenied =>
+      '알림을 켤 수 없습니다. 시스템 설정 → 알림에서 FlClash를 허용하세요.';
+
+  @override
+  String get macEnvExitIpChanged => '출구 IP 변경됨';
+
+  @override
+  String get macEnvExitChanged => 'AI 출구 노드 변경됨';
+
+  @override
+  String get macEnvFrontChanged => '첫 번째 홉 변경됨';
+
+  @override
+  String get macEnvExitReady => 'AI 출구 다시 사용 가능';
+
+  @override
+  String get macEnvSystemChanged => '시스템 시간대 또는 언어 변경됨';
+
+  @override
+  String get macEnvBrowserChanged => '브라우저 언어 또는 시간대 변경됨';
+
+  @override
+  String get macEnvDirectDetected => 'AI 직접 연결 감지됨';
+
+  @override
+  String get macEnvNoDirectSample => '최근 샘플에 AI 직접 연결 없음';
+
+  @override
+  String get macEnvCoreStopped => '코어가 중지되어 AI 보호가 비활성 상태입니다';
+
+  @override
+  String get macEnvDnsChanged => 'DNS 경로 변경됨';
 
   @override
   String get aiChainTitle => 'AI 프록시 체인';

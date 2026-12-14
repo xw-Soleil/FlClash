@@ -123,6 +123,25 @@ void main() {
     expect(specific.verified, isTrue);
   });
 
+  test('split DNS checks MCP and the exact tenants on shared hosts', () {
+    for (final scope in [
+      'app.claudemcpclient.com',
+      'claude-code.mintlify.site',
+      'auth0.com',
+    ]) {
+      final path = _path('$_tun${_scope(_lan, scope)}');
+      expect(path.uncertain, isFalse, reason: scope);
+      expect(path.verified, isFalse, reason: scope);
+    }
+    for (final scope in ['other.auth0.com', 'sub.claude-code.mintlify.site']) {
+      final path = _path(
+        '$_tun${_scope(_lan, scope)}',
+        routes: {'198.18.0.2': 'utun7'},
+      );
+      expect(path.verified, isTrue, reason: scope);
+    }
+  });
+
   test('unrelated split, scoped, and service-specific DNS are excluded', () {
     final config =
         '''

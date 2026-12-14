@@ -289,6 +289,7 @@ class _EnvironmentBodyState extends ConsumerState<_EnvironmentBody>
           guarded: status.network.guarded,
           load: () async => (await controller.loadCatalog()).nodes,
           save: controller.save,
+          testDelay: controller.testDelay,
         ),
       );
     }
@@ -319,6 +320,9 @@ class _EnvironmentBodyState extends ConsumerState<_EnvironmentBody>
               tunMissing: status.network.aiChainTunMissing,
               activeIndex: index,
               onEdit: writable && !state.busy ? editChain : null,
+              testDelay: writable && !state.busy
+                  ? ref.read(aiChainProvider.notifier).testDelay
+                  : null,
             ),
     );
     final sample = active ? state.routeSample : null;
@@ -350,6 +354,9 @@ class _EnvironmentBodyState extends ConsumerState<_EnvironmentBody>
       onSyncToExit: syncToExit,
       onRestoreAll: () => unawaited(actions.restore()),
       onOpenBrowser: () => unawaited(actions.openBrowser()),
+      onBackgroundAlerts: _section == _Section.overview
+          ? (value) => unawaited(actions.setBackgroundAlerts(value))
+          : null,
       onAutoVerify: _section == _Section.region
           ? (value) => unawaited(actions.setAutoVerifyBrowser(value))
           : null,

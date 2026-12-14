@@ -173,6 +173,14 @@ class _Actions extends MacEnvironmentNotifier {
       calls.add('sync:${state.detectedExitProfile?.timezone}');
 
   @override
+  Future<void> setBackgroundAlerts(bool value) async {
+    calls.add('alerts:$value');
+    state = state.copyWith(
+      prefs: state.prefs.copyWith(backgroundAlerts: value),
+    );
+  }
+
+  @override
   Future<void> setEnabled(bool value) async {
     calls.add('enabled:$value');
     state = state.copyWith(prefs: state.prefs.copyWith(enabled: value));
@@ -678,11 +686,19 @@ void main() {
     expect(actions.calls.last, 'sync:America/New_York');
 
     await reveal(tester, 'Match environment to exit');
-    expect(find.byType(Switch), findsOneWidget);
-    await tester.tap(find.byType(Switch));
+    final switches = find.byType(Switch);
+    expect(switches, findsNWidgets(2));
+    await tester.tap(switches.first);
     await tester.pumpAndSettle();
     expect(actions.calls.last, 'enabled:true');
-    expect(tester.widget<Switch>(find.byType(Switch)).value, true);
+    expect(tester.widget<Switch>(switches.first).value, true);
+    await reveal(tester, 'Background notifications');
+    expect(tester.widget<Switch>(switches.last).value, false);
+    await tester.tap(switches.last);
+    await tester.pumpAndSettle();
+    expect(actions.calls.last, 'alerts:true');
+    expect(tester.widget<Switch>(switches.last).value, true);
+    expect(tester.widget<Switch>(switches.first).value, true);
 
     await tapText(tester, 'Turn on');
     expect(actions.calls.last, 'tun');
@@ -1164,7 +1180,11 @@ void main() {
       await mount(tester, safe: true, size: const Size(620, 850));
       expect(find.text('Read failed'), findsOneWidget);
       expect(find.text('Unknown'), findsWidgets);
-      await tester.tap(find.byType(Switch));
+      final switches = find.byType(Switch);
+      expect(switches, findsNWidgets(2));
+      for (final toggle in tester.widgetList<Switch>(switches)) {
+        expect(toggle.onChanged, isNull);
+      }
       await tapText(tester, 'Turn on');
       await tapText(tester, 'Region & language');
       await tapText(tester, 'Japan');

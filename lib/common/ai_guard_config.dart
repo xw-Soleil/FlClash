@@ -1,3 +1,4 @@
+import 'package:fl_clash/common/dns_domain_provider.dart';
 import 'package:fl_clash/models/clash_config.dart';
 
 /// While the AI guard is on, AI traffic leaves only through this group, which
@@ -9,6 +10,8 @@ const aiGuardDomains = [
   'claude.ai',
   'claude.com',
   'claudeusercontent.com',
+  'claudemcpclient.com',
+  'claudemcpcontent.com',
   'clau.de',
   'openai.com',
   'chatgpt.com',
@@ -19,6 +22,28 @@ const aiGuardDomains = [
   'aistudio.google.com',
 ];
 
+const aiGuardExactHosts = {
+  'anthropic.auth0.com',
+  'anthropic-com.ghost.io',
+  'anthropic.com.cdn.cloudflare.net',
+  'servd-anthropic-website.b-cdn.net',
+  'claude-code.mintlify.site',
+};
+
+final _guardDomainRules = [
+  for (final domain in aiGuardDomains) 'DOMAIN-SUFFIX,$domain',
+  for (final host in aiGuardExactHosts) 'DOMAIN,$host',
+];
+
+final _guardDnsPatterns = [
+  for (final domain in aiGuardDomains) '+.$domain',
+  ...aiGuardExactHosts,
+];
+
+bool matchesAiGuardHost(String host) =>
+    aiGuardExactHosts.contains(host) ||
+    aiGuardDomains.any((domain) => host == domain || host.endsWith('.$domain'));
+
 const _npmClaude = r'/node_modules/@anthropic-ai/claude-code/bin/claude\.exe$';
 final _cliBinary = RegExp(
   '$_npmClaude|'
@@ -28,9 +53,8 @@ final _cliBinary = RegExp(
 String aiProcessName(String name, String path) =>
     path.startsWith('/') && _cliBinary.hasMatch(path) ? 'claude' : name;
 
-/// Claude desktop with its helpers and the Claude Code it bundles, and
-/// Claude Code from Homebrew, npm's binary or the native installer.
 const aiGuardProcessRules = [
+  r'PROCESS-PATH-REGEX,/ChatGPT\.app/Contents/',
   r'PROCESS-PATH-REGEX,/Claude\.app/Contents/',
   r'PROCESS-PATH-REGEX,/Application Support/Claude/',
   r'PROCESS-PATH-REGEX,/\.local/share/claude/',
@@ -44,7 +68,6 @@ const _guardDnsServers = [
 ];
 
 const _chainProcessRules = [
-  r'PROCESS-PATH-REGEX,/ChatGPT\.app/Contents/',
   r'PROCESS-PATH-REGEX,/Codex\.app/Contents/',
   'PROCESS-NAME,codex',
 ];
@@ -62,22 +85,30 @@ Map<String, dynamic> aiGuardGroup({bool strict = false}) => {
 
 List<String> aiGuardRules({bool strict = false}) => [
   for (final target in [aiGuardGroupName, if (strict) 'REJECT']) ...[
-    for (final domain in aiGuardDomains) 'DOMAIN-SUFFIX,$domain,$target',
+    for (final rule in _guardDomainRules) '$rule,$target',
     for (final rule in aiGuardProcessRules) '$rule,$target',
     if (strict)
       for (final rule in _chainProcessRules) '$rule,$target',
   ],
 ];
 
-/// Whether a domain pattern of the kind fake-ip-filter and skip-domain take
-/// covers an AI domain or one of its subdomains.
-bool coversAiDomain(String pattern) {
-  final value = pattern.trim().toLowerCase();
+/// An enterprise DNS suffix includes all descendants. A literal filter does not.
+bool coversAiDomain(String pattern, {bool asSuffix = true}) {
+  final value = pattern.trim().toLowerCase().replaceFirst(_trailingDots, '');
   if (value.isEmpty || value.contains(':')) return false;
-  final glob = value.contains('*')
-      ? RegExp('^${RegExp.escape(value).replaceAll(r'\*', '[^.]*')}\$')
+  final plus = value.startsWith('+.');
+  final name = plus ? value.substring(2) : value;
+  final prefix = plus ? r'(?:^|\.)' : (name.startsWith('.') ? '' : '^');
+  final glob = name.contains('*')
+      ? RegExp('$prefix${RegExp.escape(name).replaceAll(r'\*', '[^.]*')}\$')
       : null;
-  final bare = value.replaceFirst(RegExp(r'^(\+\.|\*\.|\.)'), '');
+  final bare = name.replaceFirst(RegExp(r'^\*?\.'), '');
+  if (aiGuardExactHosts.contains(name) ||
+      (glob != null && aiGuardExactHosts.any(glob.hasMatch)) ||
+      ((asSuffix || plus || name.startsWith('.')) &&
+          aiGuardExactHosts.any((host) => host.endsWith('.$bare')))) {
+    return true;
+  }
   for (final domain in aiGuardDomains) {
     if (bare == domain ||
         domain.endsWith('.$bare') ||
@@ -100,7 +131,7 @@ final _trailingDots = RegExp(r'\.+$');
 
 bool _protectedHostPattern(String pattern) {
   final name = pattern.trim().toLowerCase().replaceFirst(_trailingDots, '');
-  if (coversAiDomain(name)) return true;
+  if (coversAiDomain(name, asSuffix: false)) return true;
   if (!name.contains('*')) return false;
   // A wildcard can appear in any label, e.g. api.*.com covers api.openai.com.
   final labels = name.split('.').reversed.toList();
@@ -120,9 +151,7 @@ bool _protectedHostAlias(Object? value) {
   if (value is List) return value.any(_protectedHostAlias);
   if (value is! String) return false;
   final name = value.trim().toLowerCase().replaceFirst(_trailingDots, '');
-  return aiGuardDomains.any(
-    (suffix) => name == suffix || name.endsWith('.$suffix'),
-  );
+  return matchesAiGuardHost(name);
 }
 
 void _lockChainConfig(Map rawConfig, {required bool bypassPrivateRoute}) {
@@ -195,28 +224,41 @@ void applyAiGuardConfig(
   dns['fake-ip-filter'] = switch (dns['fake-ip-filter-mode']) {
     'whitelist' => [
       ...filter,
-      for (final domain in aiGuardDomains)
-        if (!filter.contains('+.$domain')) '+.$domain',
+      for (final pattern in _guardDnsPatterns)
+        if (!filter.contains(pattern)) pattern,
     ],
     'rule' => [
-      for (final domain in aiGuardDomains) 'DOMAIN-SUFFIX,$domain,fake-ip',
+      for (final rule in _guardDomainRules) '$rule,fake-ip',
       ...filter,
     ],
     _ => [
       for (final pattern in filter)
-        if (!coversAiDomain(pattern)) pattern,
+        if (!coversAiDomain(pattern, asSuffix: false)) pattern,
     ],
   };
-  final policyKey = [
-    for (final domain in aiGuardDomains) '+.$domain',
-  ].join(',');
+  var policyKey = _guardDnsPatterns.join(',');
+  final policies = _mapOf(dns['nameserver-policy'])..remove(policyKey);
+  // Consecutive literal policies share a trie. A separate matcher prevents a
+  // subscription's more specific entry from winning. The chain does this in Go.
+  if (!strict &&
+      policies.keys.any(
+        (key) =>
+            !key.contains(':') && key.split(',').any(_protectedHostPattern),
+      )) {
+    final providers = _mapOf(rawConfig['rule-providers']);
+    final name = addDnsDomainProvider(
+      providers,
+      'flclash-ai',
+      List.of(_guardDnsPatterns),
+    );
+    rawConfig['rule-providers'] = providers;
+    policyKey = 'rule-set:$name';
+    policies.remove(policyKey);
+  }
   final through = Uri.encodeComponent(aiGuardGroupName);
   dns['nameserver-policy'] = {
     policyKey: [for (final server in _guardDnsServers) '$server#$through'],
-    for (final MapEntry(:key, :value) in _mapOf(
-      dns['nameserver-policy'],
-    ).entries)
-      if (key != policyKey) key: value,
+    ...policies,
   };
   rawConfig['dns'] = dns;
 
@@ -247,7 +289,7 @@ void applyAiGuardConfig(
   if (sniffer['skip-domain'] case final List skipped) {
     sniffer['skip-domain'] = [
       for (final pattern in _strings(skipped))
-        if (!coversAiDomain(pattern)) pattern,
+        if (!coversAiDomain(pattern, asSuffix: false)) pattern,
     ];
   }
   rawConfig['sniffer'] = sniffer;

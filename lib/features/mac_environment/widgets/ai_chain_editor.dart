@@ -1,6 +1,7 @@
 import 'package:fl_clash/common/ai_chain.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/features/form/form.dart';
+import 'package:fl_clash/features/mac_environment/widgets/ai_chain_delay.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
@@ -12,6 +13,7 @@ Future<void> showAiChainEditor(
   required bool guarded,
   required Future<List<AiChainNode>> Function() load,
   required Future<void> Function(AiChain?) save,
+  AiChainDelayTest? testDelay,
 }) => showFormSheet<void>(
   context: context,
   props: nestedPagedSheetProps,
@@ -22,6 +24,7 @@ Future<void> showAiChainEditor(
       guarded: guarded,
       load: load,
       save: save,
+      testDelay: testDelay,
     ),
   ),
 );
@@ -33,18 +36,21 @@ class _ChainEditor extends StatefulWidget {
     required this.guarded,
     required this.load,
     required this.save,
+    required this.testDelay,
   });
   final AiChain? initial;
   final bool running;
   final bool guarded;
   final Future<List<AiChainNode>> Function() load;
   final Future<void> Function(AiChain?) save;
+  final AiChainDelayTest? testDelay;
 
   @override
   State<_ChainEditor> createState() => _ChainEditorState();
 }
 
 class _ChainEditorState extends State<_ChainEditor> {
+  final _delays = AiChainDelays();
   late final _fronts = <AiChainRef>[...?widget.initial?.fronts];
   late AiChainRef? _exit = widget.initial?.isValid == true
       ? widget.initial!.exit
@@ -60,6 +66,12 @@ class _ChainEditorState extends State<_ChainEditor> {
   void initState() {
     super.initState();
     if (widget.running) _load();
+  }
+
+  @override
+  void dispose() {
+    _delays.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -89,6 +101,8 @@ class _ChainEditorState extends State<_ChainEditor> {
         (groups[ref.profileId] ??= []).add(ref);
       }
     }
+    final test = widget.testDelay;
+    final other = exit ? _fronts.singleOrNull : _exit;
     final picked = await showNestedSheet<AiChainRef>(
       context,
       builder: (context) => SelectionSheet<AiChainRef>(
@@ -104,6 +118,20 @@ class _ChainEditorState extends State<_ChainEditor> {
         ],
         selectedOf: (_) => current,
         labelBuilder: (ref) => ref.name,
+        titleBuilder: test == null || other == null || !nodes.containsKey(other)
+            ? null
+            : (ref, title) => Row(
+                spacing: 8,
+                children: [
+                  Expanded(child: title),
+                  AiChainDelayButton(
+                    delays: _delays,
+                    front: exit ? other : ref,
+                    exit: exit ? ref : other,
+                    test: test,
+                  ),
+                ],
+              ),
         emptyLabel: strings.aiChainEmpty,
         onSelected: (ref) => Navigator.of(context).pop(ref),
       ),
@@ -140,6 +168,7 @@ class _ChainEditorState extends State<_ChainEditor> {
   }
 
   void _setEnabled(bool value) {
+    if (!value) _delays.clear();
     setState(() {
       _enabled = value;
       _saveError = null;
@@ -188,6 +217,8 @@ class _ChainEditorState extends State<_ChainEditor> {
     final loading = widget.running && nodes == null && !_failed;
     final ready = nodes != null && nodes.isNotEmpty;
     final exit = _exit;
+    final test = widget.testDelay;
+    final canTest = nodes != null && exit != null && nodes.containsKey(exit);
     return IgnorePointer(
       ignoring: _saving,
       child: FormPage(
@@ -202,6 +233,7 @@ class _ChainEditorState extends State<_ChainEditor> {
               onPressed: _saving
                   ? null
                   : () {
+                      _delays.clear();
                       setState(() {
                         _nodes = null;
                         _failed = false;
@@ -227,11 +259,15 @@ class _ChainEditorState extends State<_ChainEditor> {
           if (_enabled) ...[
             generateSection(
               title: strings.aiChainFront,
-              footer: strings.aiChainFrontHint,
+              footer: [
+                strings.aiChainFrontHint,
+                if (test != null) strings.aiChainTestHint,
+              ].join('\n'),
               items: [
                 for (final (index, front) in _fronts.indexed)
-                  FormRow(
-                    title: '${index + 1} · ${front.name}',
+                  DecorationListItem(
+                    title: TooltipLabel('${index + 1} · ${front.name}'),
+                    subtitle: TooltipLabel(nodes?[front]?.profileLabel ?? '—'),
                     invalid: nodes != null && !nodes.containsKey(front),
                     leading: EntryButton.remove(
                       onPressed: () => setState(() {
@@ -239,7 +275,15 @@ class _ChainEditorState extends State<_ChainEditor> {
                         _saveError = null;
                       }),
                     ),
-                    trailing: TooltipLabel(nodes?[front]?.profileLabel ?? '—'),
+                    trailing:
+                        test != null && canTest && nodes.containsKey(front)
+                        ? AiChainDelayButton(
+                            delays: _delays,
+                            front: front,
+                            exit: exit,
+                            test: test,
+                          )
+                        : null,
                     onPressed: ready
                         ? () => _pick(exit: false, index: index)
                         : null,
@@ -263,6 +307,23 @@ class _ChainEditorState extends State<_ChainEditor> {
                             semanticLabel: strings.loading,
                           )
                         : null,
+                  ),
+                if (test != null &&
+                    canTest &&
+                    _fronts.isNotEmpty &&
+                    _fronts.every(nodes.containsKey))
+                  ListenableBuilder(
+                    listenable: _delays,
+                    builder: (context, _) => FormRow(
+                      title: strings.aiTestAll,
+                      leading: const GlyphIcon(AppGlyphs.bolt),
+                      onPressed: _delays.busy
+                          ? null
+                          : () => _delays.run(
+                              AiChain(fronts: _fronts, exit: exit),
+                              test,
+                            ),
+                    ),
                   ),
               ],
             ),

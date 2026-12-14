@@ -159,6 +159,11 @@ class _AiProxyChoice extends ConsumerWidget {
     final delay = proxy == null
         ? null
         : ref.watch(delayProvider(proxyName: proxy, testUrl: testUrl));
+    final latency = switch (delay) {
+      null || 0 => null,
+      final ms when ms > 0 => '$ms ms',
+      final failure => delayFailureText(failure, strings),
+    };
     final actionLabel = proxy == null
         ? strings.macEnvAiExitPick
         : strings.macEnvExitChange;
@@ -192,13 +197,21 @@ class _AiProxyChoice extends ConsumerWidget {
                           ),
                     ),
                   ),
-                  if (delay != null && delay != 0)
+                  if (proxy != null)
                     Text(
-                      '${strings.delay} · ${delay > 0 ? '$delay ms' : delayFailureText(delay, strings)}',
+                      latency == null
+                          ? '${strings.delay} —'
+                          : '${strings.delay} · $latency',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: AppTextStyle.footnote
                           .of(context, emphasized: true)
                           .toTabular
-                          .copyWith(color: colors.delayColor(delay)),
+                          .copyWith(
+                            color: latency == null
+                                ? colors.onSurfaceVariant
+                                : colors.delayColor(delay),
+                          ),
                     ),
                 ],
               ),

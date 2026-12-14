@@ -4570,7 +4570,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get macEnvOtherRoutesHint =>
-      'Estos destinos no coinciden con un dominio de IA ni usan la salida de IA. Se excluyen de la muestra anterior.';
+      'Estas conexiones no coinciden con un dominio protegido ni con la salida de IA. Otros grupos pueden usar el mismo nodo.';
 
   @override
   String get macEnvLocalBrowserHint =>
@@ -4883,6 +4883,63 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get macEnvDedicatedExit => 'Salida de IA dedicada';
+
+  @override
+  String get aiChainTestAction => 'Probar ambos saltos';
+
+  @override
+  String get aiChainTestHint =>
+      'Prueba cada entrada con la salida fija sin guardar ni cambiar de proxy.';
+
+  @override
+  String get aiTestAll => 'Probar todos';
+
+  @override
+  String get aiTestOne => 'Probar latencia';
+
+  @override
+  String get macEnvBackgroundAlerts => 'Notificaciones en segundo plano';
+
+  @override
+  String get macEnvBackgroundAlertsHint =>
+      'Los cambios se muestran en la app. Activa los avisos de macOS en segundo plano sobre cambios de IP de salida, ruta o entorno. Se ocultan las IP y los nombres de nodos.';
+
+  @override
+  String get macEnvAlertsDenied =>
+      'No se pudieron activar los avisos. Permite FlClash en Ajustes del Sistema → Notificaciones.';
+
+  @override
+  String get macEnvExitIpChanged => 'Cambió la IP de salida';
+
+  @override
+  String get macEnvExitChanged => 'Cambió el nodo de salida de IA';
+
+  @override
+  String get macEnvFrontChanged => 'Cambió el primer salto';
+
+  @override
+  String get macEnvExitReady => 'La salida de IA vuelve a estar disponible';
+
+  @override
+  String get macEnvSystemChanged =>
+      'Cambió la zona horaria o el idioma del sistema';
+
+  @override
+  String get macEnvBrowserChanged =>
+      'Cambió el idioma o la zona horaria del navegador';
+
+  @override
+  String get macEnvDirectDetected => 'Se detectó tráfico directo de IA';
+
+  @override
+  String get macEnvNoDirectSample =>
+      'Sin tráfico directo de IA en la última muestra';
+
+  @override
+  String get macEnvCoreStopped => 'Motor detenido. Protección de IA inactiva.';
+
+  @override
+  String get macEnvDnsChanged => 'Cambió la ruta DNS';
 
   @override
   String get aiChainTitle => 'Cadena de proxies de IA';

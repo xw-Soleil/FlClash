@@ -138,7 +138,7 @@ class AiChainRoute {
   final List<Map<String, dynamic>> fronts;
   final Map<String, dynamic> exit;
 
-  // Contains credentials. Only the Core setup receives this payload.
+  // Contains credentials. Only sent to Core for setup and manual delay tests.
   Map<String, dynamic> toJson() => {'fronts': fronts, 'exit': exit};
 }
 

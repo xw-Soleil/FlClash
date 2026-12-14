@@ -4310,7 +4310,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get macEnvOtherRoutes => 'AI アプリのその他の接続';
 
   @override
-  String get macEnvOtherRoutesHint => 'AI ドメインにも AI 出口にも一致しないため、上の集計には含まれません。';
+  String get macEnvOtherRoutesHint =>
+      'AI アプリの通信で、保護対象ドメインにも AI 専用出口にも一致しません。別のグループ経由で同じノードを使う場合があります。';
 
   @override
   String get macEnvLocalBrowserHint =>
@@ -4614,6 +4615,59 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get macEnvDedicatedExit => 'AI 専用出口';
+
+  @override
+  String get aiChainTestAction => '2 ホップをテスト';
+
+  @override
+  String get aiChainTestHint => '固定出口を経由する各経路を測定します。保存や切り替えは行いません。';
+
+  @override
+  String get aiTestAll => 'すべて測定';
+
+  @override
+  String get aiTestOne => '遅延を測定';
+
+  @override
+  String get macEnvBackgroundAlerts => 'バックグラウンド通知';
+
+  @override
+  String get macEnvBackgroundAlertsHint =>
+      'アプリ内で変更を表示します。オンにすると、バックグラウンドでも出口 IP、経路、環境の変更を macOS が通知します。IP やノード名は非表示です。';
+
+  @override
+  String get macEnvAlertsDenied =>
+      '通知を有効にできません。システム設定 → 通知で FlClash を許可してください。';
+
+  @override
+  String get macEnvExitIpChanged => '出口 IP が変更されました';
+
+  @override
+  String get macEnvExitChanged => 'AI 出口ノードを切り替えました';
+
+  @override
+  String get macEnvFrontChanged => '前段ノードを切り替えました';
+
+  @override
+  String get macEnvExitReady => 'AI 出口が再び利用可能です';
+
+  @override
+  String get macEnvSystemChanged => 'システムのタイムゾーンまたは言語が変わりました';
+
+  @override
+  String get macEnvBrowserChanged => 'ブラウザの言語またはタイムゾーンが変わりました';
+
+  @override
+  String get macEnvDirectDetected => 'AI の直接通信を検出しました';
+
+  @override
+  String get macEnvNoDirectSample => '最新のサンプルに AI の直接通信はありません';
+
+  @override
+  String get macEnvCoreStopped => 'コアが停止し、AI 保護は無効です';
+
+  @override
+  String get macEnvDnsChanged => 'DNS 経路が変わりました';
 
   @override
   String get aiChainTitle => 'AI プロキシチェーン';

@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:fl_clash/common/ai_chain.dart';
 import 'package:fl_clash/features/form/form.dart';
+import 'package:fl_clash/features/mac_environment/widgets/ai_chain_delay.dart';
 import 'package:fl_clash/features/mac_environment/widgets/ai_chain_editor.dart';
 import 'package:fl_clash/features/mac_environment/widgets/ai_chain_summary.dart';
 import 'package:fl_clash/providers/app.dart';
@@ -24,7 +27,10 @@ void main() {
 
   Future<void> tap(WidgetTester tester, String label) async {
     final target = find.text(label).last;
-    await tester.ensureVisible(target);
+    if (target.hitTestable().evaluate().isEmpty) {
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+    }
     await tester.tap(target);
     await tester.pumpAndSettle();
   }
@@ -34,10 +40,11 @@ void main() {
     AiChain? initial,
     Future<List<AiChainNode>> Function()? load,
     Future<void> Function(AiChain?)? save,
+    AiChainDelayTest? testDelay,
     bool running = true,
     bool guarded = true,
+    Size size = const Size(960, 860),
   }) async {
-    const size = Size(960, 860);
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
     addTearDown(tester.view.reset);
@@ -54,6 +61,7 @@ void main() {
                 running: running,
                 load: load ?? () => Future.value(nodes),
                 save: save ?? (chain) async => saves.add(chain),
+                testDelay: testDelay,
               ),
               child: const Text('Open'),
             ),
@@ -63,6 +71,133 @@ void main() {
     );
     await tap(tester, 'Open');
   }
+
+  testWidgets('previewing a candidate keeps both picks and the draft intact', (
+    tester,
+  ) async {
+    final tests = <AiChain>[];
+    await open(
+      tester,
+      size: const Size(390, 860),
+      testDelay: (draft) async {
+        tests.add(draft);
+        return [157];
+      },
+    );
+    await tap(tester, 'Choose exit proxy');
+    expect(find.byType(AiChainDelayButton), findsNothing);
+    await tap(tester, 'West · http');
+    await tap(tester, 'Add entry proxy');
+    await tester.tap(find.byType(AiChainDelayButton).first);
+    await tester.pumpAndSettle();
+    expect(tests.single, AiChain(fronts: [first], exit: exit));
+    expect(find.text('157 ms'), findsOneWidget);
+    expect(find.text('Second'), findsOneWidget);
+    await tap(tester, 'Second');
+    expect(find.text('157 ms'), findsNothing);
+    await tester.tap(find.byType(AiChainDelayButton));
+    await tester.pumpAndSettle();
+    expect(tests.last, AiChain(fronts: [next], exit: exit));
+    expect(find.text('157 ms'), findsOneWidget);
+    expect(find.text('1 · Second'), findsOneWidget);
+    expect(saves, isEmpty);
+  });
+
+  testWidgets('batch tests retain priority and allow retrying one entry', (
+    tester,
+  ) async {
+    final tests = <AiChain>[];
+    await open(
+      tester,
+      initial: chain,
+      testDelay: (draft) async {
+        tests.add(draft);
+        return tests.length == 1 ? [-1, -2] : [247];
+      },
+    );
+    await tap(tester, 'Test all');
+    expect(tests.single, chain);
+    expect(find.text('Timeout'), findsOneWidget);
+    await tap(tester, 'Failed');
+    expect(tests.last, AiChain(fronts: [next], exit: exit));
+    expect(find.text('247 ms'), findsOneWidget);
+    expect(find.text('Timeout'), findsOneWidget);
+    expect(saves, isEmpty);
+  });
+
+  testWidgets('a failed exit preview can be retried without selecting it', (
+    tester,
+  ) async {
+    final tests = <AiChain>[];
+    await open(
+      tester,
+      initial: AiChain(fronts: [first], exit: exit),
+      testDelay: (draft) async {
+        tests.add(draft);
+        if (tests.length == 1) throw const FormatException('sensitive data');
+        return [215];
+      },
+    );
+    await tap(tester, 'Shared');
+    final candidate = find.byWidgetPredicate(
+      (widget) => widget is AiChainDelayButton && widget.exit == next,
+    );
+    await tester.tap(candidate);
+    await tester.pumpAndSettle();
+    expect(tests.single, AiChain(fronts: [first], exit: next));
+    expect(find.textContaining('sensitive data'), findsNothing);
+    await tap(tester, 'Failed');
+    expect(find.text('215 ms'), findsOneWidget);
+    expect(tests.last, tests.first);
+    await tap(tester, 'Second');
+    expect(find.text('215 ms'), findsOneWidget);
+    expect(saves, isEmpty);
+  });
+
+  testWidgets(
+    'concurrent taps are ignored and reloading drops a pending test',
+    (tester) async {
+      final result = Completer<List<int>>();
+      var calls = 0;
+      await open(
+        tester,
+        initial: chain,
+        testDelay: (draft) {
+          calls++;
+          return result.future;
+        },
+      );
+      await tester.tap(find.text('Test all'));
+      await tester.pump();
+      await tester.tap(find.byType(AiChainDelayButton).first);
+      await tester.pump();
+      expect(calls, 1);
+      await tester.tap(find.byTooltip('Retry'));
+      await tester.pump();
+      result.complete([116, 214]);
+      await tester.pumpAndSettle();
+      expect(find.text('116 ms'), findsNothing);
+      expect(find.text('214 ms'), findsNothing);
+      expect(saves, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'changing the fixed exit drops old results even for the same entry',
+    (tester) async {
+      await open(
+        tester,
+        initial: AiChain(fronts: [first], exit: exit),
+        testDelay: (_) async => [228],
+      );
+      await tap(tester, 'Test all');
+      expect(find.text('228 ms'), findsOneWidget);
+      await tap(tester, 'Shared');
+      await tap(tester, 'Second');
+      expect(find.text('228 ms'), findsNothing);
+      expect(saves, isEmpty);
+    },
+  );
 
   testWidgets(
     'orders entries and keeps identically named exits from another source',
@@ -183,6 +318,8 @@ void main() {
     'summary follows the confirmed entry, hides hidden labels, and distinguishes pending from blocked',
     (tester) async {
       var edits = 0;
+      final pendingTest = Completer<List<int>>();
+      final tested = <AiChain>[];
       Future<void> render(
         int? index, {
         bool pending = false,
@@ -204,6 +341,10 @@ void main() {
                   tunMissing: tunMissing,
                   activeIndex: index,
                   onEdit: () => edits++,
+                  testDelay: (draft) {
+                    tested.add(draft);
+                    return pendingTest.future;
+                  },
                 ),
               ),
             ),
@@ -218,9 +359,18 @@ void main() {
       );
       expect(find.textContaining('Fixed exit · Shared · #2'), findsOneWidget);
       expect(find.textContaining('private.example'), findsNothing);
+      await tester.tap(find.text('Test both hops'));
+      await tester.pump();
+      expect(tested.single, AiChain(fronts: [next], exit: exit));
+      expect(edits, 0);
+      await render(0);
+      pendingTest.complete([172]);
+      await tester.pumpAndSettle();
+      expect(find.text('172 ms'), findsNothing);
       await tester.tap(find.text('AI proxy chain'));
       expect(edits, 1);
       await render(null, pending: true);
+      expect(find.byType(AiChainDelayButton), findsNothing);
       expect(find.textContaining('Could not confirm'), findsOneWidget);
       expect(find.textContaining('AI requests blocked'), findsNothing);
       await render(null);

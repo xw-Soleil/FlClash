@@ -361,6 +361,23 @@ void main() {
       expect(sample.items[2].iconPath, isNull);
       expect(sample.items[3].process, 'Codex');
       expect(sample.otherAppItems.single.host, 'telemetry.test');
+      final tenants = sampleTrackerConnections([
+        hit('Claude-Code.Mintlify.Site.:443', ['DIRECT'], process: 'Chrome'),
+        hit('api.claudemcpcontent.com', ['US 01']),
+        hit('other.mintlify.site', ['DIRECT'], process: 'Chrome'),
+        hit('a.nel.cloudflare.com', ['US 01', 'Cloud'], process: 'ChatGPT'),
+        hit('a.nel.cloudflare.com', [
+          'US 01',
+          aiGuardGroupName,
+        ], process: 'ChatGPT'),
+      ]);
+      expect(tenants.items.map((item) => item.host), [
+        'claude-code.mintlify.site',
+        'api.claudemcpcontent.com',
+        'a.nel.cloudflare.com',
+      ]);
+      expect(tenants.directCount, 1);
+      expect(tenants.otherAppItems.single.host, 'a.nel.cloudflare.com');
       final cli = sampleTrackerConnections([
         hit(
           'other.test',

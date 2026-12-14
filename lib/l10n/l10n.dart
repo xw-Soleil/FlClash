@@ -7947,7 +7947,7 @@ abstract class AppLocalizations {
   /// No description provided for @macEnvOtherRoutesHint.
   ///
   /// In en, this message translates to:
-  /// **'These destinations match neither an AI domain nor the AI exit and are excluded from the sample above.'**
+  /// **'These app connections matched neither a protected domain nor the AI exit. The routes below may use the same node through other groups.'**
   String get macEnvOtherRoutesHint;
 
   /// No description provided for @macEnvLocalBrowserHint.
@@ -8477,6 +8477,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Dedicated AI exit'**
   String get macEnvDedicatedExit;
+
+  /// No description provided for @aiChainTestAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Test both hops'**
+  String get aiChainTestAction;
+
+  /// No description provided for @aiChainTestHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tests each entry through the fixed exit without saving or switching proxies.'**
+  String get aiChainTestHint;
+
+  /// No description provided for @aiTestAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Test all'**
+  String get aiTestAll;
+
+  /// No description provided for @aiTestOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Test latency'**
+  String get aiTestOne;
+
+  /// No description provided for @macEnvBackgroundAlerts.
+  ///
+  /// In en, this message translates to:
+  /// **'Background notifications'**
+  String get macEnvBackgroundAlerts;
+
+  /// No description provided for @macEnvBackgroundAlertsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes appear in the app. Enable macOS alerts for exit IP, route or environment changes in the background. IPs and node names stay hidden.'**
+  String get macEnvBackgroundAlertsHint;
+
+  /// No description provided for @macEnvAlertsDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications unavailable. Allow FlClash in System Settings → Notifications.'**
+  String get macEnvAlertsDenied;
+
+  /// No description provided for @macEnvExitIpChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit IP changed'**
+  String get macEnvExitIpChanged;
+
+  /// No description provided for @macEnvExitChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'AI exit node changed'**
+  String get macEnvExitChanged;
+
+  /// No description provided for @macEnvFrontChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'First hop changed'**
+  String get macEnvFrontChanged;
+
+  /// No description provided for @macEnvExitReady.
+  ///
+  /// In en, this message translates to:
+  /// **'AI exit available again'**
+  String get macEnvExitReady;
+
+  /// No description provided for @macEnvSystemChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'System time zone or language changed'**
+  String get macEnvSystemChanged;
+
+  /// No description provided for @macEnvBrowserChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Browser language or time zone changed'**
+  String get macEnvBrowserChanged;
+
+  /// No description provided for @macEnvDirectDetected.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct AI traffic sampled'**
+  String get macEnvDirectDetected;
+
+  /// No description provided for @macEnvNoDirectSample.
+  ///
+  /// In en, this message translates to:
+  /// **'No direct AI traffic in the latest sample'**
+  String get macEnvNoDirectSample;
+
+  /// No description provided for @macEnvCoreStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Core stopped. AI protection is inactive.'**
+  String get macEnvCoreStopped;
+
+  /// No description provided for @macEnvDnsChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'DNS route changed'**
+  String get macEnvDnsChanged;
 
   /// No description provided for @aiChainTitle.
   ///

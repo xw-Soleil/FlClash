@@ -106,6 +106,7 @@ func handleClearDnsCache() {
 // closed, give up their slots and their answers.
 func handleNetworkChanged() {
 	configMu.Lock()
+	stopChainDelay()
 	chain := chainFor(currentConfig)
 	chain.stop()
 	dns.ClearAll()

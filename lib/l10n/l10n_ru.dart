@@ -4519,7 +4519,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get macEnvOtherRoutesHint =>
-      'Эти адреса не относятся к доменам ИИ и не используют выход ИИ, поэтому они исключены из выборки выше.';
+      'Эти подключения ИИ-приложений не попали под защиту домена или выхода ИИ. Другие группы могут использовать тот же узел.';
 
   @override
   String get macEnvLocalBrowserHint =>
@@ -4829,6 +4829,60 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get macEnvDedicatedExit => 'Выход для ИИ';
+
+  @override
+  String get aiChainTestAction => 'Проверить оба узла';
+
+  @override
+  String get aiChainTestHint =>
+      'Проверяет каждый вход через фиксированный выход без сохранения и переключения.';
+
+  @override
+  String get aiTestAll => 'Проверить все';
+
+  @override
+  String get aiTestOne => 'Проверить задержку';
+
+  @override
+  String get macEnvBackgroundAlerts => 'Фоновые уведомления';
+
+  @override
+  String get macEnvBackgroundAlertsHint =>
+      'Изменения видны в приложении. Включите фоновые уведомления macOS об изменении выходного IP, маршрута или окружения. Адреса и имена узлов скрыты.';
+
+  @override
+  String get macEnvAlertsDenied =>
+      'Уведомления недоступны. Разрешите FlClash отправлять их в системных настройках уведомлений.';
+
+  @override
+  String get macEnvExitIpChanged => 'Выходной IP изменился';
+
+  @override
+  String get macEnvExitChanged => 'Выходной узел ИИ изменился';
+
+  @override
+  String get macEnvFrontChanged => 'Входной узел изменился';
+
+  @override
+  String get macEnvExitReady => 'Выход ИИ снова доступен';
+
+  @override
+  String get macEnvSystemChanged => 'Часовой пояс или язык системы изменился';
+
+  @override
+  String get macEnvBrowserChanged => 'Язык или часовой пояс браузера изменился';
+
+  @override
+  String get macEnvDirectDetected => 'Обнаружен прямой трафик ИИ';
+
+  @override
+  String get macEnvNoDirectSample => 'В новой выборке нет прямого трафика ИИ';
+
+  @override
+  String get macEnvCoreStopped => 'Ядро остановлено. Защита ИИ неактивна.';
+
+  @override
+  String get macEnvDnsChanged => 'Маршрут DNS изменился';
 
   @override
   String get aiChainTitle => 'Цепочка прокси для ИИ';

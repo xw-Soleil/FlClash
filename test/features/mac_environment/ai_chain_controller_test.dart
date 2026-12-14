@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -5,6 +6,7 @@ import 'package:fl_clash/common/ai_chain.dart';
 import 'package:fl_clash/common/exception.dart';
 import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/core/interface.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/mac_environment/ai_chain_controller.dart';
 import 'package:fl_clash/models/profile.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -20,6 +22,15 @@ class _Core extends Fake implements CoreHandlerInterface {
   String exitHost = 'exit.example';
   bool unreadable = false;
   final reads = <int>[];
+  final tested = <AiChainSetup>[];
+  FutureOr<void> Function()? onTest;
+
+  @override
+  Future<List<int>> testAiChainDelay(AiChainSetup setup) async {
+    tested.add(setup);
+    await onTest?.call();
+    return [for (final _ in setup.route!.fronts) 120];
+  }
 
   @override
   Future<AiChainReport?> aiChainStatus() async => report;
@@ -69,13 +80,13 @@ void main() {
   late AiChainController controller;
   late AiChain chain;
 
-  ProviderContainer launch({bool safe = false}) {
+  ProviderContainer launch({bool safe = false, bool running = true}) {
     final scope = ProviderContainer(
       overrides: [
         safeModeProvider.overrideWithValue(safe),
         coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
         aiChainFileProvider.overrideWith((_) async => file),
-        isStartProvider.overrideWith((_) => true),
+        runTimeProvider.overrideWithBuild((_, _) => running ? 1 : null),
         setupActionProvider.overrideWith(_Setup.new),
         profilesProvider.overrideWith(
           () => TestProfiles([
@@ -105,6 +116,124 @@ void main() {
     chain = AiChain(fronts: [nodes[0].ref, nodes[1].ref], exit: nodes[2].ref);
     core.reads.clear();
   });
+
+  test('preview resolves the draft in order without applying it', () async {
+    final draft = AiChain(
+      fronts: chain.fronts.reversed.toList(),
+      exit: chain.exit,
+    );
+    expect(await controller.testDelay(draft), [120, 120]);
+    expect(core.reads, [1, 2]);
+    final setup = core.tested.single;
+    expect(setup.id, draft.id);
+    expect(setup.route!.fronts.map((node) => node['server']), [
+      'b.example',
+      'a.example',
+    ]);
+    expect(setup.route!.exit['server'], 'exit.example');
+    expect(container.read(aiChainProvider), isNull);
+    expect(await file.exists(), isFalse);
+    expect((container.read(setupActionProvider.notifier) as _Setup).calls, 0);
+  });
+
+  test('an unavailable, stopped or stale draft cannot be probed', () async {
+    for (final scope in [launch(safe: true), launch(running: false)]) {
+      await expectLater(
+        scope.read(aiChainProvider.notifier).testDelay(chain),
+        throwsA(isA<MessageException>()),
+      );
+    }
+    expect(core.reads, isEmpty);
+    core.exitHost = 'changed.example';
+    await expectLater(
+      controller.testDelay(chain),
+      throwsA(isA<MessageException>()),
+    );
+    expect(core.tested, isEmpty);
+  });
+
+  test(
+    'summary and editor previews share a queue independent of saves',
+    () async {
+      final started = Completer<void>();
+      final release = Completer<void>();
+      core.onTest = () async {
+        if (!started.isCompleted) {
+          started.complete();
+          await release.future;
+        }
+      };
+      final active = AiChain(fronts: [chain.fronts.first], exit: chain.exit);
+      final single = controller.testDelay(active);
+      await started.future;
+      final batch = controller.testDelay(chain);
+      await controller.save(null);
+      expect(core.reads, [1, 2]);
+      expect(core.tested.single.id, active.id);
+      release.complete();
+      expect(await single, [120]);
+      expect(await batch, [120, 120]);
+      expect(core.tested.last.id, chain.id);
+    },
+  );
+
+  test('changing groups or selection keeps the same draft valid', () async {
+    core.onTest = () => container
+        .read(profilesProvider.notifier)
+        .updateProfile(
+          1,
+          (p) => p.copyWith(
+            selectedMap: {'group': 'backup'},
+            unfoldSet: {'group'},
+            currentGroupName: 'group',
+          ),
+        );
+    expect(await controller.testDelay(chain), [120, 120]);
+  });
+
+  final changes = <String, Profile Function(Profile)?>{
+    'a source type change': (p) => p.copyWith(type: ProfileType.url),
+    'a new source URL': (p) => p.copyWith(url: 'https://changed.example'),
+    'a subscription update': (p) =>
+        p.copyWith(lastUpdateDate: DateTime.utc(2026)),
+    'an expiry change': (p) => p.copyWith(
+      subscriptionInfo: const SubscriptionInfo(expire: 4102444800),
+    ),
+    'a restart': null,
+  };
+  for (final change in changes.keys) {
+    test('$change invalidates running and queued previews', () async {
+      final started = Completer<void>();
+      final release = Completer<void>();
+      core.onTest = () {
+        started.complete();
+        return release.future;
+      };
+      Future<void> rejected() => expectLater(
+        controller.testDelay(chain),
+        throwsA(isA<MessageException>()),
+      );
+      final first = rejected();
+      await started.future;
+      final queued = rejected();
+      final update = changes[change];
+      if (update != null) {
+        container.read(profilesProvider.notifier).updateProfile(2, update);
+      } else {
+        final clock = container.read(runTimeProvider.notifier);
+        clock.value = null;
+        await container.pump();
+        clock.value = 0;
+      }
+      release.complete();
+      await Future.wait([first, queued]);
+      expect(core.tested, hasLength(1));
+      expect(core.reads, [1, 2]);
+      core.onTest = null;
+      expect(await controller.testDelay(chain), [120, 120]);
+      expect(await file.exists(), isFalse);
+    });
+  }
 
   test(
     'serial saves leave one private file and restart preserves the latest chain',

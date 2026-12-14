@@ -82,12 +82,34 @@ void main() {
         EnterpriseDnsIssue.domain,
       );
     }
-    for (final domain in ['openai.com', 'api.claude.ai']) {
+    for (final domain in [
+      'openai.com',
+      'api.claude.ai',
+      'app.claudemcpcontent.com',
+      'claudemcpclient.com',
+      'mintlify.site',
+      'auth0.com',
+      ...aiGuardExactHosts,
+    ]) {
       expect(
         enterpriseDnsIssue(_work.copyWith(domains: [domain])),
         EnterpriseDnsIssue.protectedDomain,
       );
     }
+    expect(
+      enterpriseDnsIssue(
+        _work.copyWith(
+          domains: [
+            'cc98.org',
+            'zju.edu.cn',
+            'corp.auth0.com',
+            'docs.mintlify.site',
+            'sub.anthropic.auth0.com',
+          ],
+        ),
+      ),
+      isNull,
+    );
     for (final server in [
       '10.0.0.1',
       '192.168.0.1',

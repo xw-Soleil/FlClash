@@ -1,5 +1,6 @@
 import 'package:fl_clash/common/ai_chain.dart';
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/features/mac_environment/widgets/ai_chain_delay.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
@@ -16,6 +17,7 @@ class AiChainSummary extends StatelessWidget {
     this.tunMissing = false,
     required this.activeIndex,
     required this.onEdit,
+    this.testDelay,
   });
 
   final AiChain chain;
@@ -27,12 +29,14 @@ class AiChainSummary extends StatelessWidget {
   final bool tunMissing;
   final int? activeIndex;
   final VoidCallback? onEdit;
+  final AiChainDelayTest? testDelay;
 
   @override
   Widget build(BuildContext context) {
     final strings = context.appLocalizations;
     final colors = context.colorScheme;
     final index = activeIndex;
+    final test = testDelay;
     final current =
         !tunMissing &&
             !unavailable &&
@@ -114,11 +118,30 @@ class AiChainSummary extends StatelessWidget {
                     .of(context)
                     .copyWith(color: colors.error),
               ),
-            Text(
-              message,
-              style: AppTextStyle.footnote
-                  .of(context, emphasized: true)
-                  .copyWith(color: color),
+            Wrap(
+              spacing: 10,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  message,
+                  style: AppTextStyle.footnote
+                      .of(context, emphasized: true)
+                      .copyWith(color: color),
+                ),
+                if (test != null &&
+                    running &&
+                    guarded &&
+                    !pending &&
+                    current != null &&
+                    chain.isValid)
+                  AiChainDelayButton(
+                    key: ValueKey((chain, current)),
+                    front: current,
+                    exit: chain.exit,
+                    test: test,
+                  ),
+              ],
             ),
           ],
         ),

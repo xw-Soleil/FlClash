@@ -328,6 +328,7 @@ class EnvironmentGuardPrefs {
   const EnvironmentGuardPrefs({
     this.enabled = false,
     this.autoVerifyBrowser = false,
+    this.backgroundAlerts = false,
     this.chromeLanguageMode = ChromeLanguageMode.policy,
     this.chromeProfile,
     this.homeTimezone,
@@ -337,6 +338,7 @@ class EnvironmentGuardPrefs {
       EnvironmentGuardPrefs(
         enabled: json['enabled'] == true,
         autoVerifyBrowser: json['autoVerifyBrowser'] == true,
+        backgroundAlerts: json['backgroundAlerts'] == true,
         chromeLanguageMode:
             ChromeLanguageMode.values
                 .where((mode) => mode.name == json['chromeLanguageMode'])
@@ -354,6 +356,7 @@ class EnvironmentGuardPrefs {
 
   final bool enabled;
   final bool autoVerifyBrowser;
+  final bool backgroundAlerts;
   final ChromeLanguageMode chromeLanguageMode;
   final String? chromeProfile;
 
@@ -367,11 +370,13 @@ class EnvironmentGuardPrefs {
     Object? chromeProfile = _keep,
     bool? enabled,
     bool? autoVerifyBrowser,
+    bool? backgroundAlerts,
     ChromeLanguageMode? chromeLanguageMode,
     String? homeTimezone,
   }) => EnvironmentGuardPrefs(
     enabled: enabled ?? this.enabled,
     autoVerifyBrowser: autoVerifyBrowser ?? this.autoVerifyBrowser,
+    backgroundAlerts: backgroundAlerts ?? this.backgroundAlerts,
     chromeProfile: identical(chromeProfile, _keep)
         ? this.chromeProfile
         : chromeProfile as String?,
@@ -382,6 +387,7 @@ class EnvironmentGuardPrefs {
   Map<String, Object?> toJson() => {
     'enabled': enabled,
     if (autoVerifyBrowser) 'autoVerifyBrowser': true,
+    if (backgroundAlerts) 'backgroundAlerts': true,
     'chromeLanguageMode': chromeLanguageMode.name,
     'chromeProfile': ?chromeProfile,
     'homeTimezone': ?homeTimezone,

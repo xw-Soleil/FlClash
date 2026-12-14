@@ -4523,7 +4523,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get macEnvOtherRoutesHint =>
-      'These destinations match neither an AI domain nor the AI exit and are excluded from the sample above.';
+      'These app connections matched neither a protected domain nor the AI exit. The routes below may use the same node through other groups.';
 
   @override
   String get macEnvLocalBrowserHint =>
@@ -4832,6 +4832,61 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get macEnvDedicatedExit => 'Dedicated AI exit';
+
+  @override
+  String get aiChainTestAction => 'Test both hops';
+
+  @override
+  String get aiChainTestHint =>
+      'Tests each entry through the fixed exit without saving or switching proxies.';
+
+  @override
+  String get aiTestAll => 'Test all';
+
+  @override
+  String get aiTestOne => 'Test latency';
+
+  @override
+  String get macEnvBackgroundAlerts => 'Background notifications';
+
+  @override
+  String get macEnvBackgroundAlertsHint =>
+      'Changes appear in the app. Enable macOS alerts for exit IP, route or environment changes in the background. IPs and node names stay hidden.';
+
+  @override
+  String get macEnvAlertsDenied =>
+      'Notifications unavailable. Allow FlClash in System Settings → Notifications.';
+
+  @override
+  String get macEnvExitIpChanged => 'Exit IP changed';
+
+  @override
+  String get macEnvExitChanged => 'AI exit node changed';
+
+  @override
+  String get macEnvFrontChanged => 'First hop changed';
+
+  @override
+  String get macEnvExitReady => 'AI exit available again';
+
+  @override
+  String get macEnvSystemChanged => 'System time zone or language changed';
+
+  @override
+  String get macEnvBrowserChanged => 'Browser language or time zone changed';
+
+  @override
+  String get macEnvDirectDetected => 'Direct AI traffic sampled';
+
+  @override
+  String get macEnvNoDirectSample =>
+      'No direct AI traffic in the latest sample';
+
+  @override
+  String get macEnvCoreStopped => 'Core stopped. AI protection is inactive.';
+
+  @override
+  String get macEnvDnsChanged => 'DNS route changed';
 
   @override
   String get aiChainTitle => 'AI proxy chain';

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fl_clash/common/ai_chain.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
@@ -208,6 +209,28 @@ abstract class CoreHandlerInterface {
       _model(Delay.fromJson),
       arguments: params.toJson(),
       timeout: delayTestGuardDuration,
+    );
+  }
+
+  /// One two-hop measurement per front, in selection order.
+  Future<List<int>> testAiChainDelay(AiChainSetup setup) async {
+    final route = setup.route;
+    if (route == null) throw ArgumentError('Unresolved AI chain');
+    return _query(
+      CoreMethod.proxyTestAiChainDelay,
+      (data) {
+        if (data is! List ||
+            data.length != route.fronts.length ||
+            data.any((v) => v is! int || v == 0 || v < -2)) {
+          throw const CoreMethodException(
+            code: 'invalid_result',
+            message: 'Invalid AI chain delay result',
+          );
+        }
+        return List<int>.from(data, growable: false);
+      },
+      arguments: setup.toWire(),
+      timeout: const Duration(seconds: 15),
     );
   }
 

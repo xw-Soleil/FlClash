@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 class _RecordingCoreHandler extends CoreHandlerInterface {
   final Map<CoreMethod, Object?> calls = {};
   Map<String, String> chainSnapshot = {};
+  List<int> chainDelays = [31];
   bool tunEnabled = true;
 
   @override
@@ -51,6 +52,7 @@ class _RecordingCoreHandler extends CoreHandlerInterface {
       },
       CoreMethod.trafficCurrent ||
       CoreMethod.trafficTotal => {'up': 12, 'down': 34},
+      CoreMethod.proxyTestAiChainDelay => chainDelays,
       CoreMethod.proxyTestDelay => {
         'name': 'DIRECT',
         'url': 'https://example.com',
@@ -732,7 +734,7 @@ void main() {
     });
   });
 
-  test('AI hop credentials travel only in the setup IPC payload', () async {
+  test('AI hop credentials travel only in setup and delay test IPC', () async {
     final handler = _RecordingCoreHandler();
     final profiles = [Profile.normal(label: 'A'), Profile.normal(label: 'B')];
     final hops = {
@@ -770,6 +772,28 @@ void main() {
     });
     expect(params.toJson(), isNot(contains('ai-chain')));
     expect(jsonEncode(params.toJson()), isNot(contains('private-')));
+    expect(await handler.testAiChainDelay(params.aiChain!), [31]);
+    expect(handler.calls[CoreMethod.proxyTestAiChainDelay], sent()['ai-chain']);
+    for (final value in [-1, -2]) {
+      handler.chainDelays = [value];
+      expect(await handler.testAiChainDelay(params.aiChain!), [value]);
+    }
+    for (final values in <List<int>>[
+      [],
+      [2, 3],
+      [0],
+      [-3],
+    ]) {
+      handler.chainDelays = values;
+      await expectLater(
+        handler.testAiChainDelay(params.aiChain!),
+        throwsA(isA<CoreMethodException>()),
+      );
+    }
+    await expectLater(
+      handler.testAiChainDelay(AiChainSetup(chain.id, null)),
+      throwsArgumentError,
+    );
     expect(
       SetupParams.fromJson(Map<String, dynamic>.from(sent())).aiChain,
       isNull,

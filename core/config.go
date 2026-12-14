@@ -144,6 +144,7 @@ func applyConfig(params *SetupParams) error {
 	defer configMu.Unlock()
 
 	previous := chainFor(currentConfig)
+	stopChainDelay()
 	if params.AIChain != nil || previous != nil {
 		// ParseRawConfig can expose the next mode before publishing its rules.
 		tunnel.OnInnerLoading()
@@ -195,6 +196,9 @@ func updateConfig(params *UpdateParams) error {
 
 	general := currentConfig.General
 	strict := chainFor(currentConfig) != nil
+	if params.Tun != nil || params.IPv6 != nil {
+		stopChainDelay()
+	}
 	if params.MixedPort != nil {
 		general.MixedPort = *params.MixedPort
 	}

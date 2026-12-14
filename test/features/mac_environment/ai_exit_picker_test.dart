@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:fl_clash/common/ai_guard_config.dart';
+import 'package:fl_clash/common/compute.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_models.dart';
 import 'package:fl_clash/features/mac_environment/mac_environment_provider.dart';
@@ -15,20 +18,23 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../helpers/test_app.dart';
 import '../../helpers/test_profiles.dart';
 
+const _nonNodes = [
+  Proxy(name: 'REJECT', type: 'Reject'),
+  Proxy(name: 'DIRECT', type: 'Direct'),
+  Proxy(name: 'Local', type: 'Direct'),
+  Proxy(name: 'Nested', type: 'Selector'),
+];
+const _nodes = [
+  Proxy(name: 'Start', type: 'SS'),
+  Proxy(name: 'Second', type: 'Socks5'),
+];
 const _group = Group(
   type: GroupType.Selector,
   name: aiGuardGroupName,
   hidden: false,
   now: 'Start',
   testUrl: 'https://example.org/check',
-  all: [
-    Proxy(name: 'REJECT', type: 'Reject'),
-    Proxy(name: 'DIRECT', type: 'Direct'),
-    Proxy(name: 'Local', type: 'Direct'),
-    Proxy(name: 'Nested', type: 'Selector'),
-    Proxy(name: 'Start', type: 'SS'),
-    Proxy(name: 'Second', type: 'Socks5'),
-  ],
+  all: [..._nonNodes, ..._nodes],
 );
 
 class _Guard extends MacEnvironmentNotifier {
@@ -57,10 +63,35 @@ class _Guard extends MacEnvironmentNotifier {
 
 class _Proxies extends ProxiesAction {
   final picks = <(String, String)>[];
+  final singles = <(Proxy, String?)>[];
+  final batches = <(List<Proxy>, String?)>[];
+  Completer<void>? holdBatch;
   bool confirm = true;
 
   @override
   void build() {}
+
+  @override
+  Future<void> proxyDelayTest(Proxy proxy, [String? testUrl]) async {
+    singles.add((proxy, testUrl));
+    ref
+        .read(delayDataSourceProvider.notifier)
+        .setDelay(Delay(name: proxy.name, url: testUrl!, value: 108));
+  }
+
+  @override
+  Future<void> delayTest(List<Proxy> proxies, [String? testUrl]) async {
+    batches.add((proxies, testUrl));
+    await holdBatch?.future;
+    ref.read(delayDataSourceProvider.notifier).setDelays([
+      for (final proxy in proxies)
+        Delay(
+          name: proxy.name,
+          url: testUrl!,
+          value: proxy.name == 'Start' ? -1 : -2,
+        ),
+    ]);
+  }
 
   @override
   Future<void> changeProxy({
@@ -128,8 +159,10 @@ void main() {
     };
   });
 
-  Future<void> open(WidgetTester tester) async {
-    const size = Size(1100, 860);
+  Future<void> open(
+    WidgetTester tester, {
+    Size size = const Size(1100, 860),
+  }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
     addTearDown(tester.view.reset);
@@ -141,6 +174,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Change proxy'));
     await tester.tap(find.text('Change proxy'));
     await tester.pumpAndSettle();
   }
@@ -175,6 +209,121 @@ void main() {
       });
     },
   );
+
+  testWidgets('testing a latency label keeps the current exit and sheet', (
+    tester,
+  ) async {
+    await open(tester);
+    final second = find.byKey(const ValueKey('ai-test-node-Second'));
+    final latency = find.descendant(of: second, matching: find.text('57 ms'));
+    await tester.tap(latency);
+    await tester.pumpAndSettle();
+    expect(proxies.singles, [(_nodes.last, _group.testUrl)]);
+    expect(proxies.batches, isEmpty);
+    expect(latency, findsNothing);
+    expect(
+      find.descendant(of: second, matching: find.text('108 ms')),
+      findsOneWidget,
+    );
+    expect(find.byType(SelectionSheet<String>), findsOneWidget);
+    expect(container.read(guardNetworkChecksProvider).aiExit, 'Start');
+    expect(proxies.picks, isEmpty);
+    expect((refreshes, guard.probes), (0, 0));
+    await tester.tap(find.text('Second'));
+    await tester.pumpAndSettle();
+    expect(proxies.picks, [(aiGuardGroupName, 'Second')]);
+    expect(proxies.singles, hasLength(1));
+  });
+
+  testWidgets('test all skips built-ins and groups and shows failures', (
+    tester,
+  ) async {
+    await open(tester);
+    for (final item in _nonNodes) {
+      expect(find.byKey(ValueKey('ai-test-node-${item.name}')), findsNothing);
+    }
+    await tester.tap(find.byKey(const ValueKey('ai-test-all')));
+    await tester.pumpAndSettle();
+    final (nodes, url) = proxies.batches.single;
+    expect(nodes, _nodes);
+    expect(url, _group.testUrl);
+    expect(proxies.singles, isEmpty);
+    expect(proxies.picks, isEmpty);
+    expect(container.read(guardNetworkChecksProvider).aiExit, 'Start');
+    expect(find.byType(SelectionSheet<String>), findsOneWidget);
+    for (final (node, result) in [('Start', 'Timeout'), ('Second', 'Failed')]) {
+      expect(
+        find.descendant(
+          of: find.byKey(ValueKey('ai-test-node-$node')),
+          matching: find.text(result),
+        ),
+        findsOneWidget,
+      );
+    }
+  });
+
+  testWidgets(
+    'busy buttons never select a proxy or repeat a test in a narrow sheet',
+    (tester) async {
+      await open(tester, size: const Size(375, 812));
+      final all = find.byKey(const ValueKey('ai-test-all'));
+      final allPoint = tester.getCenter(all);
+      final latency = tester.getCenter(find.text('57 ms'));
+      final pending = container.read(pendingDelayTestsProvider.notifier);
+      final key = delayTestKey(_group.testUrl!, 'Second');
+      pending.apply(acquired: [key], started: [key]);
+      await tester.tapAt(latency);
+      await tester.pump();
+      await tester.tapAt(latency);
+      await tester.tapAt(allPoint);
+      expect(proxies.picks, isEmpty);
+      expect(proxies.singles, isEmpty);
+      expect(proxies.batches, isEmpty);
+      pending.apply(finished: [key]);
+      await tester.pumpAndSettle();
+
+      final hold = proxies.holdBatch = Completer<void>();
+      await tester.tap(all);
+      await tester.tapAt(allPoint);
+      await tester.pump();
+      await tester.tapAt(allPoint);
+      await tester.tapAt(latency);
+      hold.complete();
+      await tester.pumpAndSettle();
+      expect(proxies.batches, hasLength(1));
+      expect(proxies.singles, isEmpty);
+      expect(proxies.picks, isEmpty);
+      expect(find.byType(SelectionSheet<String>), findsOneWidget);
+      expect(find.text('Failed'), findsOneWidget);
+    },
+  );
+
+  testWidgets('no latency actions without usable nodes or a running core', (
+    tester,
+  ) async {
+    await open(tester);
+    final all = find.byKey(const ValueKey('ai-test-all'));
+    final first = find.byKey(const ValueKey('ai-test-node-Start'));
+    expect(all, findsOneWidget);
+    expect(first, findsOneWidget);
+    container.read(groupsProvider.notifier).value = [
+      _group.copyWith(now: 'REJECT', all: _nonNodes),
+    ];
+    await tester.pumpAndSettle();
+    expect(all, findsNothing);
+    expect(first, findsNothing);
+    expect(find.byType(SelectionSheet<String>), findsOneWidget);
+    container.read(groupsProvider.notifier).value = [_group];
+    await tester.pumpAndSettle();
+    expect(all, findsOneWidget);
+    container.read(runTimeProvider.notifier).value = null;
+    await tester.pumpAndSettle();
+    expect(all, findsNothing);
+    expect(first, findsNothing);
+    expect(proxies.singles, isEmpty);
+    expect(proxies.batches, isEmpty);
+    expect(proxies.picks, isEmpty);
+  });
 
   testWidgets('blocking is an explicit choice and keeps the picker available', (
     tester,
