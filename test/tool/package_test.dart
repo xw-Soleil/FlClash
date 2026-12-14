@@ -346,6 +346,92 @@ hooks:
     );
   });
 
+  group('package source', () {
+    late Directory repo;
+
+    String git(List<String> args, {Directory? inRepo}) {
+      final result = Process.runSync('git', [
+        '-c',
+        'user.name=Package test',
+        '-c',
+        'user.email=package@example.com',
+        '-c',
+        'commit.gpgSign=false',
+        ...args,
+      ], workingDirectory: (inRepo ?? repo).path);
+      if (result.exitCode != 0) fail('git $args failed: ${result.stderr}');
+      return (result.stdout as String).trim();
+    }
+
+    setUp(() {
+      repo = Directory.systemTemp.createTempSync('package-source-');
+      git(['init', '-q']);
+      File(
+        p.join(repo.path, 'build_config.yaml'),
+      ).writeAsStringSync('core_dir: core');
+      git(['add', 'build_config.yaml']);
+      git(['commit', '-qm', 'initial']);
+    });
+    tearDown(() => repo.deleteSync(recursive: true));
+
+    test('pins the base revision even with an explicit release tag', () async {
+      final version = await resolveVersion(repo.path, tag: 'v1.2.3-pre.1');
+      expect(version.source.commit, git(['rev-parse', 'HEAD']));
+      expect(version.source.changes, isEmpty);
+      expect(await version.source.verify(repo.path), isEmpty);
+      git(['commit', '--allow-empty', '-qm', 'next']);
+      await expectLater(
+        version.source.verify(repo.path),
+        throwsA(
+          isA<PackageError>().having(
+            (e) => e.message,
+            'message',
+            contains('HEAD changed'),
+          ),
+        ),
+      );
+    });
+
+    test(
+      'reports edits at either end of a build, including new files',
+      () async {
+        final before = await PackageSource.read(repo.path);
+        final file = File(p.join(repo.path, 'new.dart'))
+          ..writeAsStringSync('work');
+        expect(await before.verify(repo.path), {SourceChange.project});
+        git(['add', 'new.dart']);
+        final staged = await PackageSource.read(repo.path);
+        expect(staged.changes, {SourceChange.project});
+        git(['restore', '--staged', 'new.dart']);
+        file.deleteSync();
+        expect(await staged.verify(repo.path), {SourceChange.project});
+        File(
+          p.join(repo.path, 'build_config.yaml'),
+        ).writeAsStringSync('core_dir: other');
+        expect(await before.verify(repo.path), {SourceChange.project});
+      },
+    );
+
+    test(
+      'reports a changed dependency separately from project edits',
+      () async {
+        final dep = Directory(p.join(repo.path, 'dep'))..createSync();
+        git(['init', '-q'], inRepo: dep);
+        final cert = File(p.join(dep.path, 'bundle'))
+          ..writeAsStringSync('pinned');
+        git(['add', 'bundle'], inRepo: dep);
+        git(['commit', '-qm', 'dependency'], inRepo: dep);
+        git(['add', 'dep']);
+        git(['commit', '-qm', 'add dependency']);
+        cert.writeAsStringSync('updated');
+        final source = await PackageSource.read(repo.path);
+        expect(source.changes, {SourceChange.submodules});
+        File(p.join(repo.path, 'new.dart')).writeAsStringSync('work');
+        expect(await source.verify(repo.path), SourceChange.values.toSet());
+      },
+    );
+  });
+
   group('manifest', () {
     late Directory temp;
 
@@ -358,6 +444,7 @@ hooks:
       ReleaseArch arch,
       String extension, {
       ReleaseLine line = ReleaseLine.rs,
+      Set<SourceChange>? changes,
     }) {
       Directory(directory).createSync(recursive: true);
       final context = PackageContext(
@@ -374,7 +461,11 @@ hooks:
       );
       final name = context.assetName(arch, extension);
       File(p.join(directory, name)).writeAsStringSync(name);
-      return describeArtifact(context, PlannedArtifact(name: name, arch: arch));
+      return describeArtifact(
+        context,
+        PlannedArtifact(name: name, arch: arch),
+        sourceChanges: changes,
+      );
     }
 
     test('records each artifact and writes the checksum file', () async {
@@ -420,12 +511,21 @@ hooks:
         await artifact(linux, ReleaseOs.linux, ReleaseArch.amd64, 'deb'),
       ]);
       writeManifest(macos, [
-        await artifact(macos, ReleaseOs.macos, ReleaseArch.arm64, 'dmg'),
+        await artifact(
+          macos,
+          ReleaseOs.macos,
+          ReleaseArch.arm64,
+          'dmg',
+          changes: {SourceChange.submodules},
+        ),
       ]);
 
       final checksums = await mergeManifests([linux, macos], out);
 
-      expect(readManifest(out).map((entry) => entry.name), [
+      final entries = readManifest(out);
+      expect(entries.first.sourceChanges, isNull);
+      expect(entries.last.sourceChanges, {SourceChange.submodules});
+      expect(entries.map((entry) => entry.name), [
         'FlClash-0.9.4-linux-amd64.deb',
         'FlClash-0.9.4-macos-arm64.dmg',
       ]);

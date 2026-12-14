@@ -277,7 +277,7 @@ Future<int> _package(ArgResults results) async {
     line: detectReleaseLine(root),
     version: resolved.version,
     channel: env,
-    commit: resolved.commit,
+    commit: resolved.source.commit,
     pubspecVersion: pubspecVersionOf(root),
     description: pubspecDescriptionOf(root),
     outputDirectory: p.absolute(results['out'] as String),
@@ -300,7 +300,17 @@ Future<int> _package(ArgResults results) async {
   final artifacts = [for (final plan in plans) ...plan.artifacts];
   final checksums = releaseChecksumsName(context.version);
 
+  void reportChanges(Set<SourceChange> changes) {
+    if (changes.isEmpty) return;
+    final areas = changes.map((change) => change.name).join(', ');
+    stderr.writeln(
+      'Uncommitted changes in $areas. The manifest commit identifies '
+      'the base revision only.',
+    );
+  }
+
   if (dryRun) {
+    reportChanges(resolved.source.changes);
     stdout
       ..writeln(
         'line ${context.line.name}, version ${context.version}, '
@@ -326,8 +336,11 @@ Future<int> _package(ArgResults results) async {
   for (final step in steps) {
     await step.run(verbose: verbose);
   }
+  final changes = await resolved.source.verify(root);
+  reportChanges(changes);
   final entries = [
-    for (final artifact in artifacts) await describeArtifact(context, artifact),
+    for (final artifact in artifacts)
+      await describeArtifact(context, artifact, sourceChanges: changes),
   ];
   writeManifest(context.outputDirectory, entries);
   final staging = Directory(context.stagingPath(''));

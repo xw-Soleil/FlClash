@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 
 import 'context.dart';
 import 'steps.dart';
+import 'version.dart';
 
 const manifestName = 'manifest.json';
 
@@ -22,6 +23,7 @@ class ManifestEntry {
     required this.arch,
     required this.form,
     required this.commit,
+    this.sourceChanges,
   });
 
   factory ManifestEntry.fromJson(Map<String, dynamic> json) {
@@ -39,6 +41,10 @@ class ManifestEntry {
         _ => null,
       },
       commit: json['commit'] as String,
+      sourceChanges: (json['sourceChanges'] as List?)
+          ?.cast<String>()
+          .map(SourceChange.values.byName)
+          .toSet(),
     );
   }
 
@@ -52,6 +58,7 @@ class ManifestEntry {
   final ReleaseArch arch;
   final ReleaseForm? form;
   final String commit;
+  final Set<SourceChange>? sourceChanges;
 
   Map<String, Object?> toJson() => {
     'name': name,
@@ -64,13 +71,16 @@ class ManifestEntry {
     'arch': arch.name,
     'form': form?.name,
     'commit': commit,
+    if (sourceChanges case final changes?)
+      'sourceChanges': [for (final change in changes) change.name],
   };
 }
 
 Future<ManifestEntry> describeArtifact(
   PackageContext context,
-  PlannedArtifact artifact,
-) async {
+  PlannedArtifact artifact, {
+  Set<SourceChange>? sourceChanges,
+}) async {
   final file = File(context.outputPath(artifact.name));
   if (!file.existsSync()) {
     throw PackageError('${file.path} was planned but not written');
@@ -86,6 +96,7 @@ Future<ManifestEntry> describeArtifact(
     arch: artifact.arch,
     form: artifact.form,
     commit: context.commit,
+    sourceChanges: sourceChanges,
   );
 }
 

@@ -37,17 +37,61 @@ String pubspecDescriptionOf(String root) {
   return (pubspec as YamlMap)['description'] as String;
 }
 
-typedef ResolvedVersion = ({String version, String commit, String? tag});
+enum SourceChange { project, submodules }
+
+class PackageSource {
+  const PackageSource._(this.commit, this.changes);
+
+  final String commit;
+  final Set<SourceChange> changes;
+
+  static Future<PackageSource> read(String root) async {
+    final status = await capture('git', [
+      'status',
+      '--porcelain=v2',
+      '--branch',
+      '--no-renames',
+      '--untracked-files=normal',
+      '--ignore-submodules=none',
+    ], workingDirectory: root);
+    final oid = RegExp(
+      r'^# branch\.oid ([a-f0-9]{40}|[a-f0-9]{64})\r?$',
+      multiLine: true,
+    ).firstMatch(status);
+    if (oid == null) throw const PackageError('cannot identify the Git commit');
+    final changes = <SourceChange>{};
+    for (final line in status.split('\n')) {
+      if (line.isEmpty || line.startsWith('#')) continue;
+      // Git's submodule field distinguishes local dependency edits from a staged gitlink.
+      if (line.startsWith('1 .M S')) {
+        changes.add(SourceChange.submodules);
+      } else {
+        changes.add(SourceChange.project);
+      }
+    }
+    return PackageSource._(oid[1]!, changes);
+  }
+
+  Future<Set<SourceChange>> verify(String root) async {
+    final current = await read(root);
+    if (current.commit != commit) {
+      throw PackageError(
+        'HEAD changed from $commit to ${current.commit} during packaging. '
+        'Discard these artifacts and rebuild from one commit.',
+      );
+    }
+    return {...changes, ...current.changes};
+  }
+}
+
+typedef ResolvedVersion = ({String version, PackageSource source, String? tag});
 
 /// A tagged commit releases as its tag; any other build is a nightly of the
 /// pubspec version, dated by its commit so a rebuild keeps the same name.
 Future<ResolvedVersion> resolveVersion(String root, {String? tag}) async {
-  final commit = await capture('git', [
-    'rev-parse',
-    'HEAD',
-  ], workingDirectory: root);
+  final source = await PackageSource.read(root);
   final line = detectReleaseLine(root);
-  tag ??= _tagFromEnvironment() ?? await _tagAtHead(root);
+  tag ??= _tagFromEnvironment() ?? await _tagAtCommit(root, source.commit);
   if (tag != null) {
     final version = releaseVersionOfTag(tag);
     if (isRsReleaseVersion(version) != (line == ReleaseLine.rs)) {
@@ -56,13 +100,13 @@ Future<ResolvedVersion> resolveVersion(String root, {String? tag}) async {
         'publish under the same file names',
       );
     }
-    return (version: version, commit: commit, tag: tag);
+    return (version: version, source: source, tag: tag);
   }
   final seconds = await capture('git', [
     'show',
     '-s',
     '--format=%ct',
-    'HEAD',
+    source.commit,
   ], workingDirectory: root);
   final date = DateTime.fromMillisecondsSinceEpoch(
     int.parse(seconds) * 1000,
@@ -70,8 +114,8 @@ Future<ResolvedVersion> resolveVersion(String root, {String? tag}) async {
   );
   final base = pubspecVersionOf(root).split('+').first;
   return (
-    version: nightlyReleaseVersion(line, base, date, commit),
-    commit: commit,
+    version: nightlyReleaseVersion(line, base, date, source.commit),
+    source: source,
     tag: null,
   );
 }
@@ -82,11 +126,11 @@ String? _tagFromEnvironment() {
   return null;
 }
 
-Future<String?> _tagAtHead(String root) async {
+Future<String?> _tagAtCommit(String root, String commit) async {
   final tags = await capture('git', [
     'tag',
     '--points-at',
-    'HEAD',
+    commit,
     '--list',
     'v*',
     '--sort=-v:refname',
