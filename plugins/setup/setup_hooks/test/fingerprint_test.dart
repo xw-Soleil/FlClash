@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:setup_hooks/src/fingerprint.dart';
+import 'package:setup_hooks/src/go_builder.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -15,6 +16,43 @@ void main() {
   tearDown(() {
     temporaryDirectory.deleteSync(recursive: true);
   });
+
+  test(
+    'a new Git commit invalidates the Go binary even with no source edits',
+    () {
+      final root = temporaryDirectory.path;
+      Fingerprint revision() {
+        final builder = FingerprintBuilder(rootDir: root);
+        addGoRevision(builder, root);
+        return builder.finishWithInputs();
+      }
+
+      void git(List<String> args) {
+        final result = Process.runSync('git', [
+          '-c',
+          'user.name=Build test',
+          '-c',
+          'user.email=test@example.com',
+          '-c',
+          'commit.gpgSign=false',
+          ...args,
+        ], workingDirectory: root);
+        expect(result.exitCode, 0, reason: result.stderr as String);
+      }
+
+      expect(revision().inputs, isEmpty);
+      git(['init', '-q', '-b', 'test']);
+      git(['commit', '-qm', 'first', '--allow-empty']);
+      final first = revision();
+      expect(first.inputs, contains(endsWith('HEAD')));
+      expect(first.inputs, contains(endsWith('test')));
+      expect(revision().hash, first.hash);
+      git(['commit', '-qm', 'second', '--allow-empty']);
+      expect(revision().hash, isNot(first.hash));
+      git(['checkout', '--detach', '-q']);
+      expect(revision().inputs.single, endsWith('HEAD'));
+    },
+  );
 
   String fingerprint({
     required Iterable<String> files,

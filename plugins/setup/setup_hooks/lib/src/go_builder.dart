@@ -12,6 +12,35 @@ import 'util.dart';
 
 final _log = Logger('go_builder');
 
+// Go stamps HEAD even when no Go source changed since the last build.
+void addGoRevision(FingerprintBuilder builder, String root) {
+  if (FileSystemEntity.typeSync(p.join(root, '.git')) ==
+      FileSystemEntityType.notFound) {
+    return;
+  }
+  final result = runCommand('git', [
+    'rev-parse',
+    '--git-path',
+    'HEAD',
+    '--git-common-dir',
+    'HEAD',
+  ], workingDirectory: root);
+  final [headPath, common, revision] = const LineSplitter().convert(
+    result.stdout as String,
+  );
+  builder.addValue('vcs.revision', revision);
+  final head = File(p.join(root, headPath));
+  builder.addFile(head.path);
+  final ref = head.readAsStringSync().trim();
+  if (ref.startsWith('ref: refs/')) {
+    final dir = p.join(root, common);
+    final loose = p.join(dir, ref.substring(5));
+    builder.addFiles([
+      File(loose).existsSync() ? loose : p.join(dir, 'packed-refs'),
+    ]);
+  }
+}
+
 class GoBuilder {
   GoBuilder({
     required this.rootDir,
@@ -134,6 +163,7 @@ class GoBuilder {
     );
     final goEnv = jsonDecode((goEnvResult.stdout as String).trim());
     builder.addValue('go_env', goEnv);
+    addGoRevision(builder, rootDir);
 
     final inputs = _resolveGoInputs(env);
     final goWork = (goEnv as Map<String, dynamic>)['GOWORK'];

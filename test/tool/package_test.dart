@@ -9,6 +9,7 @@ import 'package:test/test.dart';
 import '../../tool/package.dart' as package;
 import '../../tool/src/package/context.dart';
 import '../../tool/src/package/linux.dart';
+import '../../tool/src/package/macos.dart';
 import '../../tool/src/package/manifest.dart';
 import '../../tool/src/package/steps.dart';
 import '../../tool/src/package/tools.dart';
@@ -35,6 +36,24 @@ PackageContext _context(
 }
 
 void main() {
+  test('DMG staging rejects an unstamped core or a different revision', () {
+    const stamp = '\tbuild\tvcs.revision=';
+    verifyMacCoreRevision(
+      '${stamp}current\n\tbuild\tvcs.modified=true',
+      'current',
+    );
+    for (final info in [
+      'go1.27',
+      '${stamp}previous',
+      '${stamp}current\n${stamp}previous',
+    ]) {
+      expect(
+        () => verifyMacCoreRevision(info, 'current'),
+        throwsA(isA<PackageError>()),
+      );
+    }
+  });
+
   test('parses -v, --env and several Android ABIs', () {
     final results = package.createPackageArgParser().parse([
       'android',
