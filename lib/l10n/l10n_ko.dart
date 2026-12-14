@@ -4850,7 +4850,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get macEnvDnsFakeIp =>
-      '시스템과 TUN이 Fake-IP 대역의 동일한 주소를 반환했습니다. 코어가 로컬에서 응답할 수 있습니다. 업스트림 DNS는 확인되지 않았습니다.';
+      '시스템과 TUN이 Fake-IP 대역의 동일한 주소를 반환했습니다. 코어가 로컬에서 응답했을 수 있습니다. 별도의 SOA 검사로는 이 주소 조회에 사용된 업스트림 DNS를 확인할 수 없습니다.';
 
   @override
   String get macEnvDnsPartial => '시스템 이름 확인은 정상입니다. 업스트림 경로는 확인되지 않았습니다.';

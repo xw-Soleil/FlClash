@@ -4770,7 +4770,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get macEnvDnsFakeIp =>
-      'システムと TUN が同じ Fake-IP 範囲のアドレスを返しました。コアがローカルで応答できるため、上流 DNS は未確認です。';
+      'システムと TUN が Fake-IP 範囲内の同じアドレスを返しました。コアがローカルで応答した可能性があります。別の SOA 問い合わせでは、このアドレス検索の上流 DNS を確認できません。';
 
   @override
   String get macEnvDnsPartial => 'システムの名前解決は正常です。上流の経路は未確認です。';

@@ -4702,7 +4702,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get macEnvDnsFakeIp =>
-      '系统与 TUN 返回相同的 Fake-IP 段地址。内核可在本地应答，本次未验证上游 DNS。';
+      '系统与 TUN 返回相同的 Fake-IP 段地址，可能由内核本地应答。独立的 SOA 探测无法确认这次地址查询的上游。';
 
   @override
   String get macEnvDnsPartial => '系统解析可用，上游路径尚未验证。';

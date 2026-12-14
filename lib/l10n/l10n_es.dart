@@ -5057,7 +5057,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get macEnvDnsFakeIp =>
-      'El sistema y TUN devolvieron la misma dirección del rango Fake-IP. El núcleo puede responder localmente. No se verificó el DNS de origen.';
+      'El sistema y TUN devolvieron la misma dirección del rango Fake-IP. El núcleo pudo responder localmente. La prueba SOA independiente no permite verificar el DNS de origen de esta consulta de dirección.';
 
   @override
   String get macEnvDnsPartial =>

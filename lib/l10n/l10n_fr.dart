@@ -5058,7 +5058,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get macEnvDnsFakeIp =>
-      'Le système et TUN ont renvoyé la même adresse de la plage Fake-IP. Le cœur peut répondre localement. Le DNS en amont n’a pas été vérifié.';
+      'Le système et TUN ont renvoyé la même adresse de la plage Fake-IP. Le cœur a pu répondre localement. Le test SOA distinct ne permet pas de vérifier le DNS en amont de cette recherche d’adresse.';
 
   @override
   String get macEnvDnsPartial =>

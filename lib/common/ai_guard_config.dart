@@ -19,12 +19,22 @@ const aiGuardDomains = [
   'aistudio.google.com',
 ];
 
+const _npmClaude = r'/node_modules/@anthropic-ai/claude-code/bin/claude\.exe$';
+final _cliBinary = RegExp(
+  '$_npmClaude|'
+  r'/\.local/share/claude/versions/[^/]+$',
+);
+
+String aiProcessName(String name, String path) =>
+    path.startsWith('/') && _cliBinary.hasMatch(path) ? 'claude' : name;
+
 /// Claude desktop with its helpers and the Claude Code it bundles, and
 /// Claude Code from Homebrew, npm's binary or the native installer.
 const aiGuardProcessRules = [
   r'PROCESS-PATH-REGEX,/Claude\.app/Contents/',
   r'PROCESS-PATH-REGEX,/Application Support/Claude/',
   r'PROCESS-PATH-REGEX,/\.local/share/claude/',
+  'PROCESS-PATH-REGEX,$_npmClaude',
   'PROCESS-NAME,claude',
 ];
 

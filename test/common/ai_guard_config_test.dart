@@ -80,6 +80,8 @@ void main() {
         'DOMAIN-SUFFIX,claude.ai,$aiGuardGroupName',
         'DOMAIN-SUFFIX,chatgpt.com,$aiGuardGroupName',
         'PROCESS-NAME,claude,$aiGuardGroupName',
+        r'PROCESS-PATH-REGEX,/node_modules/@anthropic-ai/claude-code/bin/claude\.exe$,' +
+            aiGuardGroupName,
         r'PROCESS-PATH-REGEX,/Claude\.app/Contents/,' + aiGuardGroupName,
       ]),
     );

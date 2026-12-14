@@ -41,6 +41,7 @@ List<MacProcess> parseMacProcesses(
   Map<String, String> names, {
   bool ignoreCase = false,
   Set<String> helpers = const {},
+  String Function(String name, String path)? resolveName,
 }) {
   final matches = <MacProcess>[];
   int? owner;
@@ -57,7 +58,7 @@ List<MacProcess> parseMacProcesses(
     final path = full?[4] ?? short?[2] ?? line;
     final filename = p.posix.basename(path);
     final name = ignoreCase ? filename.toLowerCase() : filename;
-    final label = names[name];
+    final label = names[resolveName?.call(name, path) ?? name];
     if (label == null) continue;
     matches.add((
       label: label,

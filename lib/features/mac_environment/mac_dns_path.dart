@@ -107,8 +107,8 @@ class MacDnsPlan {
   final bool _complete;
 }
 
-const _probeHost = 'example.com';
-const _targets = [...aiGuardDomains, _probeHost];
+const macDnsProbeHost = 'example.com';
+const _targets = [...aiGuardDomains, macDnsProbeHost];
 
 String _scopeLabel(String suffix) {
   if (suffix.isEmpty) return '';
@@ -218,7 +218,7 @@ MacDnsPlan _prioritize(
       if (_matches(suffix, host)) scopes.add(suffix);
       if (_matches(host, suffix) && suffix.length > best.length) best = suffix;
     }
-    if (host == _probeHost) probeScope = best;
+    if (host == macDnsProbeHost) probeScope = best;
     scopes.add(best);
   }
   final preferred = <String>{};

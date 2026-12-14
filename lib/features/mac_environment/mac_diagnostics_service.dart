@@ -50,20 +50,98 @@ Future<MacDnsPath> observeMacDnsPath(
 }
 
 String? _upstreamOf(String raw) {
-  if (raw.isEmpty) return null;
-  final uri = Uri.tryParse(raw.contains('://') ? raw : 'udp://$raw');
-  if (uri == null || uri.host.isEmpty) return null;
+  if (raw.isEmpty || raw.contains(',')) return null;
+  final uri = Uri.tryParse(raw);
+  if (uri == null ||
+      !uri.hasAuthority ||
+      uri.host.isEmpty ||
+      uri.hasPort && (uri.port < 1 || uri.port > 65535)) {
+    return null;
+  }
   final scheme = uri.scheme;
   if (!const {'udp', 'tcp', 'tls', 'https', 'quic', 'h3'}.contains(scheme)) {
     return null;
   }
   final ip = InternetAddress.tryParse(uri.host);
-  if (ip == null) return scheme.toUpperCase();
+  if (ip == null) {
+    return RegExp(r'^[a-z0-9-]+(?:\.[a-z0-9-]+)+\.?$').hasMatch(uri.host)
+        ? scheme.toUpperCase()
+        : null;
+  }
   return Uri(
     scheme: scheme,
     host: ip.address,
     port: uri.hasPort ? uri.port : null,
   ).toString();
+}
+
+bool _during(DnsQuery query, DateTime started, DateTime ended) =>
+    !query.time.isBefore(started) &&
+    !query.time.isAfter(ended) &&
+    query.delay >= 0 &&
+    query.delay <= ended.difference(query.time).inMilliseconds;
+
+String _domain(DnsQuery query) =>
+    query.domain.toLowerCase().replaceFirst(RegExp(r'\.$'), '');
+
+Set<String> _addresses(List<String> answers, InternetAddressType family) => {
+  for (final answer in answers)
+    if (InternetAddress.tryParse(answer) case final ip? when ip.type == family)
+      ip.address,
+};
+
+bool _inBenchmarkRange(String ip) =>
+    ip.startsWith('198.18.') || ip.startsWith('198.19.');
+
+String? _soaData(List<String> answers) {
+  if (answers.length != 1) return null;
+  final raw = answers.single.trim().toLowerCase().replaceAll(
+    RegExp(r'\s+'),
+    ' ',
+  );
+  return RegExp(r'^\S+\. \S+\.(?: [0-9]+){5}$').hasMatch(raw) ? raw : null;
+}
+
+String _queryLabel(DnsQuery? query) {
+  final strings = currentAppLocalizations;
+  if (query == null) return strings.macEnvDnsNoRecord;
+  if (query.isFailed) return strings.error;
+  if (query.cached) return strings.cache;
+  return _upstreamOf(query.upstream) ?? strings.unknown;
+}
+
+({bool observed, String label}) _probeEvidence(
+  Iterable<DnsQuery> queries, {
+  required String type,
+  required DateTime started,
+  required DateTime ended,
+  required bool Function(List<String>) matches,
+}) {
+  final records = queries.where(
+    (q) =>
+        q.type == type &&
+        q.initiator == DnsQueryInitiator.app &&
+        _domain(q) == macDnsProbeHost &&
+        _during(q, started, ended),
+  );
+  final query = records.firstOrNull;
+  if (query == null || query.isFailed || query.cached) {
+    return (observed: false, label: _queryLabel(query));
+  }
+  if (records.any(
+    (q) =>
+        q.upstream != query.upstream ||
+        q.cached ||
+        q.isFailed ||
+        !matches(q.answers),
+  )) {
+    return (observed: false, label: currentAppLocalizations.unknown);
+  }
+  final upstream = _upstreamOf(query.upstream);
+  return (
+    observed: upstream != null,
+    label: upstream ?? currentAppLocalizations.unknown,
+  );
 }
 
 typedef _Finding = (DiagnosticStatus, String, String?);
@@ -120,24 +198,13 @@ class MacDiagnosticsService {
     required List<DnsQuery> Function() readQueries,
   }) async {
     final strings = currentAppLocalizations;
-    const host = 'example.com';
-    final results = await adapter.testDnsResolution(const [], host: host);
-    final system = results.where((probe) => probe.server.isEmpty).firstOrNull;
-    final answers = system?.answers ?? const <String>[];
+    const host = macDnsProbeHost;
     final detail = [
       'macOS · ${path.routes.isEmpty ? strings.macEnvDnsUnverified : path.detail}',
       if (running && path.hasSecondary) strings.macEnvDnsPriority,
       if (path.core case final core?)
         '${strings.core} · ${core.tun ? core.device : strings.disabled} · DNS ${core.resolvers.join(", ")}',
-      '$host · ${answers.isEmpty ? strings.macEnvDnsFailed : answers.join(", ")}',
     ];
-    if (system == null || system.error != null || answers.isEmpty) {
-      return (
-        DiagnosticStatus.error,
-        strings.macEnvDnsFailed,
-        detail.join('\n'),
-      );
-    }
     if (!running) {
       return (
         DiagnosticStatus.skipped,
@@ -145,10 +212,39 @@ class MacDiagnosticsService {
         detail.join('\n'),
       );
     }
-    if (timeout > const Duration(milliseconds: 250)) {
+    final lookupStart = DateTime.now();
+    final results = await adapter.testDnsResolution(const [], host: host);
+    final lookupEnd = DateTime.now();
+    final system = results.where((probe) => probe.server.isEmpty).firstOrNull;
+    final answers = system?.answers ?? const <String>[];
+    detail.add(
+      '$host · ${answers.isEmpty ? strings.macEnvDnsFailed : answers.join(", ")}',
+    );
+    if (system == null || system.error != null || answers.isEmpty) {
+      return (
+        DiagnosticStatus.error,
+        strings.macEnvDnsFailed,
+        detail.join('\n'),
+      );
+    }
+    // Fake-IP may answer A locally. SOA is an independent TUN query and
+    // must never provide upstream evidence for the earlier system lookup.
+    final server = path.probeServer;
+    final tunStart = DateTime.now();
+    final (
+      probe,
+      soa,
+    ) = server == null || tunStart.difference(started) >= timeout
+        ? (null, null)
+        : await (
+            adapter.probeTunDns(path),
+            adapter.probeTunDns(path, soa: true),
+          ).wait;
+    final tunEnd = DateTime.now();
+    if (timeout - tunEnd.difference(started) >
+        const Duration(milliseconds: 250)) {
       await Future<void>.delayed(const Duration(milliseconds: 150));
     }
-    // Reserve time for the independent TUN probe even when an AI site stalls.
     final remaining = timeout * .7 - DateTime.now().difference(started);
     if (remaining > Duration.zero) {
       try {
@@ -157,64 +253,59 @@ class MacDiagnosticsService {
         // AI probe failures are reported by the separate AI path check.
       }
     }
-    final queries = readQueries().reversed.where(
-      (query) =>
-          !query.time.isBefore(started) &&
-          !query.time.isAfter(DateTime.now()) &&
-          (query.type == 'A' || query.type == 'AAAA'),
-    );
-    var linked = false;
-    for (final name in [
-      host,
-      for (final target in AiTraceTarget.values) target.host,
+    final now = DateTime.now();
+    final queries = readQueries().reversed
+        .where((q) => _during(q, started, now))
+        .toList();
+    final systemV4 = _addresses(answers, InternetAddressType.IPv4);
+    final systemV6 = _addresses(answers, InternetAddressType.IPv6);
+    final synthetic = systemV4.any(_inBenchmarkRange);
+    var linked = !synthetic && (systemV4.isNotEmpty || systemV6.isNotEmpty);
+    for (final (type, family, expected) in [
+      ('A', InternetAddressType.IPv4, systemV4),
+      ('AAAA', InternetAddressType.IPv6, systemV6),
     ]) {
-      final matches = queries.where(
-        (query) =>
-            query.domain.toLowerCase().replaceFirst(RegExp(r'\.$'), '') ==
-                name &&
-            (name != host || query.initiator == DnsQueryInitiator.app),
+      if (expected.isEmpty) continue;
+      final evidence = _probeEvidence(
+        queries,
+        type: type,
+        started: lookupStart,
+        ended: lookupEnd,
+        matches: (records) =>
+            !synthetic &&
+            const SetEquality<String>().equals(
+              expected,
+              _addresses(records, family),
+            ),
       );
-      final fresh = matches.firstWhereOrNull(
-        (q) =>
-            !q.cached &&
-            !q.isFailed &&
-            (name != host || q.answers.any(answers.contains)) &&
-            _upstreamOf(q.upstream) != null,
-      );
-      if (name == host && fresh != null) linked = true;
-      final event = fresh ?? matches.firstOrNull;
-      final result = event == null
-          ? strings.macEnvDnsNoRecord
-          : event.isFailed
-          ? strings.error
-          : event.cached
-          ? strings.cache
-          : _upstreamOf(event.upstream) ?? strings.unknown;
-      detail.add('$name · ${strings.upstream} · $result');
+      linked = linked && evidence.observed;
+      detail.add('$host · $type · ${strings.upstream} · ${evidence.label}');
     }
-    // Capture system lookup evidence before our own TUN query can add events.
-    final probe = path.probeServer == null
-        ? null
-        : await adapter.probeTunDns(path);
-    var comparable = true;
+    for (final target in AiTraceTarget.values) {
+      final name = target.host;
+      final matches = queries.where(
+        (q) => (q.type == 'A' || q.type == 'AAAA') && _domain(q) == name,
+      );
+      final labels = matches.map(_queryLabel).toSet();
+      final label = labels.isEmpty
+          ? strings.macEnvDnsNoRecord
+          : labels.join(', ');
+      detail.add('$name · ${strings.upstream} · $label');
+    }
+    var comparable = server == null;
     var matchesFakeIpRange = false;
-    if (probe != null) {
-      final systemV4 = answers
-          .where(
-            (ip) =>
-                InternetAddress.tryParse(ip)?.type == InternetAddressType.IPv4,
-          )
-          .toSet();
-      final tunV4 = probe.answers.toSet();
+    if (server != null) {
+      final tunV4 = probe?.answers.toSet() ?? <String>{};
       final valid =
-          probe.error == null && tunV4.isNotEmpty && systemV4.isNotEmpty;
+          probe?.server == server &&
+          probe?.error == null &&
+          tunV4.isNotEmpty &&
+          systemV4.isNotEmpty;
       comparable = valid && const SetEquality<String>().equals(systemV4, tunV4);
       matchesFakeIpRange =
-          comparable &&
-          systemV4.length == answers.toSet().length &&
-          systemV4.every((ip) => ip.startsWith('198.18.'));
+          comparable && systemV4.every(_inBenchmarkRange) && systemV6.isEmpty;
       detail.add(
-        'TUN · ${probe.server} · ${tunV4.isEmpty ? strings.unknown : tunV4.join(", ")}',
+        'TUN · $server · ${tunV4.isEmpty ? strings.unknown : tunV4.join(", ")}',
       );
       detail.add(
         !valid
@@ -223,9 +314,22 @@ class MacDiagnosticsService {
             ? strings.macEnvDnsProbeSame
             : strings.macEnvDnsProbeMismatch,
       );
+      final answer = soa?.server == server && soa?.error == null
+          ? _soaData(soa!.answers)
+          : null;
+      final label = answer == null
+          ? strings.macEnvDnsProbeFailed
+          : _probeEvidence(
+              queries,
+              type: 'SOA',
+              started: tunStart,
+              ended: tunEnd,
+              matches: (records) => _soaData(records) == answer,
+            ).label;
+      detail.add('TUN · $host · SOA · ${strings.upstream} · $label');
     }
     detail.add(strings.macEnvBrowserDnsUnknown);
-    if (matchesFakeIpRange && !linked) {
+    if (matchesFakeIpRange) {
       return (
         DiagnosticStatus.warning,
         strings.macEnvDnsFakeIp,

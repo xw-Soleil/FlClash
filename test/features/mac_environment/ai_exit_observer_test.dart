@@ -361,6 +361,21 @@ void main() {
       expect(sample.items[2].iconPath, isNull);
       expect(sample.items[3].process, 'Codex');
       expect(sample.otherAppItems.single.host, 'telemetry.test');
+      final cli = sampleTrackerConnections([
+        hit(
+          'other.test',
+          ['DIRECT'],
+          process: 'claude.exe',
+          path: '/opt/node_modules/@anthropic-ai/claude-code/bin/claude.exe',
+        ),
+        hit(
+          'unrelated.test',
+          ['DIRECT'],
+          process: 'claude.exe',
+          path: '/tmp/claude.exe',
+        ),
+      ]);
+      expect(cli.otherAppItems.single.process, 'Claude Code');
       expect(sample.directCount, 1);
     },
   );

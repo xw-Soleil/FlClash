@@ -12,17 +12,30 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'fixture.dart';
 
+const _soa = 'ns.example.net. admin.example.net. 1 3600 1800 604800 3600';
+
 class _DnsAdapter extends MemoryMac {
   List<DnsProbeResult> answers = const [
     DnsProbeResult('', ['192.0.2.1']),
     DnsProbeResult('::1', ['192.0.2.1']),
   ];
   List<String>? servers;
-  DnsProbeResult? tunAnswer;
+  DnsProbeResult? tunAnswer = const DnsProbeResult('198.18.0.2', ['192.0.2.1']);
+  DnsProbeResult? soaAnswer = const DnsProbeResult('198.18.0.2', [_soa]);
+  late DateTime lookupTime;
+  DateTime? soaTime;
   var compared = false;
 
   @override
-  Future<DnsProbeResult?> probeTunDns(MacDnsPath path) async {
+  Future<DnsProbeResult?> probeTunDns(
+    MacDnsPath path, {
+    bool soa = false,
+  }) async {
+    if (soa) {
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+      soaTime = DateTime.now();
+      return soaAnswer;
+    }
     compared = true;
     return tunAnswer;
   }
@@ -33,6 +46,7 @@ class _DnsAdapter extends MemoryMac {
     String host = 'example.com',
   }) async {
     this.servers = servers;
+    lookupTime = DateTime.now();
     return answers;
   }
 }
@@ -99,7 +113,7 @@ void main() {
             domain: 'example.com',
             initiator: DnsQueryInitiator.app,
             type: 'A',
-            time: DateTime.now(),
+            time: adapter.lookupTime,
             answers: const ['192.0.2.1'],
             upstream: 'https://secret@1.1.1.1/dns-query?key=private#proxy',
           ),
@@ -121,12 +135,17 @@ void main() {
   test(
     'the TUN probe cannot supply evidence for the system upstream',
     () async {
-      adapter.tunAnswer = const DnsProbeResult('198.18.0.2', ['192.0.2.1']);
       final unlinked = await run(
-        readQueries: () {
-          expect(adapter.compared, isFalse);
-          return const [];
-        },
+        readQueries: () => [
+          DnsQuery(
+            domain: 'example.com',
+            type: 'A',
+            initiator: DnsQueryInitiator.app,
+            time: adapter.soaTime!,
+            answers: const ['192.0.2.1'],
+            upstream: 'https://192.0.2.8/dns-query',
+          ),
+        ],
       );
       expect(adapter.compared, isTrue);
       expect(unlinked.checks[2].status, DiagnosticStatus.warning);
@@ -144,9 +163,13 @@ void main() {
       final failed = (await run()).checks[2];
       expect(failed.status, DiagnosticStatus.warning);
       expect(failed.detail, contains('Could not compare'));
+      adapter.tunAnswer = null;
+      expect((await run()).checks[2].status, DiagnosticStatus.warning);
       adapter.compared = false;
+      adapter.soaTime = null;
       await run(tun: false);
       expect(adapter.compared, isFalse);
+      expect(adapter.soaTime, isNull);
     },
   );
 
@@ -194,6 +217,125 @@ void main() {
   );
 
   test(
+    'a separate TUN SOA probe can observe an upstream but cannot prove Fake-IP resolution',
+    () async {
+      adapter.answers = const [
+        DnsProbeResult('', ['198.18.0.54']),
+      ];
+      adapter.tunAnswer = const DnsProbeResult('198.18.0.2', ['198.18.0.54']);
+      final item = (await run(
+        readQueries: () => [
+          DnsQuery(
+            domain: 'example.com',
+            type: 'A',
+            time: adapter.lookupTime,
+            initiator: DnsQueryInitiator.app,
+            answers: const ['198.18.0.54'],
+            upstream: 'tls://192.0.2.8:853',
+          ),
+          DnsQuery(
+            domain: 'Example.com.',
+            type: 'SOA',
+            time: adapter.soaTime!,
+            initiator: DnsQueryInitiator.app,
+            answers: [_soa.toUpperCase().replaceAll(' ', '\t')],
+            upstream: 'https://secret@192.0.2.7/dns-query?key=private',
+          ),
+        ],
+      )).checks[2];
+      expect(item.status, DiagnosticStatus.warning);
+      expect(item.summary, contains('Fake-IP'));
+      expect(item.detail, contains('TUN · example.com · SOA'));
+      expect(item.detail, contains('https://192.0.2.7'));
+      for (final sensitive in [
+        '192.0.2.8',
+        'secret',
+        'private',
+        'example.net',
+      ]) {
+        expect(item.detail, isNot(contains(sensitive)));
+      }
+    },
+  );
+
+  test(
+    'TUN SOA evidence must be fresh, unique and match the TUN response',
+    () async {
+      service = MacDiagnosticsService(
+        observer: observer,
+        timeout: const Duration(milliseconds: 200),
+        checkPort: (_, _) async {},
+      );
+      DnsQuery soa() => DnsQuery(
+        domain: 'example.com',
+        type: 'SOA',
+        time: adapter.soaTime!,
+        initiator: DnsQueryInitiator.app,
+        answers: const [_soa],
+        upstream: 'https://192.0.2.7/dns-query',
+      );
+      for (final read in <List<DnsQuery> Function()>[
+        () => [soa().copyWith(time: adapter.lookupTime)],
+        () => [soa().copyWith(delay: 30000)],
+        () => [soa().copyWith(initiator: DnsQueryInitiator.rule)],
+        () => [soa().copyWith(rcode: 'SERVFAIL')],
+        () => [soa().copyWith(cached: true)],
+        () => [
+          soa().copyWith(answers: [_soa.replaceFirst('1', '2')]),
+        ],
+        () => [soa(), soa().copyWith(upstream: 'tls://192.0.2.9')],
+        () => [soa().copyWith(answers: const []), soa()],
+      ]) {
+        final detail = (await run(readQueries: read)).checks[2].detail;
+        expect(detail, isNot(contains('192.0.2.7')));
+        expect(detail, isNot(contains('192.0.2.9')));
+      }
+      adapter.soaAnswer = const DnsProbeResult('198.18.0.3', [_soa]);
+      final detail = (await run(readQueries: () => [soa()])).checks[2].detail;
+      expect(detail, isNot(contains('192.0.2.7')));
+    },
+  );
+
+  test('every system address needs a corresponding upstream record', () async {
+    adapter.answers = const [
+      DnsProbeResult('', ['192.0.2.1', '192.0.2.2', '2001:db8::1']),
+    ];
+    adapter.tunAnswer = const DnsProbeResult('198.18.0.2', [
+      '192.0.2.2',
+      '192.0.2.1',
+    ]);
+    DnsQuery a() => DnsQuery(
+      domain: 'example.com',
+      type: 'A',
+      time: adapter.lookupTime,
+      initiator: DnsQueryInitiator.app,
+      answers: const ['192.0.2.1', '192.0.2.2'],
+      upstream: 'udp://192.0.2.53:53',
+    );
+    DnsQuery aaaa() =>
+        a().copyWith(type: 'AAAA', answers: const ['2001:db8::1']);
+    final valid = await run(readQueries: () => [a(), aaaa()]);
+    expect(valid.checks[2].status, DiagnosticStatus.ok);
+    for (final read in <List<DnsQuery> Function()>[
+      () => [a()],
+      () => [
+        a().copyWith(answers: const ['192.0.2.1']),
+        aaaa(),
+      ],
+      () => [a().copyWith(upstream: 'system'), aaaa()],
+      () => [a().copyWith(upstream: '192.0.2.53:853'), aaaa()],
+      () => [
+        a().copyWith(upstream: 'udp://192.0.2.53,udp://192.0.2.54'),
+        aaaa(),
+      ],
+      () => [a().copyWith(upstream: 'https:///dns-query'), aaaa()],
+    ]) {
+      final item = (await run(readQueries: read)).checks[2];
+      expect(item.status, DiagnosticStatus.warning);
+    }
+  });
+
+  test(
     'includes late AI evidence without letting a cached AAAA hide a fresh A',
     () async {
       var probed = false;
@@ -212,7 +354,7 @@ void main() {
           DnsQuery(
             domain: 'Example.com.',
             type: 'A',
-            time: DateTime.now(),
+            time: adapter.lookupTime,
             initiator: DnsQueryInitiator.app,
             answers: const ['192.0.2.1'],
             upstream: 'tls://192.0.2.8:853',
@@ -220,22 +362,37 @@ void main() {
           DnsQuery(
             domain: 'example.com',
             type: 'AAAA',
-            time: DateTime.now(),
+            time: adapter.lookupTime,
             initiator: DnsQueryInitiator.app,
             cached: true,
           ),
-          if (probed)
+          DnsQuery(
+            domain: 'claude.ai',
+            type: 'A',
+            time: DateTime.utc(2020),
+            upstream: 'https://192.0.2.5/dns-query',
+          ),
+          if (probed) ...[
             DnsQuery(
               domain: 'claude.ai',
               type: 'A',
-              time: DateTime.now(),
+              time: adapter.soaTime!,
               upstream: 'https://secret@192.0.2.7/dns-query',
             ),
+            DnsQuery(
+              domain: 'claude.ai',
+              type: 'AAAA',
+              time: adapter.soaTime!,
+              upstream: 'tls://192.0.2.6',
+            ),
+          ],
         ],
       )).checks[2];
       expect(item.status, DiagnosticStatus.ok);
       expect(item.detail, contains('192.0.2.8'));
       expect(item.detail, contains('192.0.2.7'));
+      expect(item.detail, contains('192.0.2.6'));
+      expect(item.detail, isNot(contains('192.0.2.5')));
       expect(item.detail, isNot(contains('secret')));
     },
   );
@@ -251,7 +408,7 @@ void main() {
           DnsQuery(
             domain: 'example.com',
             type: 'A',
-            time: stale ? DateTime.utc(2020) : DateTime.now(),
+            time: stale ? DateTime.utc(2020) : adapter.lookupTime,
             initiator: DnsQueryInitiator.app,
             cached: cached,
             answers: [ip],
@@ -444,7 +601,9 @@ void main() {
         DiagnosticStatus.skipped,
       ]);
       expect(report.findings, ['No issues in completed checks']);
-      expect(adapter.servers, isEmpty);
+      expect(adapter.servers, isNull);
+      expect(adapter.compared, isFalse);
+      expect(adapter.soaTime, isNull);
     },
   );
 

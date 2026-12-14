@@ -5000,7 +5000,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get macEnvDnsFakeIp =>
-      'The system and TUN returned the same address in the Fake-IP range. The Core can answer locally. Upstream DNS was not verified.';
+      'The system and TUN returned the same address in the Fake-IP range. The Core may have answered locally. The separate SOA probe cannot verify the upstream for this address lookup.';
 
   @override
   String get macEnvDnsPartial =>

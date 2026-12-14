@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:fl_clash/common/ai_guard_config.dart';
 import 'package:fl_clash/common/app_localizations.dart';
 import 'package:fl_clash/common/exception.dart';
 import 'package:fl_clash/features/mac_environment/mac_dns_path.dart';
@@ -25,7 +26,12 @@ Future<ProcessResult> runMacCommand(
   final process = await Process.start(
     executable,
     args,
-    environment: {'LC_ALL': 'C', 'LANG': 'C'},
+    environment: {
+      'LC_ALL': 'C',
+      'LANG': 'C',
+      // A personal .digrc can add servers or queries outside the probe.
+      if (executable == '/usr/bin/dig') 'HOME': '/var/empty',
+    },
   );
   final decoded = process.stdout.transform(utf8.decoder);
   final output = executable == '/usr/sbin/netstat'
@@ -134,7 +140,10 @@ abstract class MacSettingsAdapter {
   Future<List<String>> killClaudeApps() async => const [];
   Future<void> clearSystemProxies(List<String> services);
   Future<MacDnsPath> readDnsPath() async => const MacDnsPath();
-  Future<DnsProbeResult?> probeTunDns(MacDnsPath path) async => null;
+  Future<DnsProbeResult?> probeTunDns(
+    MacDnsPath path, {
+    bool soa = false,
+  }) async => null;
   Future<List<DnsProbeResult>> testDnsResolution(
     List<String> servers, {
     String host = 'example.com',
@@ -601,12 +610,15 @@ class ProcessMacSettingsAdapter extends MacSettingsAdapter {
   Future<String> _processTable() =>
       _run('/bin/ps', ['-axww', '-o', processColumns]);
 
+  List<MacProcess> _clientProcesses(String table) =>
+      parseMacProcesses(table, _clients, resolveName: aiProcessName);
+
   @override
   Future<List<MacProcess>> detectAiProcesses() async {
     if (!isMacOS) return [];
     final table = await _processTable();
     if (table.isEmpty) throw _invalid('ps');
-    final processes = parseMacProcesses(table, _clients);
+    final processes = _clientProcesses(table);
     final order = _clients.values.toList();
     processes.sort((a, b) {
       final byName = order.indexOf(a.label).compareTo(order.indexOf(b.label));
@@ -641,7 +653,7 @@ class ProcessMacSettingsAdapter extends MacSettingsAdapter {
     Future<bool> stillRunning() async {
       final table = await _processTable();
       final exact = [
-        ...parseMacProcesses(table, _clients),
+        ..._clientProcesses(table),
         ...proxyProcesses(table).where((m) => !m.label.startsWith('flclash')),
       ];
       return exact.contains(process);
@@ -767,27 +779,31 @@ class ProcessMacSettingsAdapter extends MacSettingsAdapter {
     ]);
   }
 
+  Future<String?> _dnsDevice(String server) async {
+    try {
+      final text = await _run('/sbin/route', [
+        '-n',
+        'get',
+        if (server.contains(':')) '-inet6',
+        server,
+      ]);
+      return RegExp(
+        r'^\s*interface:\s*(\w+)',
+        multiLine: true,
+      ).firstMatch(text)?[1];
+    } catch (_) {
+      return null;
+    }
+  }
+
   @override
   Future<MacDnsPath> readDnsPath() async {
     if (!isMacOS) return const MacDnsPath();
     final plan = parseMacDnsPlan(await _run('/usr/sbin/scutil', ['--dns']));
-    final pattern = RegExp(r'^\s*interface:\s*(\w+)', multiLine: true);
     final routes = await Future.wait(
-      plan.servers.map((server) async {
-        String? device;
-        try {
-          final text = await _run('/sbin/route', [
-            '-n',
-            'get',
-            if (server.contains(':')) '-inet6',
-            server,
-          ]);
-          device = pattern.firstMatch(text)?[1];
-        } catch (_) {
-          device = null;
-        }
-        return MapEntry(server, device);
-      }),
+      plan.servers.map(
+        (server) async => MapEntry(server, await _dnsDevice(server)),
+      ),
     );
     return MacDnsPath(
       plan: plan,
@@ -796,10 +812,14 @@ class ProcessMacSettingsAdapter extends MacSettingsAdapter {
   }
 
   @override
-  Future<DnsProbeResult?> probeTunDns(MacDnsPath path) async {
+  Future<DnsProbeResult?> probeTunDns(
+    MacDnsPath path, {
+    bool soa = false,
+  }) async {
     final server = path.probeServer;
-    if (!isMacOS || server == null) return null;
-    return _probe(server, 'example.com');
+    if (!isMacOS || readOnly || server == null) return null;
+    if (await _dnsDevice(server) != path.core!.device) return null;
+    return _probe(server, macDnsProbeHost, soa: soa);
   }
 
   @override
@@ -814,7 +834,11 @@ class ProcessMacSettingsAdapter extends MacSettingsAdapter {
     ]);
   }
 
-  Future<DnsProbeResult> _probe(String server, String host) async {
+  Future<DnsProbeResult> _probe(
+    String server,
+    String host, {
+    bool soa = false,
+  }) async {
     try {
       final raw = server.isEmpty
           ? await _run('/usr/bin/dscacheutil', [
@@ -832,13 +856,15 @@ class ProcessMacSettingsAdapter extends MacSettingsAdapter {
               '-q',
               host,
               '-t',
-              'A',
+              soa ? 'SOA' : 'A',
             ]);
-      final answers = raw
-          .split(RegExp(r'\s+'))
-          .where((s) => InternetAddress.tryParse(s) != null)
-          .toSet()
-          .toList();
+      final answers = soa
+          ? [if (raw.isNotEmpty) raw]
+          : raw
+                .split(RegExp(r'\s+'))
+                .where((s) => InternetAddress.tryParse(s) != null)
+                .toSet()
+                .toList();
       if (answers.isEmpty) {
         throw MessageException(currentAppLocalizations.dnsServerFailure);
       }

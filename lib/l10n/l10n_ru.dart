@@ -4998,7 +4998,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get macEnvDnsFakeIp =>
-      'Система и TUN вернули один и тот же адрес из диапазона Fake-IP. Ядро может отвечать локально. Вышестоящий DNS не проверен.';
+      'Система и TUN вернули один и тот же адрес из диапазона Fake-IP. Ядро могло ответить локально. Отдельный запрос SOA не позволяет проверить вышестоящий DNS для этого запроса адреса.';
 
   @override
   String get macEnvDnsPartial =>

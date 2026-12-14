@@ -1627,7 +1627,7 @@
   "macEnvDnsUnverified": "DNS path unverified",
   "macEnvDnsMixed": "Multiple DNS paths",
   "macEnvDnsNoRecord": "No query observed during this check",
-  "macEnvDnsFakeIp": "The system and TUN returned the same address in the Fake-IP range. The Core can answer locally. Upstream DNS was not verified.",
+  "macEnvDnsFakeIp": "The system and TUN returned the same address in the Fake-IP range. The Core may have answered locally. The separate SOA probe cannot verify the upstream for this address lookup.",
   "macEnvDnsPartial": "System resolution works. The upstream path is unverified.",
   "macEnvDnsResolved": "System lookup and Core upstream observed",
   "macEnvDnsFailed": "System DNS lookup failed",

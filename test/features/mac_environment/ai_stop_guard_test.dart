@@ -67,6 +67,41 @@ void main() {
   );
 
   test(
+    'an idle CLI installed through npm or a version directory needs review',
+    () async {
+      const binary =
+          '/opt/node_modules/@anthropic-ai/claude-code/bin/claude.exe';
+      const native = '/home/dev/.local/share/claude/versions/2.1.0';
+      final mac = ProcessMacSettingsAdapter(
+        isMacOS: true,
+        runner: (command, args, {input}) async {
+          expect(command, '/bin/ps');
+          return ProcessResult(
+            1,
+            0,
+            [
+              for (final (i, path) in [
+                binary,
+                native,
+                '/tmp/claude.exe',
+                '$binary.backup',
+                '/tmp/node_modules/some-other-tool/bin/claude.exe',
+              ].indexed)
+                '${pid + i + 1} 501 Sat Dec 12 02:43:21 2026 $path',
+            ].join('\n'),
+            '',
+          );
+        },
+      );
+      final review = guard(processes: mac.detectAiProcesses);
+      final risk = await review.scan();
+      expect(risk.apps.map((app) => app.path), [binary, native]);
+      expect(risk.apps.map((app) => app.label), everyElement('Claude Code'));
+      expect(await review.allow(current: () => true), isFalse);
+    },
+  );
+
+  test(
     'idle AI desktop and CLI processes block, an idle browser does not',
     () async {
       final risk = await guard().scan();

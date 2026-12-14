@@ -229,7 +229,7 @@ AiRouteSample sampleTrackerConnections(List<TrackerInfo> connections) {
     final host = _aiHost(metadata.host) ?? _aiHost(metadata.remoteDestination);
     final isAi = host != null || connection.chains.contains(aiGuardGroupName);
     final app = trackerApp(metadata);
-    final label = aiAppLabels[app.name];
+    final label = aiAppLabels[aiProcessName(app.name, metadata.processPath)];
     if (!isAi && label == null) continue;
 
     final outbound = connection.chains.firstOrNull?.trim().toUpperCase();

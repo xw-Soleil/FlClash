@@ -125,10 +125,19 @@ resolver #1
         '-t',
         'A',
       ]);
+      final first = calls.last;
+      const soa = 'ns.example.net. admin.example.net. 1 3600 1800 604800 3600';
+      output['dig'] = soa;
+      expect((await mac.probeTunDns(path, soa: true))?.answers, [soa]);
+      expect(calls.last, [...first.take(first.length - 1), 'SOA']);
       output['route'] = 'interface: en0';
+      // A route may change while the original snapshot still looks valid.
+      expect(await mac.probeTunDns(path), isNull);
+      expect(await mac.probeTunDns(path, soa: true), isNull);
       final changed = await observeMacDnsPath(mac, readCore: core);
       expect(await mac.probeTunDns(changed), isNull);
-      expect(calls.where((call) => call.first == '/usr/bin/dig'), hasLength(1));
+      expect(await mac.probeTunDns(changed, soa: true), isNull);
+      expect(calls.where((call) => call.first == '/usr/bin/dig'), hasLength(2));
     },
   );
 

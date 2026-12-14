@@ -1441,7 +1441,7 @@
   "macEnvDnsUnverified": "尚未验证 DNS 路径",
   "macEnvDnsMixed": "存在多条 DNS 路径",
   "macEnvDnsNoRecord": "本次未观察到查询记录",
-  "macEnvDnsFakeIp": "系统与 TUN 返回相同的 Fake-IP 段地址。内核可在本地应答，本次未验证上游 DNS。",
+  "macEnvDnsFakeIp": "系统与 TUN 返回相同的 Fake-IP 段地址，可能由内核本地应答。独立的 SOA 探测无法确认这次地址查询的上游。",
   "macEnvDnsPartial": "系统解析可用，上游路径尚未验证。",
   "macEnvDnsResolved": "已观测到系统解析和内核上游请求",
   "macEnvDnsFailed": "系统 DNS 解析失败",
