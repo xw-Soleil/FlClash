@@ -68,9 +68,12 @@ class GuardChecklistCard extends StatelessWidget {
             title: strings.language,
             value: [
               check.actual ?? strings.unknown,
-              ?values['locale']?.toString(),
+              if (values['locale'] case final locale?)
+                '${strings.macEnvRegionFormat} $locale',
             ].join(' · '),
-            hint: expected(check),
+            hint: check.expected != null && check.expected == exit?.locale
+                ? '${strings.macEnvRegionFormat} · ${expected(check)}'
+                : expected(check),
           ),
           GuardCheckId.chrome => _CheckRow(
             status: check.status,

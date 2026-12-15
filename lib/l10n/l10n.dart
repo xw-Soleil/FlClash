@@ -7620,6 +7620,12 @@ abstract class AppLocalizations {
   /// **'Time zone'**
   String get macEnvTimezone;
 
+  /// No description provided for @macEnvRegionFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Regional format'**
+  String get macEnvRegionFormat;
+
   /// No description provided for @macEnvAutoZone.
   ///
   /// In en, this message translates to:
@@ -7629,13 +7635,19 @@ abstract class AppLocalizations {
   /// No description provided for @macEnvMatch.
   ///
   /// In en, this message translates to:
-  /// **'Matches target region'**
+  /// **'Matches target settings'**
   String get macEnvMatch;
+
+  /// No description provided for @macEnvExitRegionMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit region mismatch'**
+  String get macEnvExitRegionMismatch;
 
   /// No description provided for @macEnvMismatch.
   ///
   /// In en, this message translates to:
-  /// **'Differs from target region'**
+  /// **'Differs from target settings'**
   String get macEnvMismatch;
 
   /// No description provided for @macEnvPreset.
@@ -7653,7 +7665,7 @@ abstract class AppLocalizations {
   /// No description provided for @macEnvApply.
   ///
   /// In en, this message translates to:
-  /// **'Use the time zone, language and regional format for {region} and turn off automatic time zone detection?'**
+  /// **'Use the time zone and regional format for {region}, set the preferred macOS language to English (en-US) and turn off automatic time zone detection?'**
   String macEnvApply(Object region);
 
   /// No description provided for @macEnvRestore.
@@ -7799,6 +7811,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Germany'**
   String get macEnvGermany;
+
+  /// No description provided for @macEnvUnitedArabEmirates.
+  ///
+  /// In en, this message translates to:
+  /// **'United Arab Emirates (Dubai)'**
+  String get macEnvUnitedArabEmirates;
 
   /// No description provided for @macEnvTabDiagnostics.
   ///
@@ -8049,7 +8067,7 @@ abstract class AppLocalizations {
   /// No description provided for @macEnvFollowProxyDesc.
   ///
   /// In en, this message translates to:
-  /// **'While the proxy runs and the AI exit is abroad, the time zone, language and Chrome language follow where that exit is, and you are asked before each change. They are restored when the proxy stops, this switch is turned off or the app quits. Nothing changes for a direct connection or an exit in mainland China, nor when TUN or the system proxy is turned on or off.'**
+  /// **'The time zone and regional format follow the AI exit. The preferred macOS language is English (en-US). Chrome’s preferred web languages are en-US and en when configurable. You are asked before changes. Settings are restored when you stop the proxy, turn this off or quit. No automatic changes apply to direct connections or exits in mainland China. Switching TUN or the system proxy leaves the time zone unchanged.'**
   String get macEnvFollowProxyDesc;
 
   /// No description provided for @macEnvStatusOff.
@@ -8415,7 +8433,7 @@ abstract class AppLocalizations {
   /// No description provided for @macEnvNoExitHint.
   ///
   /// In en, this message translates to:
-  /// **'Once the proxy runs, you are asked whether the time zone and language should follow where the AI exit is. Nothing changes for a direct connection or an exit in mainland China.'**
+  /// **'Once the proxy starts, the time zone and regional format can follow the AI exit with English as the preferred language. No automatic changes apply to direct connections or exits in mainland China.'**
   String get macEnvNoExitHint;
 
   /// No description provided for @macEnvManualPreset.
@@ -8427,7 +8445,7 @@ abstract class AppLocalizations {
   /// No description provided for @macEnvManualPresetDesc.
   ///
   /// In en, this message translates to:
-  /// **'Prefer syncing to your exit IP above; use these presets only for manual overrides'**
+  /// **'Choose a time zone and regional format. All presets use English (en-US).'**
   String get macEnvManualPresetDesc;
 
   /// No description provided for @macEnvTunRequired.
@@ -9021,7 +9039,7 @@ abstract class AppLocalizations {
   /// No description provided for @macEnvChromeGuide.
   ///
   /// In en, this message translates to:
-  /// **'Sets preferred web languages. If the old language persists, quit and reopen Chrome, then check again.'**
+  /// **'Preferred web languages are en-US and en. If the previous language persists, quit Chrome completely, reopen it and check again.'**
   String get macEnvChromeGuide;
 
   /// No description provided for @macEnvBrowserPending.
@@ -9111,7 +9129,7 @@ abstract class AppLocalizations {
   /// No description provided for @macEnvFollowBrief.
   ///
   /// In en, this message translates to:
-  /// **'Ask before changes. Restore on disconnect.'**
+  /// **'Time zone follows the exit. Language stays English.'**
   String get macEnvFollowBrief;
 }
 

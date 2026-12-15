@@ -637,7 +637,9 @@ resolver #1
       expect(snapshot.values.containsKey('networkTime'), false);
       expect(snapshot.journal.original.containsKey('networkTime'), false);
       expect(snapshot.journal.original['chromePolicy'], isNull);
-      expect(snapshot.values['chromePolicy'], ['en-GB', 'en']);
+      expect(snapshot.values['chromePolicy'], ['en-US', 'en']);
+      expect(snapshot.values['languages'], ['en-US']);
+      expect(snapshot.values['locale'], 'en_GB');
       expect(scripts, hasLength(1));
       expect(scripts.single, isNot(contains('networktime')));
       expect(

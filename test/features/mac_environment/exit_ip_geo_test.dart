@@ -196,7 +196,7 @@ void main() {
           fallback?.language,
           fallback?.timezone,
         ),
-        ('GB', 'UK', 'en-GB', 'Europe/London'),
+        ('GB', 'UK', 'en-US', 'Europe/London'),
       );
       expect(
         await resolver.resolve(ip: ip, proxyRunning: true, mixedPort: 1),
@@ -217,7 +217,7 @@ void main() {
             mixedPort: port,
             fallbackCountryCode: 'KR',
           ))?.language,
-          'ko-KR',
+          'en-US',
         );
       }
       expect(
@@ -314,7 +314,7 @@ void main() {
             ),
             LoopbackTransport(),
           );
-      expect((await resolve())?.language, 'nl-NL');
+      expect((await resolve())?.language, 'en-US');
       body += ' ' * (32 * 1024);
       expect(await resolve(), isNull);
       status = 302;
@@ -325,14 +325,23 @@ void main() {
   );
 
   test('country defaults, overrides, validation and value equality', () {
-    for (final (country, timezone, language) in [
-      ('US', 'America/Los_Angeles', 'en-US'),
-      ('KR', 'Asia/Seoul', 'ko-KR'),
-      ('CA', 'America/Toronto', 'en-CA'),
-      ('CH', 'Europe/Zurich', 'de-CH'),
-      ('NZ', 'Pacific/Auckland', 'en-NZ'),
-      ('CN', 'Asia/Shanghai', 'zh-CN'),
-      ('XX', 'Etc/UTC', 'en-US'),
+    expect(
+      EnvironmentProfile.fromExitGeo(
+        ip: ip,
+        countryCode: ' ae ',
+        timezone: 'Etc/UTC',
+      ).timezone,
+      'Asia/Dubai',
+    );
+    for (final (country, timezone, locale) in [
+      ('US', 'America/Los_Angeles', 'en_US'),
+      ('AE', 'Asia/Dubai', 'en_AE'),
+      ('KR', 'Asia/Seoul', 'en_KR'),
+      ('CA', 'America/Toronto', 'en_CA'),
+      ('CH', 'Europe/Zurich', 'en_CH'),
+      ('NZ', 'Pacific/Auckland', 'en_NZ'),
+      ('CN', 'Asia/Shanghai', 'en_CN'),
+      ('XX', 'Etc/UTC', 'en_US'),
     ]) {
       final profile = EnvironmentProfile.fromExitGeo(
         ip: ip,
@@ -340,13 +349,17 @@ void main() {
         timezone: '../invalid',
       );
       expect(profile.timezone, timezone);
-      expect(profile.language, language);
+      expect(profile.language, 'en-US');
+      expect(profile.chromeLanguages, ['en-US', 'en']);
       expect(
         EnvironmentProfile.defaultTimezoneForCountry(country.toLowerCase()),
         timezone,
       );
-      expect(profile.regionCode, country == 'US' ? 'US' : isNull);
-      expect(profile.locale, language.replaceAll('-', '_'));
+      expect(
+        profile.regionCode,
+        {'US', 'AE'}.contains(country) ? country : isNull,
+      );
+      expect(profile.locale, locale);
       final copy = EnvironmentProfile.fromExitGeo(ip: ip, countryCode: country);
       expect({profile, copy}, hasLength(1));
     }

@@ -4389,13 +4389,19 @@ class AppLocalizationsFr extends AppLocalizations {
   String get macEnvTimezone => 'Fuseau horaire';
 
   @override
+  String get macEnvRegionFormat => 'Format régional';
+
+  @override
   String get macEnvAutoZone => 'Fuseau horaire automatique';
 
   @override
-  String get macEnvMatch => 'Correspond à la région choisie';
+  String get macEnvMatch => 'Conforme aux réglages choisis';
 
   @override
-  String get macEnvMismatch => 'Diffère de la région choisie';
+  String get macEnvExitRegionMismatch => 'Région de sortie différente';
+
+  @override
+  String get macEnvMismatch => 'Diffère des réglages choisis';
 
   @override
   String get macEnvPreset => 'Préréglage de région et de langue';
@@ -4405,7 +4411,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String macEnvApply(Object region) {
-    return 'Utiliser le fuseau horaire, la langue et le format régional de la région « $region » et désactiver la détection automatique du fuseau horaire ?';
+    return 'Utiliser le fuseau horaire et le format régional de « $region », choisir l’anglais (en-US) comme langue préférée de macOS et désactiver la détection automatique du fuseau horaire ?';
   }
 
   @override
@@ -4491,6 +4497,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get macEnvGermany => 'Allemagne';
+
+  @override
+  String get macEnvUnitedArabEmirates => 'Émirats arabes unis (Dubaï)';
 
   @override
   String get macEnvTabDiagnostics => 'Diagnostics';
@@ -4630,7 +4639,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get macEnvFollowProxyDesc =>
-      'Tant que le proxy fonctionne et que la sortie IA se trouve à l’étranger, le fuseau horaire, la langue et la langue de Chrome suivent l’emplacement de cette sortie ; une confirmation est demandée avant chaque modification. Ils sont rétablis à l’arrêt du proxy, à la désactivation de cette option ou à la fermeture de l’app. Rien ne change en connexion directe ou si la sortie est en Chine continentale, ni lorsque TUN ou le proxy système est activé ou désactivé.';
+      'Le fuseau horaire et le format régional suivent la sortie IA. La langue préférée de macOS est l’anglais (en-US). Si possible, Chrome utilise en-US puis en pour les pages web. FlClash demande confirmation et rétablit les réglages à l’arrêt du proxy, à la désactivation de cette option ou à la fermeture de l’app. Aucun changement automatique en connexion directe ou avec une sortie en Chine continentale. Activer ou désactiver TUN ou le proxy système ne change pas le fuseau horaire.';
 
   @override
   String get macEnvStatusOff => 'L’adaptation automatique est désactivée';
@@ -4849,14 +4858,14 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get macEnvNoExitHint =>
-      'Une fois le proxy démarré, il vous est demandé si le fuseau horaire et la langue doivent suivre l’emplacement de la sortie IA. Rien ne change en connexion directe ou si la sortie est en Chine continentale.';
+      'Une fois le proxy démarré, le fuseau horaire et le format régional peuvent suivre la sortie IA avec l’anglais comme langue préférée. Aucun changement automatique en connexion directe ou avec une sortie en Chine continentale.';
 
   @override
   String get macEnvManualPreset => 'Forçage manuel de région';
 
   @override
   String get macEnvManualPresetDesc =>
-      'Préférez la synchronisation sur l\'IP de sortie ci-dessus ; utilisez ces préréglages pour forcer manuellement.';
+      'Choisissez un fuseau horaire et un format régional. Tous les préréglages utilisent l’anglais (en-US).';
 
   @override
   String get macEnvTunRequired =>
@@ -5212,7 +5221,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get macEnvChromeGuide =>
-      'Si l’ancienne langue persiste, quittez Chrome, rouvrez-le et relancez la vérification.';
+      'Les langues web préférées sont en-US puis en. Si l’ancienne langue persiste, quittez Chrome, rouvrez-le et relancez la vérification.';
 
   @override
   String get macEnvBrowserPending =>
@@ -5263,5 +5272,5 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get macEnvFollowBrief =>
-      'Demande confirmation et rétablit les réglages à la déconnexion.';
+      'Fuseau horaire de la sortie, langue fixe en anglais.';
 }

@@ -611,7 +611,10 @@ void main() {
       expect(find.textContaining('Accept-Language'), findsOneWidget);
       expect(find.textContaining('navigator.languages'), findsOneWidget);
       expect(find.textContaining('Asia/Seoul'), findsOneWidget);
-      expect(find.textContaining('Differs from target region'), findsOneWidget);
+      expect(
+        find.textContaining('Differs from target settings'),
+        findsOneWidget,
+      );
     },
   );
 
@@ -635,7 +638,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.textContaining('Differs from target region'), findsOneWidget);
+    expect(find.textContaining('Differs from target settings'), findsOneWidget);
     await tapText(tester, 'Region & language');
     expect(find.text('Automatically check browser'), findsOneWidget);
   });
@@ -831,7 +834,7 @@ void main() {
       await mount(tester, running: true);
       expect(find.text('Chrome language locked by policy'), findsOneWidget);
       expect(find.text('Check AI routing'), findsOneWidget);
-      expect(find.text('Matches target region'), findsNothing);
+      expect(find.text('Matches target settings'), findsNothing);
       expect(find.text('All samples proxied'), findsNothing);
       expect(find.text('4 passed'), findsOneWidget);
       expect(find.text('Time zone'), findsNothing);
@@ -992,7 +995,7 @@ void main() {
     actions.sample = const AiRouteSample(sampled: true, proxyCount: 4);
     await mount(tester, running: true);
     expect(find.text('All samples proxied'), findsOneWidget);
-    expect(find.text('Matches target region'), findsNothing);
+    expect(find.text('Matches target settings'), findsNothing);
   });
 
   testWidgets(
@@ -1040,6 +1043,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
     expect(actions.calls.last, 'JP');
+
+    await tapText(tester, 'United Arab Emirates (Dubai)');
+    expect(find.byType(AlertDialog), findsOneWidget);
+    for (final line in [
+      'Time zone · Asia/Dubai',
+      'Language · en-US',
+      'Regional format · en_AE',
+    ]) {
+      expect(find.textContaining(line, findRichText: true), findsOneWidget);
+    }
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    expect(actions.calls.last, 'AE');
 
     await tapText(tester, 'Overview');
     expect(find.text('Japan'), findsNothing);

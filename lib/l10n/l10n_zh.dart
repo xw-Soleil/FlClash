@@ -4084,13 +4084,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get macEnvTimezone => '时区';
 
   @override
+  String get macEnvRegionFormat => '地区格式';
+
+  @override
   String get macEnvAutoZone => '自动时区';
 
   @override
-  String get macEnvMatch => '与目标地区一致';
+  String get macEnvMatch => '与目标设置一致';
 
   @override
-  String get macEnvMismatch => '与目标地区不一致';
+  String get macEnvExitRegionMismatch => '出口地区不符';
+
+  @override
+  String get macEnvMismatch => '与目标设置不一致';
 
   @override
   String get macEnvPreset => '地区与语言预设';
@@ -4100,7 +4106,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String macEnvApply(Object region) {
-    return '要使用$region的时区、语言和区域格式，并关闭自动时区设置吗？';
+    return '要使用$region的时区和地区格式，将 macOS 首选语言设为英语（en-US），并关闭自动时区设置吗？';
   }
 
   @override
@@ -4182,6 +4188,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get macEnvGermany => '德国';
+
+  @override
+  String get macEnvUnitedArabEmirates => '阿联酋（迪拜）';
 
   @override
   String get macEnvTabDiagnostics => '网络诊断';
@@ -4314,7 +4323,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get macEnvFollowProxyDesc =>
-      '代理运行且 AI 出口在境外时，按出口所在地更改时区、语言和 Chrome 语言，更改前会先询问；停止代理、关闭此开关或退出应用时还原。直连或出口在中国大陆时不做更改，打开或关闭 TUN、系统代理也不影响时区。';
+      '时区和地区格式跟随 AI 出口。macOS 首选语言固定为英语（en-US）。如果允许更改 Chrome 设置，网页首选语言依次为 en-US、en。更改前会询问你。停止代理、关闭此开关或退出应用时还原。直连或出口在中国大陆时不自动更改，切换 TUN 或系统代理不影响时区。';
 
   @override
   String get macEnvStatusOff => '自动匹配已关闭';
@@ -4520,13 +4529,13 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get macEnvNoExitHint =>
-      '启动代理后，会按 AI 出口所在地询问是否更改时区和语言；直连或出口在中国大陆时不做更改。';
+      '启动代理后可按 AI 出口设置时区和地区格式，首选语言固定为英语。直连或出口在中国大陆时不自动更改。';
 
   @override
   String get macEnvManualPreset => '手动指定地区（备选）';
 
   @override
-  String get macEnvManualPresetDesc => '推荐优先使用上方「按出口 IP 同步」；仅在需要手动覆盖特定地区时使用';
+  String get macEnvManualPresetDesc => '选择时区和地区格式。所有预设都使用英语（en-US）。';
 
   @override
   String get macEnvTunRequired => 'AI 防护需要虚拟网卡。虚拟网卡没能打开（授权没有完成），代理不会启动。';
@@ -4839,7 +4848,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get macEnvChromeGuide =>
-      '设置网页首选语言。如果核验结果仍是旧语言，请完全退出 Chrome 后重新打开，再点「重新核验」。';
+      '网页首选语言为 en-US、en。若核验仍显示旧语言，请完全退出 Chrome，重新打开后再核验。';
 
   @override
   String get macEnvBrowserPending => '正在等待本机浏览器返回核验结果…';
@@ -4888,5 +4897,5 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get macEnvFollowBrief => '更改前先询问，断开后自动还原。';
+  String get macEnvFollowBrief => '时区跟随出口，首选语言固定为英语。';
 }

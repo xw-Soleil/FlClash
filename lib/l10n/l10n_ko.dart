@@ -4210,13 +4210,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get macEnvTimezone => '시간대';
 
   @override
+  String get macEnvRegionFormat => '지역 형식';
+
+  @override
   String get macEnvAutoZone => '자동 시간대';
 
   @override
-  String get macEnvMatch => '대상 지역과 일치';
+  String get macEnvMatch => '목표 설정과 일치';
 
   @override
-  String get macEnvMismatch => '대상 지역과 다름';
+  String get macEnvExitRegionMismatch => '출구 지역 불일치';
+
+  @override
+  String get macEnvMismatch => '목표 설정과 다름';
 
   @override
   String get macEnvPreset => '지역 및 언어 프리셋';
@@ -4226,7 +4232,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String macEnvApply(Object region) {
-    return '$region의 시간대, 언어, 지역 형식을 사용하고 자동 시간대 설정을 끌까요?';
+    return '$region의 시간대와 지역 형식을 사용하고 macOS 선호 언어를 영어(en-US)로 설정한 후 자동 시간대 설정을 끌까요?';
   }
 
   @override
@@ -4310,6 +4316,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get macEnvGermany => '독일';
+
+  @override
+  String get macEnvUnitedArabEmirates => '아랍에미리트(두바이)';
 
   @override
   String get macEnvTabDiagnostics => '네트워크 진단';
@@ -4445,7 +4454,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get macEnvFollowProxyDesc =>
-      '프록시가 실행 중이고 AI 출구가 해외에 있을 때 시간대, 언어, Chrome 언어를 출구 위치에 맞추며, 변경 전에 확인합니다. 프록시를 중지하거나 이 스위치를 끄거나 앱을 종료하면 복원합니다. 직접 연결이거나 출구가 중국 본토이면 변경하지 않으며, TUN이나 시스템 프록시를 켜거나 꺼도 시간대는 바뀌지 않습니다.';
+      '시간대와 지역 형식은 AI 출구에 맞춥니다. macOS 선호 언어는 영어(en-US)로 고정하며, 설정할 수 있는 경우 Chrome 웹 언어는 en-US, en 순으로 지정합니다. 변경 전 확인하고 프록시를 중지하거나 이 설정을 끄거나 앱을 종료하면 복원합니다. 직접 연결 또는 중국 본토 출구에서는 자동 변경하지 않습니다. TUN이나 시스템 프록시를 전환해도 시간대는 바뀌지 않습니다.';
 
   @override
   String get macEnvStatusOff => '자동 설정이 꺼져 있습니다';
@@ -4660,14 +4669,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get macEnvNoExitHint =>
-      '프록시를 시작하면 AI 출구 위치에 맞춰 시간대와 언어를 변경할지 확인합니다. 직접 연결이거나 출구가 중국 본토이면 변경하지 않습니다.';
+      '프록시를 시작하면 선호 언어를 영어로 고정하고 시간대와 지역 형식을 AI 출구에 맞출 수 있습니다. 직접 연결 또는 중국 본토 출구에서는 자동 변경하지 않습니다.';
 
   @override
   String get macEnvManualPreset => '수동 지역 지정 (선택)';
 
   @override
   String get macEnvManualPresetDesc =>
-      '일반적으로는 위의 출구 IP 동기화를 권장하며, 수동으로 덮어쓸 때만 사용하세요.';
+      '시간대와 지역 형식을 선택하세요. 모든 프리셋은 영어(en-US)를 사용합니다.';
 
   @override
   String get macEnvTunRequired =>
@@ -4993,7 +5002,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get macEnvChromeGuide =>
-      '이전 언어가 계속 표시되면 Chrome을 완전히 종료한 뒤 다시 열고 확인하세요.';
+      '웹 언어는 en-US, en 순으로 설정합니다. 이전 언어가 계속 표시되면 Chrome을 완전히 종료한 뒤 다시 열고 확인하세요.';
 
   @override
   String get macEnvBrowserPending => '로컬 브라우저 확인 대기 중…';
@@ -5042,5 +5051,5 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get macEnvFollowBrief => '변경 전 확인하고 연결 해제 시 복원합니다.';
+  String get macEnvFollowBrief => '시간대는 출구에 맞추고 언어는 영어로 고정합니다.';
 }

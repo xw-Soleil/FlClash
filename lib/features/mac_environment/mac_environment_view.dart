@@ -152,6 +152,9 @@ class _EnvironmentBodyState extends ConsumerState<_EnvironmentBody>
       message: TextSpan(
         text: [
           strings.macEnvApply(region.label(strings)),
+          '${strings.macEnvTimezone} · ${region.timezone}',
+          '${strings.language} · ${region.language}',
+          '${strings.macEnvRegionFormat} · ${region.locale}',
           if (ref.read(macEnvironmentProvider).snapshot?.chromeManaged == true)
             strings.macEnvChromeManaged
           else if (mode == ChromeLanguageMode.policy)

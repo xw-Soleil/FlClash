@@ -5,27 +5,31 @@ import 'package:fl_clash/common/exception.dart';
 import 'package:fl_clash/features/mac_environment/mac_proxy_observation.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 
-enum EnvironmentRegion {
-  us('US', 'US', 'America/Los_Angeles', 'en-US'),
-  jp('JP', 'JP', 'Asia/Tokyo', 'ja-JP'),
-  hk('HK', 'HK', 'Asia/Hong_Kong', 'zh-HK'),
-  tw('TW', 'TW', 'Asia/Taipei', 'zh-TW'),
-  sg('SG', 'SG', 'Asia/Singapore', 'en-SG'),
-  uk('UK', 'GB', 'Europe/London', 'en-GB'),
-  de('DE', 'DE', 'Europe/Berlin', 'de-DE');
+const _guardLanguage = 'en-US';
+final _countryCode = RegExp(r'^[A-Z]{2}$');
 
-  const EnvironmentRegion(
-    this.code,
-    this.countryCode,
-    this.timezone,
-    this.language,
-  );
+String _englishLocale(String country) =>
+    _countryCode.hasMatch(country) && country != 'XX' && country != 'ZZ'
+    ? 'en_$country'
+    : 'en_US';
+
+enum EnvironmentRegion {
+  us('US', 'US', 'America/Los_Angeles'),
+  jp('JP', 'JP', 'Asia/Tokyo'),
+  hk('HK', 'HK', 'Asia/Hong_Kong'),
+  tw('TW', 'TW', 'Asia/Taipei'),
+  sg('SG', 'SG', 'Asia/Singapore'),
+  uk('UK', 'GB', 'Europe/London'),
+  de('DE', 'DE', 'Europe/Berlin'),
+  ae('AE', 'AE', 'Asia/Dubai');
+
+  const EnvironmentRegion(this.code, this.countryCode, this.timezone);
 
   final String code;
   final String countryCode;
   final String timezone;
-  final String language;
-  String get locale => language.replaceAll('-', '_');
+  String get language => _guardLanguage;
+  String get locale => _englishLocale(countryCode);
 
   String label(AppLocalizations strings) => switch (this) {
     us => strings.macEnvUnitedStates,
@@ -35,6 +39,7 @@ enum EnvironmentRegion {
     sg => strings.macEnvSingapore,
     uk => strings.macEnvUnitedKingdom,
     de => strings.macEnvGermany,
+    ae => strings.macEnvUnitedArabEmirates,
   };
 }
 
@@ -65,7 +70,7 @@ class EnvironmentProfile {
   final String? regionCode;
   final String? exitIp;
   final String? source;
-  String get locale => language.replaceAll('-', '_');
+  String get locale => _englishLocale(countryCode);
   List<String> get chromeLanguages => [language, language.split('-').first];
 
   factory EnvironmentProfile.fromRegion(EnvironmentRegion region) =>
@@ -77,40 +82,39 @@ class EnvironmentProfile {
         source: 'Preset',
       );
 
-  static final _countries = <String, (String, String)>{
+  static final _timezones = <String, String>{
     for (final region in EnvironmentRegion.values)
-      region.countryCode: (region.timezone, region.language),
-    'KR': ('Asia/Seoul', 'ko-KR'),
-    'FR': ('Europe/Paris', 'fr-FR'),
-    'CA': ('America/Toronto', 'en-CA'),
-    'AU': ('Australia/Sydney', 'en-AU'),
-    'NL': ('Europe/Amsterdam', 'nl-NL'),
-    'CH': ('Europe/Zurich', 'de-CH'),
-    'SE': ('Europe/Stockholm', 'sv-SE'),
-    'NO': ('Europe/Oslo', 'nb-NO'),
-    'FI': ('Europe/Helsinki', 'fi-FI'),
-    'DK': ('Europe/Copenhagen', 'da-DK'),
-    'IE': ('Europe/Dublin', 'en-IE'),
-    'IT': ('Europe/Rome', 'it-IT'),
-    'ES': ('Europe/Madrid', 'es-ES'),
-    'PT': ('Europe/Lisbon', 'pt-PT'),
-    'AT': ('Europe/Vienna', 'de-AT'),
-    'BE': ('Europe/Brussels', 'nl-BE'),
-    'PL': ('Europe/Warsaw', 'pl-PL'),
-    'CZ': ('Europe/Prague', 'cs-CZ'),
-    'BR': ('America/Sao_Paulo', 'pt-BR'),
-    'MX': ('America/Mexico_City', 'es-MX'),
-    'IN': ('Asia/Kolkata', 'en-IN'),
-    'MY': ('Asia/Kuala_Lumpur', 'ms-MY'),
-    'TH': ('Asia/Bangkok', 'th-TH'),
-    'VN': ('Asia/Ho_Chi_Minh', 'vi-VN'),
-    'PH': ('Asia/Manila', 'en-PH'),
-    'ID': ('Asia/Jakarta', 'id-ID'),
-    'NZ': ('Pacific/Auckland', 'en-NZ'),
-    'AE': ('Asia/Dubai', 'ar-AE'),
-    'TR': ('Europe/Istanbul', 'tr-TR'),
-    'RU': ('Europe/Moscow', 'ru-RU'),
-    'CN': ('Asia/Shanghai', 'zh-CN'),
+      region.countryCode: region.timezone,
+    'KR': 'Asia/Seoul',
+    'FR': 'Europe/Paris',
+    'CA': 'America/Toronto',
+    'AU': 'Australia/Sydney',
+    'NL': 'Europe/Amsterdam',
+    'CH': 'Europe/Zurich',
+    'SE': 'Europe/Stockholm',
+    'NO': 'Europe/Oslo',
+    'FI': 'Europe/Helsinki',
+    'DK': 'Europe/Copenhagen',
+    'IE': 'Europe/Dublin',
+    'IT': 'Europe/Rome',
+    'ES': 'Europe/Madrid',
+    'PT': 'Europe/Lisbon',
+    'AT': 'Europe/Vienna',
+    'BE': 'Europe/Brussels',
+    'PL': 'Europe/Warsaw',
+    'CZ': 'Europe/Prague',
+    'BR': 'America/Sao_Paulo',
+    'MX': 'America/Mexico_City',
+    'IN': 'Asia/Kolkata',
+    'MY': 'Asia/Kuala_Lumpur',
+    'TH': 'Asia/Bangkok',
+    'VN': 'Asia/Ho_Chi_Minh',
+    'PH': 'Asia/Manila',
+    'ID': 'Asia/Jakarta',
+    'NZ': 'Pacific/Auckland',
+    'TR': 'Europe/Istanbul',
+    'RU': 'Europe/Moscow',
+    'CN': 'Asia/Shanghai',
   };
 
   static String _country(String code) {
@@ -119,7 +123,7 @@ class EnvironmentProfile {
   }
 
   static String defaultTimezoneForCountry(String countryCode) =>
-      _countries[_country(countryCode)]?.$1 ?? 'Etc/UTC';
+      _timezones[_country(countryCode)] ?? 'Etc/UTC';
 
   static EnvironmentProfile fromExitGeo({
     required String ip,
@@ -129,13 +133,12 @@ class EnvironmentProfile {
     String? source,
   }) {
     final country = _country(countryCode);
-    final defaults = _countries[country] ?? ('Etc/UTC', 'en-US');
     return EnvironmentProfile(
       countryCode: country,
-      timezone: timezone != null && validTimezone(timezone)
+      timezone: country != 'AE' && timezone != null && validTimezone(timezone)
           ? timezone
-          : defaults.$1,
-      language: defaults.$2,
+          : defaultTimezoneForCountry(country),
+      language: _guardLanguage,
       regionCode: EnvironmentRegion.values
           .where((r) => r.countryCode == country)
           .firstOrNull
@@ -242,6 +245,25 @@ class EnvironmentSnapshot {
       targetRegion?.language;
   String? get targetCountryCode =>
       journal.countryCode ?? targetRegion?.countryCode;
+
+  // Keep "Follow system" on the user's own language during a temporary override.
+  String? get originalAppLanguage {
+    final original = journal.original['languages'];
+    if (original is! List ||
+        currentLanguage == null ||
+        currentLanguage != targetLanguage) {
+      return null;
+    }
+    for (final tag in original.whereType<String>()) {
+      final code = tag.split(RegExp('[-_]')).first.toLowerCase();
+      if (AppLocalizations.supportedLocales.any(
+        (l) => l.languageCode == code,
+      )) {
+        return code;
+      }
+    }
+    return null;
+  }
 
   bool get chromeManaged => values['chromeManaged'] == true;
 

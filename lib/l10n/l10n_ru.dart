@@ -4335,13 +4335,19 @@ class AppLocalizationsRu extends AppLocalizations {
   String get macEnvTimezone => 'Часовой пояс';
 
   @override
+  String get macEnvRegionFormat => 'Региональный формат';
+
+  @override
   String get macEnvAutoZone => 'Часовой пояс автоматически';
 
   @override
-  String get macEnvMatch => 'Совпадает с выбранным регионом';
+  String get macEnvMatch => 'Соответствует выбранным настройкам';
 
   @override
-  String get macEnvMismatch => 'Отличается от выбранного региона';
+  String get macEnvExitRegionMismatch => 'Другой регион выхода';
+
+  @override
+  String get macEnvMismatch => 'Отличается от выбранных настроек';
 
   @override
   String get macEnvPreset => 'Регион и язык';
@@ -4351,7 +4357,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String macEnvApply(Object region) {
-    return 'Применить часовой пояс, язык и форматы для региона «$region» и отключить автоматическое определение часового пояса?';
+    return 'Применить часовой пояс и формат региона «$region», установить английский (en-US) как основной язык macOS и отключить автоматическую настройку часового пояса?';
   }
 
   @override
@@ -4436,6 +4442,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get macEnvGermany => 'Германия';
+
+  @override
+  String get macEnvUnitedArabEmirates => 'ОАЭ (Дубай)';
 
   @override
   String get macEnvTabDiagnostics => 'Диагностика';
@@ -4574,7 +4583,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get macEnvFollowProxyDesc =>
-      'Пока прокси работает и выход для ИИ находится за рубежом, часовой пояс, язык и язык Chrome соответствуют местоположению этого выхода; перед каждым изменением появляется запрос. Настройки восстанавливаются при остановке прокси, выключении этого переключателя или выходе из приложения. При прямом соединении или выходе в материковом Китае ничего не меняется; включение и выключение TUN или системного прокси тоже не влияет на часовой пояс.';
+      'Часовой пояс и региональный формат зависят от выхода ИИ. Основной язык macOS всегда английский (en-US). Если настройки Chrome доступны, для сайтов задаются en-US и en. FlClash запросит подтверждение и вернёт настройки при остановке прокси, отключении этой функции или выходе из приложения. При прямом подключении или выходе в материковом Китае настройки автоматически не меняются. Переключение TUN или системного прокси не меняет часовой пояс.';
 
   @override
   String get macEnvStatusOff => 'Автоподстройка выключена';
@@ -4793,14 +4802,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get macEnvNoExitHint =>
-      'После запуска прокси появится запрос, менять ли часовой пояс и язык по местоположению выхода для ИИ. При прямом соединении или выходе в материковом Китае ничего не меняется.';
+      'После запуска прокси можно выбрать часовой пояс и формат по выходу ИИ с английским в качестве основного языка. При прямом подключении или выходе в материковом Китае настройки автоматически не меняются.';
 
   @override
   String get macEnvManualPreset => 'Ручной выбор региона';
 
   @override
   String get macEnvManualPresetDesc =>
-      'Предпочтительнее синхронизация по выходному IP выше; используйте пресеты только для ручного выбора.';
+      'Выберите часовой пояс и региональный формат. Во всех профилях используется английский (en-US).';
 
   @override
   String get macEnvTunRequired =>
@@ -5147,7 +5156,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get macEnvChromeGuide =>
-      'Если виден прежний язык, закройте Chrome, откройте снова и повторите проверку.';
+      'Предпочитаемые языки сайтов — en-US и en. Если виден прежний язык, полностью закройте Chrome, откройте снова и повторите проверку.';
 
   @override
   String get macEnvBrowserPending => 'Ожидание проверки локального браузера…';
@@ -5197,5 +5206,5 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get macEnvFollowBrief =>
-      'Запрашивать согласие и отменять изменения при отключении.';
+      'Часовой пояс по выходному IP, язык всегда английский.';
 }

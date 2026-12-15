@@ -5,6 +5,7 @@ import 'package:fl_clash/bootstrap.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/window.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/features/mac_environment/mac_environment_provider.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/manager/hotkey_manager.dart';
 import 'package:fl_clash/manager/manager.dart';
@@ -148,9 +149,18 @@ class ApplicationState extends ConsumerState<Application> {
   Widget build(context) {
     return Consumer(
       builder: (_, ref, child) {
-        final locale = ref.watch(
+        final preferred = ref.watch(
           appSettingProvider.select((state) => state.locale),
         );
+        final locale =
+            preferred ??
+            (system.isMacOS && !ref.watch(safeModeProvider)
+                ? ref.watch(
+                    macEnvironmentProvider.select(
+                      (state) => state.snapshot?.originalAppLanguage,
+                    ),
+                  )
+                : null);
         final themeProps = ref.watch(themeSettingProvider);
         final textScale = themeProps.textScale;
         final prismApp = PrismApp(

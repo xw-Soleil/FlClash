@@ -231,7 +231,6 @@ class MacEnvironmentController {
     EnvironmentRegion? region,
     String? countryCode,
   }) async {
-    await adapter.preflight(values.keys.toList());
     final old = await _journal();
     final before = <String, Object?>{
       for (final key in values.keys) key: await adapter.read(key),
@@ -242,6 +241,9 @@ class MacEnvironmentController {
         priorLanguages.first == (values['languages'] as List).first) {
       values['languages'] = priorLanguages;
     }
+    final changed = Map.of(values)
+      ..removeWhere((key, value) => _equality.equals(before[key], value));
+    await adapter.preflight(changed.keys.toList());
     final original = Map.of(old.original);
     for (final entry in before.entries) {
       final key = entry.key;
@@ -260,8 +262,6 @@ class MacEnvironmentController {
       countryCode: countryCode ?? region?.countryCode ?? old.countryCode,
     );
     await _save(next);
-    final changed = Map.of(values)
-      ..removeWhere((key, value) => _equality.equals(before[key], value));
     var attempted = changed.keys.toList();
     try {
       try {

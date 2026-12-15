@@ -271,7 +271,7 @@ class _AiTraceTile extends StatelessWidget {
         colors.onWarningContainer,
       ),
       AiExitTraceResult(ok: true) when mismatch => (
-        strings.macEnvMismatch,
+        strings.macEnvExitRegionMismatch,
         colors.warningContainer,
         colors.onWarningContainer,
       ),

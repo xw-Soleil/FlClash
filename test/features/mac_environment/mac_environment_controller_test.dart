@@ -9,6 +9,17 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'fixture.dart';
 
+class _LockedChromeMac extends MemoryMac {
+  bool locked = false;
+
+  @override
+  Future<void> preflight(List<String> keys) async {
+    if (locked && keys.any((key) => key.startsWith('chrome:'))) {
+      throw StateError('Chrome is running');
+    }
+  }
+}
+
 void main() {
   final messageError = throwsA(isA<MessageException>());
 
@@ -92,7 +103,7 @@ void main() {
       expect(journal.countryCode, isNull);
       expect(snapshot.targetCountryCode, 'GB');
       expect(snapshot.targetTimezone, 'Europe/London');
-      expect(snapshot.targetLanguage, 'en-GB');
+      expect(snapshot.targetLanguage, 'en-US');
       expect(snapshot.currentLanguage, isNull);
     },
   );
@@ -308,10 +319,10 @@ void main() {
         EnvironmentRegion.hk,
         chromeProfile: 'Default',
       );
-      expect(fixture.mac.values['chromePolicy'], ['zh-HK', 'zh']);
+      expect(fixture.mac.values['chromePolicy'], ['en-US', 'en']);
       expect(fixture.mac.values['chrome:Default'], isNull);
       fixture.mac.onWrite = (key, value) {
-        if (key == 'locale' && value == 'ja_JP') throw StateError('denied');
+        if (key == 'locale' && value == 'en_JP') throw StateError('denied');
         return value;
       };
       await expectLater(
@@ -328,7 +339,80 @@ void main() {
     },
   );
 
-  test('seven distinct presets, including the ISO country code for the UK', () {
+  test(
+    'switching exits with English Chrome open changes only zone and format',
+    () async {
+      final f = Fixture();
+      final mac = _LockedChromeMac();
+      final controller = MacEnvironmentController(f.dir.path, mac);
+      final original = Map.of(mac.values);
+      Future<void> apply(EnvironmentRegion region) => controller.applyRegion(
+        region,
+        chromeProfile: 'Default',
+        chromeLanguageMode: ChromeLanguageMode.profile,
+      );
+      mac.locked = true;
+      await expectLater(apply(EnvironmentRegion.us), throwsStateError);
+      expect(mac.writes, isEmpty);
+      expect(f.journal.existsSync(), isFalse);
+      mac.locked = false;
+      await apply(EnvironmentRegion.us);
+      mac.locked = true;
+      for (final region in [EnvironmentRegion.ae, EnvironmentRegion.jp]) {
+        mac.writes.clear();
+        await apply(region);
+        expect(mac.writes, ['timezone', 'locale']);
+        expect(mac.values['timezone'], region.timezone);
+        expect(mac.values['locale'], region.locale);
+        expect(mac.values['languages'], ['en-US']);
+        expect(mac.values['chrome:Default'], 'en-US,en');
+      }
+      mac.locked = false;
+      await controller.restore();
+      expect(mac.values, original);
+    },
+  );
+
+  test(
+    'upgrading a previous language target preserves the original settings',
+    () async {
+      final f = Fixture();
+      f.mac.values['languages'] = ['zh-Hans-CN', 'en'];
+      final original = Map.of(f.mac.values);
+      final previous = {
+        'languages': ['ar-AE'],
+        'locale': 'ar_AE',
+        'timezone': 'Asia/Dubai',
+        'autoTimezone': false,
+        'chromePolicy': ['ar-AE', 'ar'],
+      };
+      f.mac.values.addAll(previous);
+      f.journal.writeAsStringSync(
+        jsonEncode(
+          EnvironmentJournal(
+            original: {for (final key in previous.keys) key: original[key]},
+            target: previous,
+            countryCode: 'AE',
+          ).toJson(),
+        ),
+      );
+      expect((await f.controller.current()).targetLanguage, 'ar-AE');
+      await f.controller.applyRegion(EnvironmentRegion.ae);
+      final snapshot = await f.controller.current();
+      expect(snapshot.originalAppLanguage, 'zh');
+      expect(snapshot.values['locale'], 'en_AE');
+      expect(snapshot.currentLanguage, 'en-US');
+      expect(snapshot.values['chromePolicy'], ['en-US', 'en']);
+      f.mac.values['languages'] = ['ja-JP'];
+      expect((await f.controller.current()).originalAppLanguage, isNull);
+      f.mac.values['languages'] = ['en-US'];
+      await f.controller.restore();
+      expect(f.mac.values, original);
+      expect((await f.controller.current()).originalAppLanguage, isNull);
+    },
+  );
+
+  test('eight distinct presets, including the ISO country code for the UK', () {
     expect(EnvironmentRegion.values.map((r) => r.code), [
       'US',
       'JP',
@@ -337,15 +421,21 @@ void main() {
       'SG',
       'UK',
       'DE',
+      'AE',
     ]);
     expect(
       EnvironmentRegion.values
           .map((r) => r.label(currentAppLocalizations))
           .toSet(),
-      hasLength(7),
+      hasLength(8),
     );
     expect(EnvironmentRegion.uk.countryCode, 'GB');
-    expect(EnvironmentRegion.tw.locale, 'zh_TW');
+    for (final region in EnvironmentRegion.values) {
+      final profile = EnvironmentProfile.fromRegion(region);
+      expect(profile.language, 'en-US');
+      expect(profile.chromeLanguages, ['en-US', 'en']);
+      expect(profile.locale, 'en_${region.countryCode}');
+    }
   });
 
   test(
@@ -416,7 +506,7 @@ void main() {
       expect(snapshot.exitCheck(null).matches, isNull);
       expect(snapshot.exitCheck('').matches, isNull);
       expect(f.mac.values['timezone'], 'Europe/London');
-      expect(f.mac.values['chrome:Default'], 'en-GB,en');
+      expect(f.mac.values['chrome:Default'], 'en-US,en');
       f.mac.writes.clear();
       await MacEnvironmentController(f.dir.path, f.mac).restore();
       expect(
@@ -524,7 +614,7 @@ void main() {
         ),
         false,
       );
-      f.mac.values['chrome:Default'] = 'en-GB,en';
+      f.mac.values['chrome:Default'] = 'en-US,en';
       f.mac.values['chromePolicy'] = ['it'];
       final changed = await f.controller.current(chromeProfile: 'Default');
       expect(changed.matchesEditableSettings(uk), false);
@@ -543,7 +633,7 @@ void main() {
     'switching to one profile restores the preference the app owned',
     () async {
       final f = Fixture();
-      f.mac.values['languages'] = ['ja-JP', 'en'];
+      f.mac.values['languages'] = ['en-US', 'zh-Hans'];
       await f.controller.applyRegion(EnvironmentRegion.jp);
       expect(f.mac.writes, isNot(contains('languages')));
       await f.controller.applyRegion(
@@ -552,10 +642,10 @@ void main() {
         chromeProfile: 'Default',
       );
       expect(f.mac.values['chromePolicy'], isNull);
-      expect(f.mac.values['chrome:Default'], 'en-GB,en');
+      expect(f.mac.values['chrome:Default'], 'en-US,en');
       await f.controller.restore();
       expect(f.mac.values['chrome:Default'], isNull);
-      expect(f.mac.values['languages'], ['ja-JP', 'en']);
+      expect(f.mac.values['languages'], ['en-US', 'zh-Hans']);
     },
   );
 

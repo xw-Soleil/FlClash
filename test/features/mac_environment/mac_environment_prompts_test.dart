@@ -52,6 +52,8 @@ void main() {
         'America/Los_Angeles',
         'Language',
         'en-US',
+        'Regional format',
+        'en_US',
         'Chrome',
         'policy',
       ]) {

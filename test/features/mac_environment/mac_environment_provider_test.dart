@@ -537,6 +537,34 @@ void main() {
     expect(state().prefs.homeTimezone, 'Europe/Paris');
   });
 
+  test('a Dubai exit matches once in English and restores on stop', () async {
+    traces = {AiTraceTarget.claude: 'ip=192.0.2.9\nloc=AE'};
+    requestGeo = (_, _, _) async => (
+      status: 200,
+      body:
+          '{"location":{"country_code":"AE","timezone":"Asia/Dubai","city":"Dubai"}}',
+    );
+    final before = Map.of(f.mac.values);
+    actions.restoreDelay = const Duration(milliseconds: 10);
+    await actions.refresh();
+    await actions.setEnabled(true);
+    final runtime = container.read(runTimeProvider.notifier)..value = 1;
+    await until((s) => !s.busy && s.snapshot?.currentTimezone == 'Asia/Dubai');
+    final (exit, change) = prompts.asked.single;
+    expect(exit.locale, 'en_AE');
+    expect(change.toLanguage, 'en-US');
+    expect(f.mac.values['languages'], ['en-US']);
+    expect(f.mac.values['chromePolicy'], ['en-US', 'en']);
+    expect(f.mac.values['locale'], 'en_AE');
+    expect(state().snapshot?.originalAppLanguage, 'fr');
+    await actions.refreshObservation();
+    expect(prompts.asked, hasLength(1));
+    runtime.value = null;
+    await until((s) => !s.busy && !s.hasPendingRestore);
+    expect(f.mac.values, before);
+    expect(state().snapshot?.originalAppLanguage, isNull);
+  });
+
   test('an answer that comes after the proxy stopped changes nothing; one '
       'question is open at a time', () async {
     traces = {AiTraceTarget.claude: 'ip=192.0.2.8\nloc=US'};
@@ -1027,7 +1055,7 @@ void main() {
     await actions.applyRegion(EnvironmentRegion.jp);
     await actions.restoreOnExit();
     expect(f.mac.detached, isEmpty);
-    expect(f.mac.values['locale'], 'ja_JP');
+    expect(f.mac.values['locale'], 'en_JP');
     expect(state().hasPendingRestore, true);
   });
 
@@ -1069,7 +1097,7 @@ void main() {
       await actions.applyRegion(EnvironmentRegion.sg);
       expect(state().hasPendingRestore, true);
       expect(state().notice, isNotNull);
-      expect(f.mac.values['chrome:Default'], 'en-SG,en');
+      expect(f.mac.values['chrome:Default'], 'en-US,en');
       await actions.selectService('USB');
       expect(state().dns, ['10.0.0.2']);
       await actions.configureDns('USB', '::1');
@@ -1171,7 +1199,7 @@ void main() {
       await actions.refresh();
       expect(state().runningAiApps, ['Claude']);
       await actions.applyRegion(EnvironmentRegion.jp);
-      expect(f.mac.values['chromePolicy'], ['ja-JP', 'ja']);
+      expect(f.mac.values['chromePolicy'], ['en-US', 'en']);
       expect(state().notice, contains('Claude'));
       await actions.restore();
       expect(state().hasPendingRestore, false);
@@ -1181,7 +1209,7 @@ void main() {
       expect(change, (
         fromTimezone: 'Asia/Tokyo',
         toTimezone: 'Europe/Paris',
-        fromLanguage: 'ja-JP',
+        fromLanguage: 'en-US',
         toLanguage: 'fr',
       ));
       expect(apps, ['Claude']);

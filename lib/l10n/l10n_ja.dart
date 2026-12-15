@@ -4132,13 +4132,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get macEnvTimezone => 'タイムゾーン';
 
   @override
+  String get macEnvRegionFormat => '地域の書式';
+
+  @override
   String get macEnvAutoZone => 'タイムゾーンの自動設定';
 
   @override
-  String get macEnvMatch => '対象地域と一致';
+  String get macEnvMatch => '目標の設定と一致';
 
   @override
-  String get macEnvMismatch => '対象地域と異なります';
+  String get macEnvExitRegionMismatch => '出口地域が不一致';
+
+  @override
+  String get macEnvMismatch => '目標の設定と異なります';
 
   @override
   String get macEnvPreset => '地域と言語のプリセット';
@@ -4148,7 +4154,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String macEnvApply(Object region) {
-    return '$region のタイムゾーン・言語・地域形式を使用し、タイムゾーンの自動設定をオフにしますか？';
+    return '$region のタイムゾーンと地域の書式を使い、macOS の優先言語を英語（en-US）にして、タイムゾーンの自動設定をオフにしますか？';
   }
 
   @override
@@ -4232,6 +4238,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get macEnvGermany => 'ドイツ';
+
+  @override
+  String get macEnvUnitedArabEmirates => 'アラブ首長国連邦（ドバイ）';
 
   @override
   String get macEnvTabDiagnostics => 'ネットワーク診断';
@@ -4366,7 +4375,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get macEnvFollowProxyDesc =>
-      'プロキシの実行中で AI 出口が海外にある場合、タイムゾーン、言語、Chrome の言語を出口の所在地に合わせ、変更前に確認します。プロキシの停止時、このスイッチをオフにした時、アプリの終了時に元に戻します。直接接続や出口が中国本土の場合は変更しません。TUN やシステムプロキシのオン／オフもタイムゾーンに影響しません。';
+      'タイムゾーンと地域の書式は AI 出口に合わせます。macOS の優先言語は英語（en-US）で、設定可能な場合は Chrome のウェブ言語を en-US、en の順にします。変更前に確認し、プロキシの停止時、この設定の無効化時、アプリの終了時に元に戻します。直接接続と中国本土の出口では自動変更しません。TUN やシステムプロキシの切り替えはタイムゾーンに影響しません。';
 
   @override
   String get macEnvStatusOff => '自動設定はオフです';
@@ -4581,14 +4590,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get macEnvNoExitHint =>
-      'プロキシを開始すると、AI 出口の所在地に合わせてタイムゾーンと言語を変更するか確認します。直接接続や出口が中国本土の場合は変更しません。';
+      'プロキシの開始後、優先言語を英語に固定してタイムゾーンと地域の書式を AI 出口に合わせられます。直接接続と中国本土の出口では自動変更しません。';
 
   @override
   String get macEnvManualPreset => '手動で地域を指定（任意）';
 
   @override
   String get macEnvManualPresetDesc =>
-      '通常は上の「現在の出口 IP に同期」を使用してください。手動上書き時のみ利用します。';
+      'タイムゾーンと地域の書式を選択します。どのプリセットも英語（en-US）を使用します。';
 
   @override
   String get macEnvTunRequired =>
@@ -4912,7 +4921,8 @@ class AppLocalizationsJa extends AppLocalizations {
       'Chrome の言語はシステムポリシーで固定されています。chrome://policy で ForcedLanguages を確認してください。';
 
   @override
-  String get macEnvChromeGuide => '以前の言語のままなら、Chrome を完全に終了してから開き、再確認してください。';
+  String get macEnvChromeGuide =>
+      'ウェブの優先言語は en-US、en の順です。以前の言語のままなら、Chrome を完全に終了してから開き、再確認してください。';
 
   @override
   String get macEnvBrowserPending => 'ローカルブラウザの確認待ち…';
@@ -4961,5 +4971,5 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get macEnvFollowBrief => '変更前に確認し、切断時に元に戻します。';
+  String get macEnvFollowBrief => 'タイムゾーンは出口に合わせ、言語は英語に固定します。';
 }

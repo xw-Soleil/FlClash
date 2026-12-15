@@ -4385,13 +4385,19 @@ class AppLocalizationsEs extends AppLocalizations {
   String get macEnvTimezone => 'Zona horaria';
 
   @override
+  String get macEnvRegionFormat => 'Formato regional';
+
+  @override
   String get macEnvAutoZone => 'Zona horaria automática';
 
   @override
-  String get macEnvMatch => 'Coincide con la región elegida';
+  String get macEnvMatch => 'Coincide con los ajustes elegidos';
 
   @override
-  String get macEnvMismatch => 'Difiere de la región elegida';
+  String get macEnvExitRegionMismatch => 'Región de salida distinta';
+
+  @override
+  String get macEnvMismatch => 'Difiere de los ajustes elegidos';
 
   @override
   String get macEnvPreset => 'Preajuste de región e idioma';
@@ -4401,7 +4407,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String macEnvApply(Object region) {
-    return '¿Usar la zona horaria, el idioma y el formato regional de $region y desactivar la detección automática de la zona horaria?';
+    return '¿Usar la zona horaria y el formato regional de $region, elegir el inglés (en-US) como idioma preferido de macOS y desactivar la detección automática de la zona horaria?';
   }
 
   @override
@@ -4487,6 +4493,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get macEnvGermany => 'Alemania';
+
+  @override
+  String get macEnvUnitedArabEmirates => 'Emiratos Árabes Unidos (Dubái)';
 
   @override
   String get macEnvTabDiagnostics => 'Diagnóstico';
@@ -4626,7 +4635,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get macEnvFollowProxyDesc =>
-      'Mientras el proxy está activo y la salida de IA está en el extranjero, la zona horaria, el idioma y el idioma de Chrome siguen la ubicación de esa salida; se pide confirmación antes de cada cambio. Se restauran al detener el proxy, desactivar esta opción o cerrar la app. Nada cambia con una conexión directa o una salida en China continental, ni al activar o desactivar TUN o el proxy del sistema.';
+      'La zona horaria y el formato regional siguen la salida de IA. El idioma preferido de macOS es el inglés (en-US). Si es posible, Chrome usa en-US y en para la web. Se pide confirmación antes de los cambios y se restauran los ajustes al detener el proxy, desactivar esta opción o cerrar la app. No hay cambios automáticos con conexión directa o salida en China continental. Activar o desactivar TUN o el proxy del sistema no cambia la zona horaria.';
 
   @override
   String get macEnvStatusOff => 'La adaptación automática está desactivada';
@@ -4845,14 +4854,14 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get macEnvNoExitHint =>
-      'Cuando el proxy esté activo, se te preguntará si la zona horaria y el idioma deben seguir la ubicación de la salida de IA. Nada cambia con una conexión directa o una salida en China continental.';
+      'Al iniciar el proxy, puedes adaptar la zona horaria y el formato regional a la salida de IA y usar el inglés como idioma preferido. No hay cambios automáticos con conexión directa o salida en China continental.';
 
   @override
   String get macEnvManualPreset => 'Selección manual de región';
 
   @override
   String get macEnvManualPresetDesc =>
-      'Usa preferentemente la sincronización por IP de salida; estos ajustes son solo para anulación manual.';
+      'Elige la zona horaria y el formato regional. Todos los ajustes predefinidos usan inglés (en-US).';
 
   @override
   String get macEnvTunRequired =>
@@ -5211,7 +5220,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get macEnvChromeGuide =>
-      'Si sigue apareciendo el idioma anterior, cierra Chrome, vuelve a abrirlo y verifica de nuevo.';
+      'Los idiomas web preferidos son en-US y en. Si sigue apareciendo el idioma anterior, cierra Chrome por completo, vuelve a abrirlo y verifica de nuevo.';
 
   @override
   String get macEnvBrowserPending =>
@@ -5263,5 +5272,5 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get macEnvFollowBrief =>
-      'Pide permiso antes de cambiar y restaura al desconectar.';
+      'Zona horaria según la salida e idioma fijo en inglés.';
 }

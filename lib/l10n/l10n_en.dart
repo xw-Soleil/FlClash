@@ -4338,13 +4338,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get macEnvTimezone => 'Time zone';
 
   @override
+  String get macEnvRegionFormat => 'Regional format';
+
+  @override
   String get macEnvAutoZone => 'Automatic time zone';
 
   @override
-  String get macEnvMatch => 'Matches target region';
+  String get macEnvMatch => 'Matches target settings';
 
   @override
-  String get macEnvMismatch => 'Differs from target region';
+  String get macEnvExitRegionMismatch => 'Exit region mismatch';
+
+  @override
+  String get macEnvMismatch => 'Differs from target settings';
 
   @override
   String get macEnvPreset => 'Region and language preset';
@@ -4354,7 +4360,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String macEnvApply(Object region) {
-    return 'Use the time zone, language and regional format for $region and turn off automatic time zone detection?';
+    return 'Use the time zone and regional format for $region, set the preferred macOS language to English (en-US) and turn off automatic time zone detection?';
   }
 
   @override
@@ -4440,6 +4446,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get macEnvGermany => 'Germany';
+
+  @override
+  String get macEnvUnitedArabEmirates => 'United Arab Emirates (Dubai)';
 
   @override
   String get macEnvTabDiagnostics => 'Diagnostics';
@@ -4578,7 +4587,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get macEnvFollowProxyDesc =>
-      'While the proxy runs and the AI exit is abroad, the time zone, language and Chrome language follow where that exit is, and you are asked before each change. They are restored when the proxy stops, this switch is turned off or the app quits. Nothing changes for a direct connection or an exit in mainland China, nor when TUN or the system proxy is turned on or off.';
+      'The time zone and regional format follow the AI exit. The preferred macOS language is English (en-US). Chrome’s preferred web languages are en-US and en when configurable. You are asked before changes. Settings are restored when you stop the proxy, turn this off or quit. No automatic changes apply to direct connections or exits in mainland China. Switching TUN or the system proxy leaves the time zone unchanged.';
 
   @override
   String get macEnvStatusOff => 'Auto-match is off';
@@ -4796,14 +4805,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get macEnvNoExitHint =>
-      'Once the proxy runs, you are asked whether the time zone and language should follow where the AI exit is. Nothing changes for a direct connection or an exit in mainland China.';
+      'Once the proxy starts, the time zone and regional format can follow the AI exit with English as the preferred language. No automatic changes apply to direct connections or exits in mainland China.';
 
   @override
   String get macEnvManualPreset => 'Manual region override';
 
   @override
   String get macEnvManualPresetDesc =>
-      'Prefer syncing to your exit IP above; use these presets only for manual overrides';
+      'Choose a time zone and regional format. All presets use English (en-US).';
 
   @override
   String get macEnvTunRequired =>
@@ -5149,7 +5158,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get macEnvChromeGuide =>
-      'Sets preferred web languages. If the old language persists, quit and reopen Chrome, then check again.';
+      'Preferred web languages are en-US and en. If the previous language persists, quit Chrome completely, reopen it and check again.';
 
   @override
   String get macEnvBrowserPending => 'Waiting for the local browser check…';
@@ -5198,5 +5207,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get macEnvFollowBrief => 'Ask before changes. Restore on disconnect.';
+  String get macEnvFollowBrief =>
+      'Time zone follows the exit. Language stays English.';
 }

@@ -248,7 +248,7 @@ class _RegionPresetTile extends StatelessWidget {
                   Expanded(
                     child: Text(
                       region.label(strings),
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: AppTextStyle.subheadline.of(
                         context,

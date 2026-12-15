@@ -70,7 +70,7 @@ void main() {
       {
         'timezone': 'Europe/London',
         'autoTimezone': false,
-        'languages': ['en-GB'],
+        'languages': ['en-US'],
         'locale': 'en_GB',
       },
       {},
@@ -435,7 +435,7 @@ void main() {
       snapshot = EnvironmentSnapshot(snapshot.journal, {
         ...snapshot.values,
         'chromeManaged': true,
-        'chromePolicy': ['en-US', 'en'],
+        'chromePolicy': ['en-GB', 'en'],
       }, {});
       final check = (await run(
         browserCheck: const BrowserCheck(
@@ -446,9 +446,40 @@ void main() {
         ),
       )).checks.last;
       expect(check.status, DiagnosticStatus.warning);
-      expect(check.detail, contains('ForcedLanguages=en-US, en'));
+      expect(check.detail, contains('ForcedLanguages=en-GB, en'));
       expect(check.detail, contains('Accept-Language=en-US'));
       expect(check.detail, contains('navigator.languages=en-US, en'));
+    },
+  );
+
+  test(
+    'Dubai time, UAE formatting and English browser evidence agree',
+    () async {
+      trace = (status: 200, body: 'ip=192.0.2.1\nloc=AE');
+      snapshot = EnvironmentSnapshot(
+        EnvironmentJournal(region: 'AE', countryCode: 'AE'),
+        {
+          'timezone': 'Asia/Dubai',
+          'autoTimezone': false,
+          'languages': ['en-US'],
+          'locale': 'en_AE',
+          'chromePolicy': ['en-US', 'en'],
+        },
+        {},
+      );
+      final report = await run(
+        activeExitProfile: EnvironmentProfile.fromExitGeo(
+          ip: '192.0.2.1',
+          countryCode: 'AE',
+        ),
+        browserCheck: const BrowserCheck(
+          acceptLanguage: 'en-US',
+          languages: ['en-US', 'en'],
+          timezone: 'Asia/Dubai',
+          chrome: true,
+        ),
+      );
+      expect(report.checks.last.status, DiagnosticStatus.ok);
     },
   );
 

@@ -160,6 +160,7 @@ Future<bool> showGuardChangeDialog({
             ),
             rows: [
               ..._moves(strings, change),
+              (strings.macEnvRegionFormat, null, exit.locale),
               if (detail case (final label, final value)) (label, null, value),
             ],
             foot: strings.macEnvChangeHint(
