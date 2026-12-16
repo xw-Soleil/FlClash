@@ -19,12 +19,15 @@ class _ExternalChange implements Exception {
 class MacEnvironmentController {
   MacEnvironmentController(String dataDir, this.adapter)
     : _file = File(p.join(dataDir, 'environment-v2.json')),
+      _guardMarker = File(p.join(dataDir, 'environment-guard.active')),
       _prefs = File(p.join(dataDir, 'environment-prefs.json'));
 
   final File _file;
+  final File _guardMarker;
   final File _prefs;
   final MacSettingsAdapter adapter;
   Future<void> _queue = Future.value();
+  Future<bool> _markerQueue = Future.value(false);
 
   static const _equality = DeepCollectionEquality();
   static const _adminKeys = ['timezone', 'networkTime', 'autoTimezone'];
@@ -37,6 +40,30 @@ class MacEnvironmentController {
     final result = _queue.then((_) => action());
     _queue = result.then<void>((_) {}, onError: (Object _) {});
     return result;
+  }
+
+  /// Returns true only when a previous marker was consumed.
+  Future<bool> setGuardRunning(bool running) {
+    return _markerQueue = _markerQueue.then((_) async {
+      try {
+        if (running) {
+          await _guardMarker.create(exclusive: true);
+          return false;
+        }
+        final type = await FileSystemEntity.type(
+          _guardMarker.path,
+          followLinks: false,
+        );
+        if (type != FileSystemEntityType.file ||
+            await _guardMarker.length() != 0) {
+          return false;
+        }
+        await _guardMarker.delete();
+        return true;
+      } on FileSystemException {
+        return false;
+      }
+    });
   }
 
   Future<Map<String, dynamic>?> _readJson(File file) async {

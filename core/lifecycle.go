@@ -28,6 +28,9 @@ var (
 func handleInit(params *InitParams) error {
 	configMu.Lock()
 	defer configMu.Unlock()
+	if err := claimCoreHome(params.HomeDir); err != nil {
+		return err
+	}
 	sdkVersion.Store(int32(params.Version))
 	constant.SetHomeDir(params.HomeDir)
 	initOwnership(params.HomeDir)
@@ -50,6 +53,9 @@ func setRunning(running bool) {
 func handleStartListener() {
 	configMu.Lock()
 	defer configMu.Unlock()
+	if hostLost() {
+		return
+	}
 	setRunning(true)
 	updateListeners(currentConfig)
 	resolver.ResetConnection()
@@ -62,6 +68,9 @@ func handleStartListener() {
 func handleStopListener() {
 	configMu.Lock()
 	defer configMu.Unlock()
+	if hostLost() {
+		return
+	}
 	setRunning(false)
 	chainFor(currentConfig).stop()
 	listener.StopListener()
@@ -100,6 +109,7 @@ func handleShutdown() {
 	stopRouteWatch()
 
 	configMu.Lock()
+	setHostGuard(false)
 	setRunning(false)
 	chainFor(currentConfig).stop()
 	listener.StopListener()

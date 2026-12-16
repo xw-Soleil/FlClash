@@ -132,4 +132,5 @@ class Fixture {
   final mac = MemoryMac();
   late final controller = MacEnvironmentController(dir.path, mac);
   File get journal => File('${dir.path}/environment-v2.json');
+  File get guardMarker => File('${dir.path}/environment-guard.active');
 }

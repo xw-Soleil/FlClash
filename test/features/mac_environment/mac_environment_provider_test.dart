@@ -33,6 +33,11 @@ class _Core extends Fake implements CoreHandlerInterface {
 
 class _Prompts extends GuardPrompts {
   var agree = true;
+  var interruptions = 0;
+
+  @override
+  void interrupted() => interruptions++;
+
   Completer<bool>? hold;
   final asked = <(EnvironmentProfile, GuardChange)>[];
   final homes = <String?>[];
@@ -279,6 +284,59 @@ void main() {
     container.listen(networkSettingProvider, (_, _) {});
     container.listen(patchClashConfigProvider, (_, _) {});
     actions = container.read(macEnvironmentProvider.notifier);
+  });
+
+  test('only normal launches consume an interrupted guard run once', () async {
+    await f.controller.setGuardRunning(true);
+    final safe = launch(safe: true).read(macEnvironmentProvider.notifier);
+    await safe.preloadPrefs();
+    await safe.restoreOnExit();
+    expect(prompts.interruptions, 0);
+    expect(f.guardMarker.existsSync(), isTrue);
+    await actions.preloadPrefs();
+    await actions.preloadPrefs();
+    expect(prompts.interruptions, 1);
+    expect(f.guardMarker.existsSync(), isFalse);
+    await launch().read(macEnvironmentProvider.notifier).preloadPrefs();
+    expect(prompts.interruptions, 1);
+  });
+
+  test('silent launch waits for the first visible window to warn', () async {
+    await f.controller.setGuardRunning(true);
+    final visible = container.read(appVisibleProvider.notifier);
+    visible.shown = false;
+    await actions.preloadPrefs();
+    expect(prompts.interruptions, 0);
+    visible.shown = true;
+    expect(prompts.interruptions, 1);
+    visible.shown = false;
+    visible.shown = true;
+    expect(prompts.interruptions, 1);
+  });
+
+  test('guard marker follows runtime and is cleared on clean exit', () async {
+    await f.controller.savePrefs(const EnvironmentGuardPrefs(enabled: true));
+    await actions.preloadPrefs();
+    expect(f.guardMarker.existsSync(), isFalse);
+    prompts.agree = false;
+    final runtime = container.read(runTimeProvider.notifier);
+    runtime.value = 1;
+    await eventually(() => f.guardMarker.existsSync());
+    await actions.preloadPrefs();
+    expect(prompts.interruptions, 0);
+    runtime.value = null;
+    await eventually(() => !f.guardMarker.existsSync());
+    runtime.value = 2;
+    await actions.restoreOnExit();
+    expect(f.guardMarker.existsSync(), isFalse);
+    await launch().read(macEnvironmentProvider.notifier).preloadPrefs();
+    expect(prompts.interruptions, 0);
+  });
+
+  test('running without protection leaves no guard marker', () async {
+    await actions.preloadPrefs();
+    container.read(runTimeProvider.notifier).value = 1;
+    expect(await f.controller.setGuardRunning(false), isFalse);
   });
 
   test(

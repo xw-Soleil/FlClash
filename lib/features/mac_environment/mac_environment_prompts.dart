@@ -212,6 +212,13 @@ Future<void> showGuardRestoredDialog({
 class GuardPrompts {
   const GuardPrompts();
 
+  void interrupted() {
+    dialogs.showBanner(
+      currentAppLocalizations.macEnvInterrupted,
+      level: BannerLevel.warning,
+    );
+  }
+
   Future<bool> confirmChange(
     EnvironmentProfile exit,
     GuardChange change, {

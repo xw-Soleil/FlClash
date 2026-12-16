@@ -36,13 +36,19 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: '3.50.1'
+          flutter-version: '3.50.3'
           cache: true
 
       - name: Select Xcode
         run: |
           sudo xcode-select -s /Applications/Xcode_26.3.app || sudo xcode-select -s /Applications/Xcode_26.2.app
           xcodebuild -version
+
+      - name: Check macOS accessibility hit testing
+        run: |
+          swiftc -parse-as-library macos/Runner/FlutterAccessibilityWindow.swift \
+            macos/RunnerTests/AccessibilityHitTest.swift -o "$RUNNER_TEMP/ax-test"
+          "$RUNNER_TEMP/ax-test"
 
       - run: flutter pub get
 

@@ -83,8 +83,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -92,9 +91,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -8537,6 +8534,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Notifications unavailable. Allow FlClash in System Settings → Notifications.'**
   String get macEnvAlertsDenied;
+
+  /// No description provided for @macEnvInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Protection may have stopped unexpectedly last time. Check your proxy, DNS and system settings.'**
+  String get macEnvInterrupted;
 
   /// No description provided for @macEnvExitIpChanged.
   ///

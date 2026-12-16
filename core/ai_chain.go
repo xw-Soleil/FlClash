@@ -62,7 +62,20 @@ type chainPacket struct {
 
 func (p *chainPacket) LocalAddr() net.Addr { return p.local }
 
+// A config already applying when the host died can briefly resume mihomo.
+func (t *chainIngress) HandleTCPConn(conn net.Conn, metadata *constant.Metadata) {
+	if hostLost() {
+		_ = conn.Close()
+		return
+	}
+	t.listenerAPI.HandleTCPConn(conn, metadata)
+}
+
 func (t *chainIngress) HandleUDPPacket(packet constant.UDPPacket, metadata *constant.Metadata) {
+	if hostLost() {
+		packet.Drop()
+		return
+	}
 	if t.strict.Load() {
 		// Mihomo chooses a route once per NAT key, normally the source
 		// address alone. Different targets on the same socket must be
@@ -350,14 +363,14 @@ func syncAIChain(cfg *config.Config) {
 }
 
 func (c *aiChain) sync(tunReady bool, check func() bool) {
-	if !tunReady || !isRunning.Load() || !c.params.valid() {
+	if !tunReady || !isRunning.Load() || hostLost() || !c.params.valid() {
 		c.stop()
 		return
 	}
 	if c.cancel != nil {
 		return
 	}
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(hostContext())
 	c.cancel = cancel
 	if check != nil {
 		c.linkCheck.Store(&time.Time{})

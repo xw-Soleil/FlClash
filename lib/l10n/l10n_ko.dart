@@ -4728,6 +4728,10 @@ class AppLocalizationsKo extends AppLocalizations {
       '알림을 켤 수 없습니다. 시스템 설정 → 알림에서 FlClash를 허용하세요.';
 
   @override
+  String get macEnvInterrupted =>
+      '지난번에 AI 보호가 예기치 않게 중단되었을 수 있습니다. 프록시, DNS 및 시스템 설정을 확인하세요.';
+
+  @override
   String get macEnvExitIpChanged => '출구 IP 변경됨';
 
   @override

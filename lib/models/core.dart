@@ -12,6 +12,7 @@ abstract class SetupParams with _$SetupParams {
   const factory SetupParams({
     @JsonKey(includeFromJson: false, includeToJson: false)
     AiChainSetup? aiChain,
+    @JsonKey(name: 'ai-guard', includeIfNull: false) bool? aiGuard,
     @JsonKey(includeIfNull: false) SetupBase? base,
     @JsonKey(name: 'selected-map') required Map<String, String> selectedMap,
     required CoreOptions options,

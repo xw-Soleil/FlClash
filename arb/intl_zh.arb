@@ -1404,6 +1404,7 @@
   "macEnvBackgroundAlerts": "后台变化通知",
   "macEnvBackgroundAlertsHint": "前台自动提示。开启后，FlClash 在后台也会通过 macOS 提醒出口 IP、链路或环境变化，不显示 IP 和节点名。",
   "macEnvAlertsDenied": "无法启用通知，请在「系统设置 → 通知」中允许 FlClash 发送通知。",
+  "macEnvInterrupted": "上次 AI 防护可能异常中断，请检查代理、DNS 和系统设置。",
   "macEnvExitIpChanged": "出口 IP 已变化",
   "macEnvExitChanged": "AI 出口节点已切换",
   "macEnvFrontChanged": "已切换前置节点",

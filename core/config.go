@@ -142,6 +142,9 @@ func applyConfig(params *SetupParams) error {
 	runtime.GC()
 	configMu.Lock()
 	defer configMu.Unlock()
+	if hostLost() {
+		return errNotInitialized
+	}
 
 	previous := chainFor(currentConfig)
 	stopChainDelay()
@@ -168,7 +171,12 @@ func applyConfig(params *SetupParams) error {
 
 	currentConfig = cfg
 	desktopIngress.strict.Store(chainFor(cfg) != nil)
+	setHostGuard(params.AIGuard || params.AIChain != nil || chainFor(cfg) != nil)
 	hub.ApplyConfig(cfg)
+	if hostLost() {
+		tunnel.OnSuspend()
+		return errNotInitialized
+	}
 	if params.AIChain != nil && previous == nil {
 		handleCloseConnections()
 	}
@@ -190,7 +198,7 @@ func applyConfig(params *SetupParams) error {
 func updateConfig(params *UpdateParams) error {
 	configMu.Lock()
 	defer configMu.Unlock()
-	if currentConfig == nil {
+	if currentConfig == nil || hostLost() {
 		return errConfigNotApplied
 	}
 

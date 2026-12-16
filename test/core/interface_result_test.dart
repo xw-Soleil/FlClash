@@ -8,6 +8,7 @@ import 'package:test/test.dart';
 
 class _NullCore extends CoreHandlerInterface {
   final invoked = <CoreMethod>[];
+  Object? lastArguments;
 
   @override
   Future<Object?> invokeMethod({
@@ -17,6 +18,7 @@ class _NullCore extends CoreHandlerInterface {
     CoreResultModel? model,
   }) async {
     invoked.add(method);
+    lastArguments = arguments;
     return null;
   }
 
@@ -69,6 +71,14 @@ void main() {
   late _NullCore core;
 
   setUp(() => core = _NullCore());
+
+  test('setup explicitly arms guard protection without a chain', () async {
+    await core.setupConfig(_setupParams.copyWith(aiGuard: true));
+    expect(core.lastArguments, containsPair('ai-guard', true));
+    expect(core.lastArguments, isNot(contains('ai-chain')));
+    await core.setupConfig(_setupParams);
+    expect(core.lastArguments, isNot(contains('ai-guard')));
+  });
 
   test('a command succeeds on an answer that carries nothing', () async {
     await core.setupConfig(_setupParams);

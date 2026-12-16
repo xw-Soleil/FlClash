@@ -4864,6 +4864,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Уведомления недоступны. Разрешите FlClash отправлять их в системных настройках уведомлений.';
 
   @override
+  String get macEnvInterrupted =>
+      'В прошлый раз защита ИИ могла неожиданно отключиться. Проверьте прокси, DNS и системные настройки.';
+
+  @override
   String get macEnvExitIpChanged => 'Выходной IP изменился';
 
   @override

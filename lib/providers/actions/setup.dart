@@ -966,12 +966,12 @@ class SetupAction extends _$SetupAction {
         : profileFailed || profile == null
         ? AiChainSetup(chain.id, null)
         : await ref.read(aiChainProvider.notifier).resolve(chain);
-    if ((chain != null || _chain != null) &&
-        (guarded != _aiGuard || chain != _chain || sources != _chainSources)) {
+    if (guarded != _aiGuard || chain != _chain || sources != _chainSources) {
       return _SetupTaskResult.failed;
     }
     final setupParams = _setupParams.copyWith(
       base: realProfile?.base,
+      aiGuard: guarded ? true : null,
       aiChain: chainSetup,
       selectedMap: chain == null
           ? _setupParams.selectedMap
@@ -994,7 +994,10 @@ class SetupAction extends _$SetupAction {
         ? realProfile?.md5 ?? ''
         : '${realProfile?.md5}|${chainSetup.id}|${chainSetup.route != null}'
               .toMd5();
-    if (!profileFailed && yamlMd5 == globalState.lastConfigMd5 && !force) {
+    if (!profileFailed &&
+        yamlMd5 == globalState.lastConfigMd5 &&
+        guarded == (_appliedInputs?.$5 ?? false) &&
+        !force) {
       _appliedInputs = inputs;
       globalState.lastConfigCounts = realProfile.counts;
       await preloadInvoke?.call();

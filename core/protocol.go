@@ -120,6 +120,7 @@ type DecryptConfigParams struct {
 }
 
 type SetupParams struct {
+	AIGuard     bool              `json:"ai-guard,omitempty"`
 	AIChain     *AIChainParams    `json:"ai-chain,omitempty"`
 	Base        *SetupBase        `json:"base,omitempty"`
 	SelectedMap map[string]string `json:"selected-map"`

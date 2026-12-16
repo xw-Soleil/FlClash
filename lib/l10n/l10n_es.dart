@@ -4918,6 +4918,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'No se pudieron activar los avisos. Permite FlClash en Ajustes del Sistema → Notificaciones.';
 
   @override
+  String get macEnvInterrupted =>
+      'Es posible que la protección IA se interrumpiera la última vez. Revisa el proxy, el DNS y los ajustes del sistema.';
+
+  @override
   String get macEnvExitIpChanged => 'Cambió la IP de salida';
 
   @override

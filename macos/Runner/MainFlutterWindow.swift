@@ -2,7 +2,7 @@ import Cocoa
 import FlutterMacOS
 import UserNotifications
 
-class MainFlutterWindow: NSWindow {
+class MainFlutterWindow: FlutterAccessibilityWindow {
     private var hiddenAtLaunch = false
 
     override func awakeFromNib() {

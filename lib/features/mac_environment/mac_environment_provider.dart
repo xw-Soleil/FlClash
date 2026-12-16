@@ -329,6 +329,8 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
   final _seeded = <int>{};
   var _started = false;
   var _exiting = false;
+  var _pendingInterruption = false;
+  MacEnvironmentController? _guardSession;
 
   /// How often Claude is looked for and killed while the Core is down.
   @visibleForTesting
@@ -369,6 +371,9 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
       _cutOffTimer?.cancel();
     });
     ref.listen(groupsProvider, (_, groups) => _seedAiExit(groups));
+    ref.listen(appVisibleProvider, (_, visible) {
+      if (visible) _showInterruption();
+    });
     ref.listen(aiChainActiveIndexProvider, (previous, next) {
       if (!_running || previous == next || _exiting) return;
       _resetObservation(resetBaseline: false, resetBrowser: false);
@@ -626,8 +631,9 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
   }
 
   void _syncObserveTimer() {
-    final want = state.prefs.enabled && _running;
+    final want = !_exiting && state.prefs.enabled && _running;
     if (want == (_observeTimer != null)) return;
+    unawaited(_guardSession?.setGuardRunning(want));
     _observeTimer?.cancel();
     _observeTimer = want
         ? Timer.periodic(
@@ -649,6 +655,7 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
     _observeTimer?.cancel();
     _restoreTimer?.cancel();
     _endCutOff();
+    await _guardSession?.setGuardRunning(false);
     if (owed) await (await _controller).restoreOnExit();
   }
 
@@ -923,13 +930,34 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
         system.isMacOS && prefs.enabled && !ref.read(safeModeProvider);
   }
 
+  void _showInterruption() {
+    if (!_pendingInterruption || _exiting || !ref.read(appVisibleProvider)) {
+      return;
+    }
+    _pendingInterruption = false;
+    ref.read(guardPromptsProvider).interrupted();
+  }
+
   /// Reads the switch before the proxy first starts, so a launch that starts
   /// it runs the guard's rules and TUN from the first connection.
   Future<void> preloadPrefs() async {
     try {
-      final prefs = await (await _controller).readPrefs();
+      final controller = await _controller;
+      final prefs = await controller.readPrefs();
+      if (!ref.mounted || _exiting) return;
       _publishActive(prefs);
       state = state.copyWith(prefs: prefs);
+      if (_guardSession != null || ref.read(safeModeProvider)) return;
+      _guardSession = controller;
+      final prior = controller.setGuardRunning(false);
+      if (_observeTimer != null && prefs.enabled && _running) {
+        unawaited(controller.setGuardRunning(true));
+      } else {
+        _syncObserveTimer();
+      }
+      _pendingInterruption = await prior;
+      if (!ref.mounted || _exiting) return;
+      _showInterruption();
     } catch (error) {
       commonPrint.log(
         'AI guard settings unavailable: ${compactError(error)}',

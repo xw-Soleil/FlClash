@@ -23,6 +23,45 @@ class _LockedChromeMac extends MemoryMac {
 void main() {
   final messageError = throwsA(isA<MessageException>());
 
+  test('guard marker writes stay ordered and contain no settings', () async {
+    final f = Fixture();
+    final mark = f.controller.setGuardRunning;
+    expect(await Future.wait([mark(true), mark(false), mark(true)]), [
+      false,
+      true,
+      false,
+    ]);
+    expect(f.guardMarker.lengthSync(), 0);
+    expect(await mark(false), isTrue);
+    expect(await mark(false), isFalse);
+    expect(f.guardMarker.existsSync(), isFalse);
+  });
+
+  test('guard marker leaves unexpected files and directories alone', () async {
+    final f = Fixture();
+    final mark = f.controller.setGuardRunning;
+    final file = f.guardMarker..writeAsStringSync('keep');
+    await mark(true);
+    expect(await mark(false), isFalse);
+    expect(file.readAsStringSync(), 'keep');
+    file.deleteSync();
+    final folder = Directory(file.path)..createSync();
+    await mark(true);
+    expect(await mark(false), isFalse);
+    expect(folder.existsSync(), isTrue);
+  });
+
+  test('guard marker never follows a symbolic link', () async {
+    final f = Fixture();
+    final link = Link(f.guardMarker.path)..createSync(f.journal.path);
+    await f.controller.setGuardRunning(true);
+    expect(f.journal.existsSync(), isFalse);
+    f.journal.createSync();
+    expect(await f.controller.setGuardRunning(false), isFalse);
+    expect(link.existsSync(), isTrue);
+    expect(f.journal.existsSync(), isTrue);
+  }, skip: Platform.isWindows);
+
   test(
     'guard prefs are private, survive restart and tolerate corrupt or future values',
     () async {

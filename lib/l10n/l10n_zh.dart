@@ -4584,6 +4584,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get macEnvAlertsDenied => '无法启用通知，请在「系统设置 → 通知」中允许 FlClash 发送通知。';
 
   @override
+  String get macEnvInterrupted => '上次 AI 防护可能异常中断，请检查代理、DNS 和系统设置。';
+
+  @override
   String get macEnvExitIpChanged => '出口 IP 已变化';
 
   @override

@@ -32,7 +32,7 @@ func (p *AIChainParams) testDelays(probe chainProbe) ([]int32, error) {
 		return nil, errChainBlocked
 	}
 	// At most eight fronts in two waves, with a little setup allowance.
-	ctx, cancel := context.WithTimeout(context.Background(), 2*aiChainTimeout+time.Second)
+	ctx, cancel := context.WithTimeout(hostContext(), 2*aiChainTimeout+time.Second)
 	defer cancel()
 	batch := &chainDelayBatch{cancel: cancel, done: make(chan struct{})}
 	configMu.Lock()

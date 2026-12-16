@@ -80,6 +80,11 @@ extension type CoreController._(CoreHandlerInterface _interface)
     await ensureHomeDir();
     await initGeo();
     final homeDirPath = await appPath.homeDirPath;
+    if (system.isMacOS) {
+      // The privileged Core only opens the handoff lock for reading.
+      final lock = File(join(homeDirPath, '.core-handoff.lock'));
+      if (!await lock.exists()) await lock.create(exclusive: true);
+    }
     await _interface.init(InitParams(homeDir: homeDirPath, version: version));
   }
 

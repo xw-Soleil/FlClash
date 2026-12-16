@@ -13,6 +13,24 @@ Hotfix releases (3.50.x) carry only cherry-picks listed in the SDK's `CHANGELOG.
 The SDK checkout carries the engine sources under `engine/src/flutter`, so an entry below that names an engine file can
 be checked against the new SDK with a plain `diff` of that file between the two checkouts.
 
+## macOS accessibility position queries
+
+The 3.50.1 macOS crash traversed `AXPlatformNodeCocoa` children during a position
+query and failed in `AXNodeData::IsTextField`. The 3.50.3
+[framework fix](https://github.com/flutter/flutter/pull/198077) prevents orphaned
+semantics nodes during overlay changes. The native crash has not been reproduced.
+
+`FlutterAccessibilityWindow` returns the native Flutter surface for generic
+position queries. Automation that locates a widget by point loses precision.
+VoiceOver, Switch Control, other identified assistive technologies and native
+controls retain detailed hit testing. Direct queries to individual accessibility
+elements are outside this workaround.
+
+On upgrades, verify the engine still registers `FlutterView` and run the standalone
+`macos/RunnerTests/AccessibilityHitTest.swift` check in the macOS fork workflow.
+Remove the guard and its test when a native fix is verified with repeated position
+queries while switching pages, closing menus and resizing a real Flutter window.
+
 ## Impeller disabled on Intel macOS release builds
 
 - **Bug:** two failures on Intel (x86_64) Macs under Impeller. On 3.47,

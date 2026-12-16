@@ -53,7 +53,7 @@ func handleOutboundIp(params *OutboundIpParams) *OutboundIpResult {
 	}
 
 	timeout := timeoutFromMillis(params.Timeout, defaultProbeTimeout)
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	ctx, cancel := context.WithTimeout(hostContext(), timeout)
 	defer cancel()
 	defer claimOutboundIp(epoch, cancel)()
 

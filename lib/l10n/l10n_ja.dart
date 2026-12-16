@@ -4649,6 +4649,10 @@ class AppLocalizationsJa extends AppLocalizations {
       '通知を有効にできません。システム設定 → 通知で FlClash を許可してください。';
 
   @override
+  String get macEnvInterrupted =>
+      '前回、AI 保護が予期せず停止した可能性があります。プロキシ、DNS、システム設定を確認してください。';
+
+  @override
   String get macEnvExitIpChanged => '出口 IP が変更されました';
 
   @override

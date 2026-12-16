@@ -1404,6 +1404,7 @@
   "macEnvBackgroundAlerts": "Notifications en arrière-plan",
   "macEnvBackgroundAlertsHint": "Les changements sont signalés dans l’application. Activez les alertes macOS en arrière-plan pour les changements d’IP de sortie, de route ou d’environnement. Les IP et les noms des nœuds restent masqués.",
   "macEnvAlertsDenied": "Notifications indisponibles. Autorisez FlClash dans Réglages Système → Notifications.",
+  "macEnvInterrupted": "La protection IA a peut-être été interrompue lors de la dernière session. Vérifiez le proxy, le DNS et les réglages du système.",
   "macEnvExitIpChanged": "IP de sortie modifiée",
   "macEnvExitChanged": "Nœud de sortie IA modifié",
   "macEnvFrontChanged": "Premier relais modifié",

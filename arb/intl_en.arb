@@ -1590,6 +1590,7 @@
   "macEnvBackgroundAlerts": "Background notifications",
   "macEnvBackgroundAlertsHint": "Changes appear in the app. Enable macOS alerts for exit IP, route or environment changes in the background. IPs and node names stay hidden.",
   "macEnvAlertsDenied": "Notifications unavailable. Allow FlClash in System Settings → Notifications.",
+  "macEnvInterrupted": "AI Protection may have stopped unexpectedly last time. Check your proxy, DNS and system settings.",
   "macEnvExitIpChanged": "Exit IP changed",
   "macEnvExitChanged": "AI exit node changed",
   "macEnvFrontChanged": "First hop changed",

@@ -46,9 +46,8 @@ func deliverEvent(data []byte) {
 	send(data)
 }
 
-// The desktop core exits with its host connection, so it is always heard.
 func hasEventListener() bool {
-	return true
+	return !hostLost()
 }
 
 func writeFrame(w io.Writer, data []byte) (int, error) {
@@ -169,6 +168,7 @@ func send(data []byte) {
 }
 
 func StartServer(arg string) {
+	trackDesktopHost()
 	dialed, err := dial(arg)
 	if err != nil {
 		panic(err.Error())
@@ -177,7 +177,13 @@ func StartServer(arg string) {
 }
 
 func serve(dialed ipcConn) {
+	stopping := false
 	defer releaseOnExit()
+	defer func() {
+		if !stopping {
+			waitOnHostLoss()
+		}
+	}()
 	defer func() {
 		connMu.Lock()
 		c := conn
@@ -197,7 +203,7 @@ func serve(dialed ipcConn) {
 		data, err := readFrame(dialed)
 		if err != nil {
 			if err != io.EOF {
-				logError("server read error: %v", err)
+				logDeliveryError("server read error: %v", err)
 			}
 			return
 		}
@@ -208,6 +214,13 @@ func serve(dialed ipcConn) {
 			continue
 		}
 
+		// An explicit stop may still be queued behind a config reload at EOF.
+		switch call.Method {
+		case listenerStartMethod:
+			stopping = false
+		case listenerStopMethod:
+			stopping = true
+		}
 		dispatchMethodCall(call, send)
 	}
 }

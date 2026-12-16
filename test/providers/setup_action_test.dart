@@ -1538,6 +1538,7 @@ void main() {
           );
           expect(completedBeforeStart, 1);
           final params = pushes.single;
+          expect(params.toJson()['ai-guard'], isTrue);
           expect(params.aiChain?.toWire(), {
             'id': chain.id,
             'fronts': [front],
@@ -1621,6 +1622,14 @@ void main() {
         expect(pushes.single.aiChain?.toWire(), {'id': chain.id});
       });
 
+      test('a single protected exit also arms the Core', () async {
+        await binding.delete();
+        await scoped.read(aiChainProvider.notifier).preload();
+        expect(await setup.applyProfile(force: true), isTrue);
+        expect(pushes.single.aiChain, isNull);
+        expect(pushes.single.toJson()['ai-guard'], isTrue);
+      });
+
       test(
         'a broken binding stays strict until the guard is disabled',
         () async {
@@ -1636,6 +1645,7 @@ void main() {
           expect(await setup.applyProfile(), isTrue);
           expect(pushes, hasLength(2));
           expect(pushes.last.aiChain, isNull);
+          expect(pushes.last.toJson(), isNot(contains('ai-guard')));
           expect(pushes.last.selectedMap[aiGuardGroupName], 'DIRECT');
         },
       );

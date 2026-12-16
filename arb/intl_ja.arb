@@ -1404,6 +1404,7 @@
   "macEnvBackgroundAlerts": "バックグラウンド通知",
   "macEnvBackgroundAlertsHint": "アプリ内で変更を表示します。オンにすると、バックグラウンドでも出口 IP、経路、環境の変更を macOS が通知します。IP やノード名は非表示です。",
   "macEnvAlertsDenied": "通知を有効にできません。システム設定 → 通知で FlClash を許可してください。",
+  "macEnvInterrupted": "前回、AI 保護が予期せず停止した可能性があります。プロキシ、DNS、システム設定を確認してください。",
   "macEnvExitIpChanged": "出口 IP が変更されました",
   "macEnvExitChanged": "AI 出口ノードを切り替えました",
   "macEnvFrontChanged": "前段ノードを切り替えました",

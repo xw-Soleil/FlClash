@@ -4921,6 +4921,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Notifications indisponibles. Autorisez FlClash dans Réglages Système → Notifications.';
 
   @override
+  String get macEnvInterrupted =>
+      'La protection IA a peut-être été interrompue lors de la dernière session. Vérifiez le proxy, le DNS et les réglages du système.';
+
+  @override
   String get macEnvExitIpChanged => 'IP de sortie modifiée';
 
   @override

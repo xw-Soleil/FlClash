@@ -4,7 +4,7 @@ FlClash is a multi-platform proxy client based on ClashMeta (mihomo), built with
 
 ## Version Notes
 
-- Flutter stays on the 3.50.x line. Release CI pins 3.50.1 and is the source
+- Flutter stays on the 3.50.x line. Release CI pins 3.50.3 and is the source
   of truth for release builds; `.fvmrc` and local SDKs may sit on another 3.50
   patch. The pin never goes below 3.50.1: 3.50.0's Linux engine draws the window
   shifted by half its size on drivers without `glBlitFramebuffer`, all NVIDIA

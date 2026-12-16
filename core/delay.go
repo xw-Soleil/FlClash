@@ -89,12 +89,12 @@ func handleTestDelay(params *TestDelayParams) *Delay {
 	if !configured {
 		timeout = timeoutFromMillis(params.Timeout, defaultDelayTestTimeout)
 	}
-	if !delayTestSlots.acquireWithin(context.Background(), timeout) {
+	if !delayTestSlots.acquireWithin(hostContext(), timeout) {
 		return nil
 	}
 	defer delayTestSlots.release()
 
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	ctx, cancel := context.WithTimeout(hostContext(), timeout)
 	defer cancel()
 	delay, err := proxy.URLTest(ctx, url, anyDelayTestStatus)
 	if err != nil {

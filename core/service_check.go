@@ -125,7 +125,7 @@ func handleServiceCheck(params *ServiceCheckParams) []ServiceCheckItem {
 	}
 
 	timeout := timeoutFromMillis(params.Timeout, defaultProbeTimeout)
-	ctx, cancel := context.WithTimeout(context.Background(), timeout*serviceSweepBudgetFactor)
+	ctx, cancel := context.WithTimeout(hostContext(), timeout*serviceSweepBudgetFactor)
 	defer cancel()
 
 	// Claimed before queueing, so a check waiting for a slot is cancelled the
