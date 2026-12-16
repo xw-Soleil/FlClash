@@ -301,10 +301,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get sendFromPhonePermissionDenied =>
-      '从手机接收链接需要「附近的设备」权限，FlClash 才能访问局域网。请在应用设置中开启。';
+      '从手机接收链接需要「附近的设备」权限，FlClash Guard 才能访问局域网。请在应用设置中开启。';
 
   @override
-  String get sendFromPhonePageTitle => '把链接发送到 FlClash';
+  String get sendFromPhonePageTitle => '把链接发送到 FlClash Guard';
 
   @override
   String get sendFromPhonePageHint => '订阅链接或代理分享链接';
@@ -319,7 +319,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sendFromPhoneConfirmTitle => '导入手机发来的链接？';
 
   @override
-  String get shareQrcodeTip => '在另一台设备上用 FlClash 扫码即可导入此配置。';
+  String get shareQrcodeTip => '在另一台设备上用 FlClash Guard 扫码即可导入此配置。';
 
   @override
   String get qrcodeTooLongTip => '链接过长，无法生成二维码，请改用“复制链接”。';
@@ -400,7 +400,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tabAnimation => '选项卡动画';
 
   @override
-  String get desc => '基于ClashMeta的多平台代理客户端，简单易用，开源无广告。';
+  String get guardReleases => '版本下载';
+
+  @override
+  String get desc =>
+      '基于 FlClash 的开源代理客户端。在 macOS 上可设置 AI 专用出口、跨订阅双跳代理，并检查 DNS 解析路径。';
 
   @override
   String get startVpn => '正在启动VPN…';
@@ -1153,7 +1157,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get disclaimerDesc =>
-      '在使用 FlClash（以下简称“本软件”）前，请仔细阅读并充分理解本声明。点击“同意”表示你已阅读并理解以下内容；如不想继续，可点击“退出”。';
+      '在使用 FlClash Guard（以下简称“本软件”）前，请仔细阅读并充分理解本声明。点击“同意”表示你已阅读并理解以下内容；如不想继续，可点击“退出”。';
 
   @override
   String get disclaimerSoftwareTitle => '软件性质';
@@ -1946,14 +1950,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get macMenuBar => 'macOS 菜单栏';
 
   @override
-  String get macMenuBarHint => '点按屏幕顶部的 FlClash 图标，可切换代理、选择节点或打开主窗口。';
+  String get macMenuBarHint => '点按屏幕顶部的 FlClash Guard 图标，可切换代理、选择节点或打开主窗口。';
 
   @override
   String get macMenuBarCheck => '重新检查图标位置';
 
   @override
   String get macMenuBarOffscreen =>
-      'FlClash 图标在屏幕外。请检查菜单栏是否有足够空间，或在菜单栏管理工具中展开图标。';
+      'FlClash Guard 图标在屏幕外。请检查菜单栏是否有足够空间，或在菜单栏管理工具中展开图标。';
 
   @override
   String get macMenuBarCompact => '关闭网速统计可以减少图标占用的宽度。';
@@ -2083,7 +2087,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inputProxyGroupName => '输入策略组名称';
 
   @override
-  String get helperCorruptTip => 'Helper 服务不可用，无法启用 TUN 模式，请重新安装 FlClash。';
+  String get helperCorruptTip =>
+      'Helper 服务不可用，无法启用 TUN 模式，请重新安装 FlClash Guard。';
 
   @override
   String get tunAuthorizationFailed => '虚拟网卡授权失败，已关闭。';
@@ -2093,12 +2098,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String coreBlockedByPolicyTip(Object code) {
-    return 'Windows 拒绝运行 FlClashCore.exe（错误 $code）。智能应用控制、AppLocker 等应用控制策略会拦截未签名程序，请在该策略中放行 FlClash 或关闭策略后重试。';
+    return 'Windows 拒绝运行 FlClashCore.exe（错误 $code）。智能应用控制、AppLocker 等应用控制策略会拦截未签名程序，请在该策略中放行 FlClash Guard 或关闭策略后重试。';
   }
 
   @override
   String get coreBlockedBySmartAppControlTip =>
-      'Windows 智能应用控制拦截了未签名的 FlClashCore.exe。请打开 Windows 安全中心 → 应用和浏览器控制 → 智能应用控制设置，选择「关闭」后重新启动 FlClash。智能应用控制关闭后无法再开启，除非重装 Windows。';
+      'Windows 智能应用控制拦截了未签名的 FlClashCore.exe。请打开 Windows 安全中心 → 应用和浏览器控制 → 智能应用控制设置，选择「关闭」后重新启动 FlClash Guard。智能应用控制关闭后无法再开启，除非重装 Windows。';
 
   @override
   String get hideFromList => '从列表中隐藏';
@@ -2896,7 +2901,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get initFailedTip =>
-      'FlClash 启动时出错，无法继续运行。可以复制错误详情用于反馈；如果问题反复出现，清除数据后通常可以重新启动。';
+      'FlClash Guard 启动时出错，无法继续运行。可以复制错误详情用于反馈；如果问题反复出现，清除数据后通常可以重新启动。';
 
   @override
   String get errorDetails => '错误详情';
@@ -3459,7 +3464,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mitmEnableTip =>
-      '开启后，FlClash 能读取发往被解密主机的全部内容，包括 Cookie 和密码。请只为需要改写的主机开启。';
+      '开启后，FlClash Guard 能读取发往被解密主机的全部内容，包括 Cookie 和密码。请只为需要改写的主机开启。';
 
   @override
   String get generateCertificate => '生成证书';
@@ -3469,7 +3474,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get regenerateCertificateTip =>
-      '新证书会替换当前证书，FlClash 会尽量把当前证书从本机信任的根证书中移除。信任当前证书的其他设备都需要安装新证书。';
+      '新证书会替换当前证书，FlClash Guard 会尽量把当前证书从本机信任的根证书中移除。信任当前证书的其他设备都需要安装新证书。';
 
   @override
   String get exportCertificate => '导出证书';
@@ -3576,7 +3581,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String mitmOldSystemCertificateLeftTip(Object name) {
-    return '旧证书 $name 仍在系统信任的证书中。请在 root 管理器中允许 FlClash 使用 root 后重新生成，或在其中移除“FlClash MITM CA”模块并重启。';
+    return '旧证书 $name 仍在系统信任的证书中。请在 root 管理器中允许 FlClash Guard 使用 root 后重新生成，或在其中移除“FlClash MITM CA”模块并重启。';
   }
 
   @override
@@ -3601,14 +3606,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mitmRemoveSystemCertificateTip =>
-      '证书由 root 模块“FlClash MITM CA”加入系统。请在 root 管理器中允许 FlClash 使用 root 后再试，或在其中移除该模块并重启手机。';
+      '证书由 root 模块“FlClash MITM CA”加入系统。请在 root 管理器中允许 FlClash Guard 使用 root 后再试，或在其中移除该模块并重启手机。';
 
   @override
   String get mitmDecryptHost => '解密此主机';
 
   @override
   String mitmDecryptHostTip(Object host) {
-    return '要把 $host 加入主机名列表吗？之后 FlClash 能读取发往它的内容，包括 Cookie 和密码。';
+    return '要把 $host 加入主机名列表吗？之后 FlClash Guard 能读取发往它的内容，包括 Cookie 和密码。';
   }
 
   @override
@@ -3697,7 +3702,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String mitmClientSourceRisk(Object addresses) {
-    return '它只为这些客户端解密：$addresses。开启 TUN 时，本机应用经 TUN 地址连入 FlClash，可能因此不再解密。';
+    return '它只为这些客户端解密：$addresses。开启 TUN 时，本机应用经 TUN 地址连入 FlClash Guard，可能因此不再解密。';
   }
 
   @override
@@ -3751,22 +3756,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mitmSkipFinalRule => '模块的规则排在最前面，兜底规则会盖住后面的所有规则';
 
   @override
-  String get mitmSkipDeviceRule => '这类规则依赖 FlClash 读不到的设备或网络信息';
+  String get mitmSkipDeviceRule => '这类规则依赖 FlClash Guard 读不到的设备或网络信息';
 
   @override
   String get mitmSkipRequirement => '这一行的使用条件在本设备上不满足';
 
   @override
-  String get mitmSkipManagedCa => 'CA 证书由 FlClash 管理，模块不能更改';
+  String get mitmSkipManagedCa => 'CA 证书由 FlClash Guard 管理，模块不能更改';
 
   @override
   String get mitmSkipProxies => '模块不能修改节点和策略组';
 
   @override
-  String get mitmSkipAppOnly => '这是原 App 独有的功能，FlClash 没有对应项';
+  String get mitmSkipAppOnly => '这是原 App 独有的功能，FlClash Guard 没有对应项';
 
   @override
-  String get mitmSkipReflect => 'FlClash 不能把数据包原路弹回';
+  String get mitmSkipReflect => 'FlClash Guard 不能把数据包原路弹回';
 
   @override
   String get mitmSkipConditional => '不支持条件重写';
@@ -3915,7 +3920,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get updateNotVerified => '下载的更新未通过校验。';
 
   @override
-  String get updateRestartTip => 'FlClash 将关闭以安装更新，完成后自动重新打开。';
+  String get updateRestartTip => 'FlClash Guard 将关闭以安装更新，完成后自动重新打开。';
 
   @override
   String get updateDownloadFailed => '无法下载更新。';
@@ -4272,7 +4277,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get macEnvLocalBrowserHint =>
-      '这是 FlClash 在本机打开的一次性核验页。浏览器会把语言和时区返回给本机的 FlClash，核验后可关闭此页。';
+      '这是 FlClash Guard 在本机打开的一次性核验页。浏览器会把语言和时区返回给本机的 FlClash Guard，核验后可关闭此页。';
 
   @override
   String get macEnvSampleFailed => '无法读取当前连接';
@@ -4360,7 +4365,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get macEnvViaSystemProxy => '流量由系统代理接管，不遵循系统代理的应用除外';
 
   @override
-  String get macEnvNotCaptured => '系统代理也未开启，只有手动设置了代理的应用会经过 FlClash';
+  String get macEnvNotCaptured => '系统代理也未开启，只有手动设置了代理的应用会经过 FlClash Guard';
 
   @override
   String get macEnvAdvanced => '高级选项';
@@ -4374,11 +4379,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get macEnvAdminPrompt => 'FlClash 需要管理员密码来修改系统的时区和 DNS 设置。';
+  String get macEnvAdminPrompt => 'FlClash Guard 需要管理员密码来修改系统的时区和 DNS 设置。';
 
   @override
   String macEnvAdminPromptTimezone(Object timezone) {
-    return 'FlClash 要将系统时区更改为 $timezone，需要管理员密码。';
+    return 'FlClash Guard 要将系统时区更改为 $timezone，需要管理员密码。';
   }
 
   @override
@@ -4475,7 +4480,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get macEnvStopTitle => 'AI 应用仍在运行';
 
   @override
-  String get macEnvStopHint => '停止代理或退出 FlClash 后，这些应用可能直接联网。请先退出相关应用，再重新检查。';
+  String get macEnvStopHint =>
+      '停止代理或退出 FlClash Guard 后，这些应用可能直接联网。请先退出相关应用，再重新检查。';
 
   @override
   String get macEnvStopKeep => '保持代理运行';
@@ -4503,7 +4509,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String macEnvConflictsDesc(Object apps) {
-    return '其他代理可能与 FlClash 冲突 · $apps';
+    return '其他代理可能与 FlClash Guard 冲突 · $apps';
   }
 
   @override
@@ -4578,10 +4584,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get macEnvBackgroundAlertsHint =>
-      '前台自动提示。开启后，FlClash 在后台也会通过 macOS 提醒出口 IP、链路或环境变化，不显示 IP 和节点名。';
+      '前台自动提示。开启后，FlClash Guard 在后台也会通过 macOS 提醒出口 IP、链路或环境变化，不显示 IP 和节点名。';
 
   @override
-  String get macEnvAlertsDenied => '无法启用通知，请在「系统设置 → 通知」中允许 FlClash 发送通知。';
+  String get macEnvAlertsDenied =>
+      '无法启用通知，请在「系统设置 → 通知」中允许 FlClash Guard 发送通知。';
 
   @override
   String get macEnvInterrupted => '上次 AI 防护可能异常中断，请检查代理、DNS 和系统设置。';
@@ -4729,7 +4736,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get macEnvRestartProxy => '重新启动代理';
 
   @override
-  String get macEnvDnsPriority => '优先使用 FlClash，保留低优先级网络 DNS';
+  String get macEnvDnsPriority => '优先使用 FlClash Guard，保留低优先级网络 DNS';
 
   @override
   String get macEnvDnsProbeSame => '系统与 TUN 返回的 IPv4 地址一致。';
@@ -4792,7 +4799,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get macEnvDaemonOff =>
-      '管理员批准后，FlClash 可调整和恢复系统时区及其自动设置，无需反复输入密码。服务只处理时区，不修改 DNS 或浏览器设置。';
+      '管理员批准后，FlClash Guard 可调整和恢复系统时区及其自动设置，无需反复输入密码。服务只处理时区，不修改 DNS 或浏览器设置。';
 
   @override
   String get macEnvDaemonSigned =>
@@ -4805,7 +4812,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get macEnvDaemonRegister => '注册服务';
 
   @override
-  String get macEnvDaemonPending => '等待管理员在系统设置的“登录项”中批准 FlClash。批准后请重新核验。';
+  String get macEnvDaemonPending =>
+      '等待管理员在系统设置的“登录项”中批准 FlClash Guard。批准后请重新核验。';
 
   @override
   String get macEnvDaemonActive => '已连接。服务可调整和恢复系统时区及其自动设置。';
@@ -4824,11 +4832,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get enterpriseDnsHint =>
-      '多项用逗号分隔。FlClash 通过所选网卡查询这些域名及其子域名。在规则模式下，内网域名使用直连。';
+      '多项用逗号分隔。FlClash Guard 通过所选网卡查询这些域名及其子域名。在规则模式下，内网域名使用直连。';
 
   @override
   String get enterpriseDnsScope =>
-      '先连接企业网络或 VPN，离开前请关闭此设置。网卡名称可能被其他网络复用。此设置仅适用于由 FlClash 处理的 DNS 查询。';
+      '先连接企业网络或 VPN，离开前请关闭此设置。网卡名称可能被其他网络复用。此设置仅适用于由 FlClash Guard 处理的 DNS 查询。';
 
   @override
   String get enterpriseDnsDomainError => '请输入完整域名，例如 corp.example，不能包含通配符。';

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:fl_clash/common/app_localizations.dart';
+import 'package:fl_clash/common/constant.dart';
 import 'package:fl_clash/common/exception.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -179,8 +180,8 @@ class BrowserLanguageVerifier {
         String js(String? value) =>
             jsonEncode(value).replaceAll('<', r'\u003c');
         response.write(
-          '''<!doctype html><meta charset="utf-8"><title>FlClash · ${escape(strings.macEnvVerify)}</title>
-<h1>FlClash · ${escape(strings.macEnvVerify)}</h1>
+          '''<!doctype html><meta charset="utf-8"><title>$appDisplayName · ${escape(strings.macEnvVerify)}</title>
+<h1>$appDisplayName · ${escape(strings.macEnvVerify)}</h1>
 <p>${escape(strings.macEnvLocalBrowserHint)}</p>
 <p>${escape(strings.country)}: ${escape(country)}</p>
 <dl><dt>Accept-Language</dt><dd id="header">${escape(header)}</dd>

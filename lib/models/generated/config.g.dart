@@ -41,7 +41,7 @@ _AppSettingProps _$AppSettingPropsFromJson(
   autoCheckUpdate: json['autoCheckUpdate'] as bool? ?? true,
   updateChannel:
       $enumDecodeNullable(_$UpdateChannelEnumMap, json['updateChannel']) ??
-      UpdateChannel.stable,
+      defaultUpdateChannel,
   sidebarExpanded:
       _readSidebarExpanded(json, 'sidebarExpanded') as bool? ?? true,
   acceptedDisclaimerVersion:

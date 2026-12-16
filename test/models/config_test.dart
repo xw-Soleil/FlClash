@@ -131,6 +131,24 @@ void main() {
   });
 
   group('AppSettingProps JSON round-trip', () {
+    test('preview defaults never overwrite a saved update choice', () {
+      final fresh = AppSettingProps.fromJson({});
+      expect(
+        fresh.updateChannel,
+        const String.fromEnvironment('APP_ENV') == 'pre'
+            ? UpdateChannel.pre
+            : UpdateChannel.stable,
+      );
+      for (final channel in UpdateChannel.values) {
+        final saved = AppSettingProps.fromJson({
+          'updateChannel': channel.name,
+          'autoCheckUpdate': false,
+        });
+        expect(saved.updateChannel, channel);
+        expect(saved.autoCheckUpdate, isFalse);
+      }
+    });
+
     test('default values survive round-trip', () {
       const props = AppSettingProps();
       final restored = roundTrip(

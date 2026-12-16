@@ -93,7 +93,7 @@ void main() {
       expect(policy, contains("default-src 'none'"));
       expect(policy, contains("frame-ancestors 'none'"));
       expect(page, contains('nonce="$nonce"'));
-      expect(page, contains('<h1>FlClash'));
+      expect(page, contains('<h1>FlClash Guard · '));
       expect(page, contains('one-time page'));
       expect(page, contains('&lt;script&gt;'));
       expect(page, isNot(contains('<script>bad()')));

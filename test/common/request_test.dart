@@ -103,26 +103,55 @@ class _PageAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+const _mac = (
+  os: ReleaseOs.macos,
+  arch: ReleaseArch.arm64,
+  form: null,
+  extension: 'dmg',
+);
+
+Map<String, Object> listed(
+  String tag, {
+  bool draft = false,
+  String? body,
+  bool uploaded = true,
+  String? package,
+}) {
+  return {
+    'tag_name': tag,
+    'draft': draft,
+    'prerelease': tag.contains('-'),
+    'body': ?body,
+    'assets': [
+      {'name': updateChecksumsName(tag), 'state': 'uploaded'},
+      {
+        'name': package ?? updateAssetName(tag, _mac),
+        'state': uploaded ? 'uploaded' : 'starter',
+      },
+    ],
+  };
+}
+
 const _feed = '''
 <?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom" xml:lang="en-US">
-  <id>tag:github.com,2008:https://github.com/owner/repo/releases</id>
-  <link type="text/html" rel="alternate" href="https://github.com/owner/repo/releases"/>
-  <link type="application/atom+xml" rel="self" href="https://github.com/owner/repo/releases.atom"/>
+  <id>tag:github.com,2008:https://github.com/xw-Soleil/FlClash/releases</id>
+  <link type="text/html" rel="alternate" href="https://github.com/xw-Soleil/FlClash/releases"/>
+  <link type="application/atom+xml" rel="self" href="https://github.com/xw-Soleil/FlClash/releases.atom"/>
   <title>Release notes from repo</title>
   <entry>
-    <link rel="alternate" type="text/html" href="https://github.com/owner/repo/releases/tag/v0.9.3"/>
+    <link rel="alternate" type="text/html" href="https://github.com/xw-Soleil/FlClash/releases/tag/v0.9.3"/>
     <title>v0.9.3</title>
     <content type="html">&lt;h3&gt;Features&lt;/h3&gt;</content>
   </entry>
   <entry>
-    <link rel="alternate" type="text/html" href="https://github.com/owner/repo/releases/tag/v0.9.4-rs.2"/>
+    <link rel="alternate" type="text/html" href="https://github.com/xw-Soleil/FlClash/releases/tag/v0.9.4-rs.2"/>
   </entry>
   <entry>
-    <link rel="alternate" type="text/html" href="https://github.com/owner/repo/releases/tag/v0.9.4-pre.2%2B2"/>
+    <link rel="alternate" type="text/html" href="https://github.com/xw-Soleil/FlClash/releases/tag/v0.9.4-guard.2%2B2"/>
   </entry>
   <entry>
-    <link rel="alternate" type="text/html" href="https://github.com/owner/repo/releases/tag/v0.9.4-pre.1"/>
+    <link rel="alternate" type="text/html" href="https://github.com/xw-Soleil/FlClash/releases/tag/v0.9.4-guard.1"/>
   </entry>
 </feed>
 ''';
@@ -160,13 +189,14 @@ void main() {
 
   group('latestRelease', () {
     Request requestAnswering(Map<String, ResponseBody Function()> byHost) {
-      return Request()..dio.httpClientAdapter = _HostAdapter(byHost);
+      return Request(updateTarget: _mac)
+        ..releaseDio.httpClientAdapter = _HostAdapter(byHost);
     }
 
     test('reads the release from the API', () async {
       final request = requestAnswering({
         'api.github.com': () => ResponseBody.fromString(
-          '{"tag_name":"v1.2.3","body":"notes"}',
+          jsonEncode(listed('v1.2.3', body: 'notes')),
           200,
           headers: {
             Headers.contentTypeHeader: [Headers.jsonContentType],
@@ -174,10 +204,7 @@ void main() {
         ),
       });
 
-      expect(await request.latestRelease(), {
-        'tag_name': 'v1.2.3',
-        'body': 'notes',
-      });
+      expect(await request.latestRelease(), listed('v1.2.3', body: 'notes'));
     });
 
     test(
@@ -190,7 +217,7 @@ void main() {
             302,
             headers: {
               HttpHeaders.locationHeader: [
-                'https://github.com/owner/repo/releases/tag/v1.2.4',
+                'https://github.com/xw-Soleil/FlClash/releases/tag/v1.2.4',
               ],
             },
           ),
@@ -222,115 +249,135 @@ void main() {
     }
 
     Request requestAnswering(Map<String, ResponseBody Function()> byUrl) {
-      return Request()..dio.httpClientAdapter = _UrlAdapter(byUrl);
+      return Request(updateTarget: _mac)
+        ..releaseDio.httpClientAdapter = _UrlAdapter(byUrl);
     }
 
-    Map<String, Object> listed(
-      String tag, {
-      bool draft = false,
-      String? body,
-      bool uploaded = true,
-    }) {
-      return {
-        'tag_name': tag,
-        'draft': draft,
-        'body': ?body,
-        'assets': [
-          if (uploaded) {'name': updateChecksumsName(tag)},
-          {'name': 'FlClash-${releaseVersionOfTag(tag)}-android-arm64.apk'},
-        ],
-      };
-    }
-
-    const api = 'api.github.com/repos/$repository/releases';
-    const feed = 'github.com/$repository/releases.atom';
+    const api = 'api.github.com/repos/xw-Soleil/FlClash/releases';
+    const feed = 'github.com/xw-Soleil/FlClash/releases.atom';
 
     test('stable reads only the latest release', () async {
       final request = requestAnswering({
-        '$api/latest': () => json({'tag_name': 'v1.2.0'}),
+        '$api/latest': () => json(listed('v1.2.0')),
         api: () => json([
-          {'tag_name': 'v1.3.0-pre.1'},
+          {'tag_name': 'v1.3.0-guard.1'},
         ]),
       });
 
-      expect(await request.newestRelease(UpdateChannel.stable), {
-        'tag_name': 'v1.2.0',
-      });
+      expect(
+        await request.newestRelease(UpdateChannel.stable),
+        listed('v1.2.0'),
+      );
     });
 
-    test('pre takes the newest dev release from the list', () async {
+    test('stable is current while the repository only has previews', () async {
+      final request = requestAnswering({'$api/latest': () => json({}, 404)});
+      expect(await request.checkForUpdate(UpdateChannel.stable), isNull);
+    });
+
+    test('stable refuses prereleases and incompatible builds', () async {
+      for (final item in [
+        listed('v1.2.3-guard.20261216.15'),
+        listed('v1.2.3', draft: true),
+        listed('v1.2.3', uploaded: false),
+        listed('v1.2.3', package: 'FlClash-1.2.3-macos-amd64.dmg'),
+      ]) {
+        final request = requestAnswering({'$api/latest': () => json(item)});
+        expect(await request.latestRelease(), isNull);
+      }
+    });
+
+    test('preview finds Guard for this Mac only', () async {
+      const target = 'v0.9.5-guard.20261216.15';
+      final request = requestAnswering({
+        api: () => json([
+          listed('v1.3.0-pre.1'),
+          listed('v1.3.0-nightly.1'),
+          listed('v0.9.5-guard.20261216.16', package: 'linux.deb'),
+          listed('v0.9.5-guard.20261216.14'),
+          listed(target),
+        ]),
+      });
+      expect(await request.newestRelease(UpdateChannel.pre), listed(target));
+      expect(
+        releaseAssetUri(target, updateAssetName(target, _mac)).toString(),
+        'https://github.com/xw-Soleil/FlClash/releases/download/$target/'
+        'FlClash-0.9.5-guard.20261216.15-macos-arm64.dmg',
+      );
+    });
+
+    test('pre takes the newest Guard release from the list', () async {
       final request = requestAnswering({
         api: () => json([
           listed('v1.3.0-rs.4', body: 'rs'),
-          listed('v1.3.0-pre.9', draft: true),
-          listed('v1.3.0-pre.2', body: 'pre 2'),
-          listed('v1.3.0-pre.10', body: 'pre 10'),
+          listed('v1.3.0-guard.9', draft: true),
+          listed('v1.3.0-guard.2', body: 'pre 2'),
+          listed('v1.3.0-guard.10', body: 'pre 10'),
           listed('v1.2.0', body: 'stable'),
         ]),
       });
 
       final release = await request.newestRelease(UpdateChannel.pre);
 
-      expect(release['tag_name'], 'v1.3.0-pre.10');
+      expect(release!['tag_name'], 'v1.3.0-guard.10');
       expect(release['body'], 'pre 10');
     });
 
     test('pre answers a stable release newer than every prerelease', () async {
       final request = requestAnswering({
-        api: () => json([listed('v1.3.0-pre.2'), listed('v1.3.0')]),
+        api: () => json([listed('v1.3.0-guard.2'), listed('v1.3.0')]),
       });
 
       expect(
-        (await request.newestRelease(UpdateChannel.pre))['tag_name'],
+        (await request.newestRelease(UpdateChannel.pre))!['tag_name'],
         'v1.3.0',
       );
     });
 
     test('pre looks past a full page with no dev release on it', () async {
-      final request = Request()
-        ..dio.httpClientAdapter = _PageAdapter({
+      final request = Request(updateTarget: _mac)
+        ..releaseDio.httpClientAdapter = _PageAdapter({
           '1': () =>
               json([for (var i = 1; i <= 100; i++) listed('v1.3.0-rs.$i')]),
-          '2': () => json([listed('v1.3.0-pre.2')]),
+          '2': () => json([listed('v1.3.0-guard.2')]),
         });
 
       expect(
-        (await request.newestRelease(UpdateChannel.pre))['tag_name'],
-        'v1.3.0-pre.2',
+        (await request.newestRelease(UpdateChannel.pre))!['tag_name'],
+        'v1.3.0-guard.2',
       );
     });
 
     test('pre skips a release still uploading its files', () async {
       final request = requestAnswering({
         api: () => json([
-          listed('v1.3.0-pre.3', uploaded: false),
-          listed('v1.3.0-pre.2'),
+          listed('v1.3.0-guard.3', uploaded: false),
+          listed('v1.3.0-guard.2'),
         ]),
       });
 
       expect(
-        (await request.newestRelease(UpdateChannel.pre))['tag_name'],
-        'v1.3.0-pre.2',
+        (await request.newestRelease(UpdateChannel.pre))!['tag_name'],
+        'v1.3.0-guard.2',
       );
     });
 
-    String published(String tag) {
-      final uri = releaseAssetUri(tag, updateChecksumsName(tag));
-      return '${uri.host}${uri.path}';
-    }
-
-    ResponseBody redirect() => ResponseBody.fromString('', 302);
+    Map<String, ResponseBody Function()> published(String tag) => {
+      for (final file in [updateChecksumsName(tag), updateAssetName(tag, _mac)])
+        'github.com/xw-Soleil/FlClash/releases/download/$tag/$file': () =>
+            ResponseBody.fromString('', 302),
+    };
 
     test('pre falls back to the feed when the API is rate limited', () async {
       final request = requestAnswering({
         api: () => json({'message': 'rate limited'}, 403),
         feed: () => ResponseBody.fromString(_feed, 200),
-        published('v0.9.4-pre.2+2'): redirect,
-        published('v0.9.4-pre.1'): redirect,
+        ...published('v0.9.4-guard.2+2'),
+        ...published('v0.9.4-guard.1'),
       });
 
       expect(await request.newestRelease(UpdateChannel.pre), {
-        'tag_name': 'v0.9.4-pre.2+2',
+        'tag_name': 'v0.9.4-guard.2+2',
       });
     });
 
@@ -338,11 +385,11 @@ void main() {
       final request = requestAnswering({
         api: () => json({'message': 'rate limited'}, 403),
         feed: () => ResponseBody.fromString(_feed, 200),
-        published('v0.9.4-pre.1'): redirect,
+        ...published('v0.9.4-guard.1'),
       });
 
       expect(await request.newestRelease(UpdateChannel.pre), {
-        'tag_name': 'v0.9.4-pre.1',
+        'tag_name': 'v0.9.4-guard.1',
       });
     });
 
@@ -355,13 +402,13 @@ void main() {
           api: () => json([
             for (final tag in unnamed)
               {'tag_name': tag, 'draft': false, 'assets': <Object>[]},
-            listed('v1.2.0-pre.2'),
+            listed('v1.2.0-guard.2'),
           ]),
         });
 
         expect(
-          (await request.newestRelease(UpdateChannel.pre))['tag_name'],
-          'v1.2.0-pre.2',
+          (await request.newestRelease(UpdateChannel.pre))!['tag_name'],
+          'v1.2.0-guard.2',
         );
       },
     );
@@ -383,14 +430,14 @@ void main() {
         final request = requestAnswering({
           api: () => json({'message': 'rate limited'}, 403),
           feed: () => ResponseBody.fromString(
-            feedOf([...unnamed, 'v1.2.0-pre.2']),
+            feedOf([...unnamed, 'v1.2.0-guard.2']),
             200,
           ),
-          published('v1.2.0-pre.2'): redirect,
+          ...published('v1.2.0-guard.2'),
         });
 
         expect(await request.newestRelease(UpdateChannel.pre), {
-          'tag_name': 'v1.2.0-pre.2',
+          'tag_name': 'v1.2.0-guard.2',
         });
       },
     );
@@ -401,14 +448,14 @@ void main() {
         final request = requestAnswering({
           api: () => json({'message': 'rate limited'}, 403),
           feed: () => ResponseBody.fromString(
-            feedOf([for (var n = 5; n > 0; n--) 'v1.2.0-pre.$n']),
+            feedOf([for (var n = 5; n > 0; n--) 'v1.2.0-guard.$n']),
             200,
           ),
-          published('v1.2.0-pre.1'): redirect,
+          ...published('v1.2.0-guard.1'),
         });
 
         expect(await request.newestRelease(UpdateChannel.pre), {
-          'tag_name': 'v1.2.0-pre.1',
+          'tag_name': 'v1.2.0-guard.1',
         });
       },
     );
@@ -426,12 +473,20 @@ void main() {
     });
   });
 
+  test('feed rejects unrelated repositories and hosts', () {
+    const links =
+        '<link href="https://github.com/other/FlClash/releases/tag/v1.2.3"/>'
+        '<link href="https://example.org/xw-Soleil/FlClash/releases/tag/v1.2.3"/>'
+        '<link href="/xw-Soleil/FlClash/releases/tag/v1.2.3"/>';
+    expect(releaseTagsOfFeed(links), isEmpty);
+  });
+
   test('releaseTagsOfFeed reads every entry and decodes the tag', () {
     expect(releaseTagsOfFeed(_feed).toList(), [
       'v0.9.3',
       'v0.9.4-rs.2',
-      'v0.9.4-pre.2+2',
-      'v0.9.4-pre.1',
+      'v0.9.4-guard.2+2',
+      'v0.9.4-guard.1',
     ]);
   });
 

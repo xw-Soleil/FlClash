@@ -117,7 +117,10 @@ void main() {
       await tester.tap(find.byTooltip('Check icon position again'));
       await tester.pumpAndSettle();
       expect(hint, findsNothing);
-      expect(find.textContaining('Click the FlClash icon'), findsOneWidget);
+      expect(
+        find.textContaining('Click the FlClash Guard icon'),
+        findsOneWidget,
+      );
       onScreen = null;
       await tester.tap(find.byTooltip('Check icon position again'));
       await tester.pumpAndSettle();

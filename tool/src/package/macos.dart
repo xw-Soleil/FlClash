@@ -9,6 +9,23 @@ import 'steps.dart';
 
 const macosProductsPath = 'build/macos/Build/Products/Release';
 
+Directory macosBundle(String products, Map<String, dynamic> config) {
+  final names = [
+    for (final item in config['contents'] as List)
+      if (item case {
+        'type': 'file',
+        'path': final String path,
+      } when path.endsWith('.app'))
+        path,
+  ];
+  if (names.length != 1 || p.basename(names.single) != names.single) {
+    throw const PackageError('DMG config must name one .app bundle');
+  }
+  final app = Directory(p.join(products, names.single));
+  if (!app.existsSync()) throw PackageError('Missing bundle: ${app.path}');
+  return app;
+}
+
 void verifyMacCoreRevision(String buildInfo, String expected) {
   final revisions = RegExp(
     r'^\s*build\s+vcs\.revision=(\S+)\s*$',
@@ -37,23 +54,12 @@ TargetPlan planDmg(PackageContext context) {
         'copy the .app from $macosProductsPath into $stage and write $spec',
         () async {
           await recreateDirectory(stage);
-          final apps = Directory(
-            context.path(macosProductsPath),
-          ).listSync().where((entity) => entity.path.endsWith('.app')).toList();
-          if (apps.length != 1) {
-            throw PackageError(
-              '$macosProductsPath holds ${apps.length} .app bundles, expected 1',
-            );
-          }
-          await Command('cp', [
-            '-RH',
-            apps.single.path,
-            stage,
-          ]).run(verbose: false);
+          final app = macosBundle(context.path(macosProductsPath), config);
+          await Command('cp', ['-RH', app.path, stage]).run(verbose: false);
           if (context.line == ReleaseLine.dev) {
             final core = p.join(
               stage,
-              p.basename(apps.single.path),
+              p.basename(app.path),
               'Contents',
               'MacOS',
               'FlClashCore',

@@ -258,6 +258,7 @@ void main() {
     );
     container = ProviderContainer(
       overrides: [
+        guardPlatformSupportedProvider.overrideWithValue(true),
         safeModeProvider.overrideWith((_) => safeMode),
         outboundIpProbeProvider.overrideWith(() => ips),
         browserLanguageVerifierProvider.overrideWithValue(verifier),
@@ -832,6 +833,7 @@ void main() {
     var profile = const Profile(id: 7, autoUpdateDuration: Duration.zero);
     final scoped = ProviderContainer(
       overrides: [
+        guardPlatformSupportedProvider.overrideWithValue(true),
         safeModeProvider.overrideWithValue(false),
         outboundIpProbeProvider.overrideWith(() => _Ips(null)),
         macEnvironmentControllerProvider.overrideWith(

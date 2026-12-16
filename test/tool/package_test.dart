@@ -36,6 +36,21 @@ PackageContext _context(
 }
 
 void main() {
+  test('DMG staging ignores an old FlClash.app beside Guard', () {
+    final config = _context(ReleaseOs.macos).makeConfig('dmg');
+    final products = Directory.systemTemp.createTempSync('macos_products');
+    addTearDown(() => products.deleteSync(recursive: true));
+    Directory(p.join(products.path, 'FlClash.app')).createSync();
+    expect(
+      () => macosBundle(products.path, config),
+      throwsA(isA<PackageError>()),
+    );
+    final guard = Directory(p.join(products.path, 'FlClash Guard.app'));
+    guard.createSync();
+    expect(config['title'], 'FlClash Guard');
+    expect(macosBundle(products.path, config).path, guard.path);
+  });
+
   test('DMG staging rejects an unstamped core or a different revision', () {
     const stamp = '\tbuild\tvcs.revision=';
     verifyMacCoreRevision(

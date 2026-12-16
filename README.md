@@ -1,144 +1,58 @@
 <div align="center">
 
-<img src="assets/images/icon.png" alt="FlClash" width="88">
+<img src="assets/images/icon.png" alt="FlClash Guard" width="88">
 
-# FlClash
+# FlClash Guard
 
-A multi-platform proxy client based on ClashMeta. Simple to use, open source and ad-free.
+A macOS proxy client for inspecting AI app traffic and managing dedicated exit routes.
 
-**English** · [简体中文](README_zh_CN.md)
-
-[![Release](https://img.shields.io/github/v/release/chen08209/FlClash?style=flat-square&label=release)](https://github.com/chen08209/FlClash/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/chen08209/FlClash/total?style=flat-square&logo=github)](https://github.com/chen08209/FlClash/releases)
-[![License](https://img.shields.io/github/license/chen08209/FlClash?style=flat-square)](LICENSE)
-[![Telegram](https://img.shields.io/badge/Telegram-channel-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/FlClash)
-
-[Website](https://chen08209.github.io/FlClash) · [Download](#download) · [Changelog](CHANGELOG.md) · [Build from source](#build-from-source)
+**[Download for Apple silicon](https://github.com/xw-Soleil/FlClash/releases)** · [Build from source](#build-from-source) · [简体中文](README_zh_CN.md)
 
 </div>
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="snapshots/preview-dark.png">
-    <img alt="FlClash dashboard on a MacBook and a phone" src="snapshots/preview.png" width="92%">
-  </picture>
-</p>
+## Install or upgrade
 
-## Features
+Guard currently ships for **Apple silicon Macs running macOS 12 or later**. The builds are not notarized by Apple.
 
-- **One app for Android, Windows, macOS and Linux**, with x64 and ARM64 builds on the desktop.
-- **mihomo (Clash.Meta) core** with rule routing, proxy groups, latency tests, system proxy and TUN mode.
-- **Profiles** from a subscription link or a file, with a built-in editor, override scripts, and custom rules,
-  proxies and proxy groups.
-- **Live views** of connections, requests, DNS queries and logs.
-- **Material You design with Apple-style interaction**: dynamic color, light and dark themes, continuous corners,
-  sheets that snap between heights, and layouts that adapt from phones to desktops.
-- **Backup and restore** through WebDAV or a local file.
-- **Platform touches**: a Quick Settings tile, per-app proxy and Android TV support on Android; a tray menu and
-  global hotkeys on the desktop.
-- **Open source and ad-free**, licensed under GPL-3.0.
+1. Open [Guard Releases](https://github.com/xw-Soleil/FlClash/releases), choose a release and download the file ending in `-macos-arm64.dmg`. Compare its SHA-256 with the matching entry in the release’s `SHA256SUMS` file.
+2. If upgrading, back up your profiles and settings, close apps using the proxy, then stop the proxy and quit the old client normally. Check that any system settings you changed have been restored.
+3. Open the disk image, drag **FlClash Guard.app** to **Applications**, then launch it and check your active profile and AI exit.
 
-## Download
+**Upgrading from `0.9.5-guard.20261216.14` or earlier?** Install Guard manually once. Those builds still check the upstream project for updates. Guard keeps the existing `com.follow.clash` bundle identifier and data directory so you can reuse your profiles and preferences. Do not run both apps at the same time.
 
-Get the latest build from [GitHub Releases](https://github.com/chen08209/FlClash/releases/latest), or open the
-[website](https://chen08209.github.io/FlClash#download), which picks the right file for your device.
+## Updates
 
-| Platform | Packages | Notes |
-| --- | --- | --- |
-| Android | APK for `arm64` (arm64-v8a), `armv7` (armeabi-v7a) and `amd64` (x86_64) | Most phones use `arm64`. Also on the F-Droid repository below. |
-| Windows 10 and later | Installer (`.exe`) or portable `.zip`, for x64 and ARM64 | Pick ARM64 on Snapdragon and other ARM laptops. |
-| macOS 12 and later | DMG for Apple Silicon and Intel | Also on Homebrew. |
-| Linux | `.deb`, `.rpm` and AppImage, for x64 and ARM64 | See the tray note below. |
+Guard checks [xw-Soleil/FlClash](https://github.com/xw-Soleil/FlClash/releases) for its own releases. Choose **About → Update channel** to control what you receive.
 
-<p>
-  <a href="https://chen08209.github.io/FlClash-fdroid-repo/repo?fingerprint=789D6D32668712EF7672F9E58DEEB15FBD6DCEEC5AE7A4371EA72F2AAE8A12FD"><img alt="Get it on F-Droid" src="snapshots/get-it-on-fdroid.svg" height="56"></a>
-  <a href="https://github.com/chen08209/FlClash/releases/latest"><img alt="Get it on GitHub" src="snapshots/get-it-on-github.svg" height="56"></a>
-</p>
+- **Prerelease** includes previews and stable builds. Fresh installs of preview builds (`APP_ENV=pre`) default to this channel.
+- **Stable** only offers stable builds. A newer preview alone will not trigger an update.
 
-**Homebrew**
+Upgrades keep your previous channel and automatic check settings. If you turned off **About → Auto check for updates**, turn it back on to resume automatic checks. You can also select **Check for updates** manually.
 
-```bash
-brew tap chen08209/tap
-brew install --cask flclash
-```
+## AI Protection
 
-**macOS first launch**
+- See which apps and domains are using each proxy. Test a dedicated exit or a two-hop route across subscriptions.
+- Check DNS resolution, time zone and language settings. Review proposed changes and restore the settings Guard managed.
+- If the main app quits unexpectedly while protection is active, a surviving core can briefly pause traffic it handles. This can affect other apps too.
 
-The app is not notarized, so macOS refuses to open it the first time. After dragging it to Applications, run
-`xattr -dr com.apple.quarantine /Applications/FlClash*.app`, or choose Open Anyway under System Settings > Privacy &
-Security. Later updates install from inside the app.
-
-**Linux tray icon**
-
-The tray icon is a StatusNotifierItem. KDE Plasma, XFCE and most panels show it as is; GNOME needs the
-AppIndicator and KStatusNotifierItem Support extension.
-
-**Unattended desktop**
-
-FlClash starts the core only after the disclaimer is accepted. Where nobody can click it, such as a container, set
-`FLCLASH_ACCEPT_DISCLAIMER=1` in the app's environment to accept it on first launch.
-
-## Usage
-
-**Import a profile from a link.** Opening a link in this form imports the subscription into FlClash. The `clashmeta://`
-and `flclash://` schemes work the same way.
-
-```text
-clash://install-config?url=<URL-encoded subscription link>
-```
-
-**Automate on Android.** Tasker, MacroDroid and similar apps can start, stop or toggle the proxy by starting an
-activity with one of these actions:
-
-```text
-com.follow.clash.action.START
-com.follow.clash.action.STOP
-com.follow.clash.action.TOGGLE
-```
-
-From a computer, the same works over adb:
-
-```bash
-adb shell am start -a com.follow.clash.action.TOGGLE
-```
+**There is no system-wide kill switch.** Traffic outside the core or after the temporary pause ends may connect directly. If the app crashes, pause sensitive requests and verify the route before resuming.
 
 ## Build from source
 
-You need [Flutter](https://docs.flutter.dev/get-started/install) 3.50 (release builds use 3.50.1),
-[Go](https://go.dev/dl/) 1.27 and [Rust](https://rustup.rs/) installed through rustup. Each platform builds on its own
-host, except Android, which builds anywhere.
+On an Apple silicon Mac, install Xcode, Node.js with npm, [Flutter](https://docs.flutter.dev/get-started/install) 3.50.3, [Go](https://go.dev/dl/) 1.27 and [Rust](https://rustup.rs/). The [macOS workflow](.github/workflows/build-macos-fork.yaml) pins the CA bundle used by the core and the app.
 
 ```bash
-git clone --recursive https://github.com/chen08209/FlClash.git
+git -c 'url.https://github.com/.insteadOf=git@github.com:' clone --recurse-submodules https://github.com/xw-Soleil/FlClash.git
 cd FlClash
 flutter pub get
-dart run tool/package.dart android   # or windows, macos, linux
+bundle=core/Clash.Meta/component/ca/ca-certificates.crt
+curl -fsSL --retry 3 https://curl.se/ca/cacert-2026-09-25.pem -o "$bundle" &&
+  echo "a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505  $bundle" | shasum -a 256 -c - &&
+  FLUTTER_MACOS_ARM64_ONLY=true dart tool/package.dart macos --arch arm64 --env pre
 ```
 
-Packages land in `dist/`. The Go core and the Rust libraries are compiled as part of the Flutter build.
+The build compiles the Go core and Rust libraries, installs `appdmg` through npm if needed and writes the packages to `dist/`. Run `dart tool/package.dart --help` for more options.
 
-| Platform | Also needed |
-| --- | --- |
-| Android | Android SDK with the NDK. Add `--arch arm64` to build a single ABI. |
-| Windows | GCC (MinGW-w64) for the core and [Inno Setup](https://jrsoftware.org/isinfo.php) 6 for the installer. |
-| macOS | Xcode and Node.js. The script installs `appdmg` through npm. |
-| Linux | Debian or Ubuntu. The script installs the build packages with apt and downloads `appimagetool`. |
+## Credits and license
 
-Run `dart run tool/package.dart --help` for the remaining options, such as `--targets` to build only some package formats or `--dry-run` to list the files a run would write.
-
-## Support
-
-Starring the repository is the easiest way to support the project. Questions and announcements go to the
-[Telegram channel](https://t.me/FlClash); bugs and feature requests go to
-[GitHub Issues](https://github.com/chen08209/FlClash/issues).
-
-<a href="https://star-history.com/#chen08209/FlClash&Date">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=chen08209/FlClash&type=Date&theme=dark">
-    <img alt="Star history" src="https://api.star-history.com/svg?repos=chen08209/FlClash&type=Date" width="640">
-  </picture>
-</a>
-
-## License
-
-FlClash is released under the [GPL-3.0 license](LICENSE).
+FlClash Guard is an independently maintained fork of [FlClash](https://github.com/concord-net/FlClash), originally developed by chen08209 and contributors. It uses [mihomo (Clash.Meta)](https://github.com/MetaCubeX/mihomo). Guard retains the upstream [GPL-3.0 license](LICENSE).

@@ -114,7 +114,7 @@ void main() {
     verify(
       () => api.crateApiLaunchSetAutostart(
         id: appName,
-        displayName: appName,
+        displayName: appDisplayName,
         executable: executable,
         enabled: true,
       ),

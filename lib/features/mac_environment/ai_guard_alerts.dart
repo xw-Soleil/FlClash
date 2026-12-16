@@ -262,7 +262,7 @@ final aiGuardAlertsProvider = Provider<void>((ref) {
       unawaited(
         ref
             .read(guardNotificationsProvider)
-            .post('FlClash · $title', alert.text),
+            .post('$appDisplayName · $title', alert.text),
       );
     }
   }

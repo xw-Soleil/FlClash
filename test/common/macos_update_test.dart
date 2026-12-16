@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:fl_clash/common/constant.dart' show repository;
 import 'package:fl_clash/common/macos_update.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -39,6 +40,14 @@ void main() {
     expect(appBundleOf('/tmp/Contents/MacOS/FlClash'), isNull);
   });
 
+  test('the packaged Mac app names the same repository as the updater', () {
+    final plist = File('macos/Runner/Info.plist').readAsStringSync();
+    final marker = RegExp(
+      r'<key>FlClashGuardRepository</key>\s*<string>([^<]+)</string>',
+    ).firstMatch(plist);
+    expect(marker?.group(1), repository);
+  });
+
   group('stage', () {
     late String bundle;
     late String directory;
@@ -46,6 +55,8 @@ void main() {
     late List<List<String>> calls;
     late Map<String, String> bundleIds;
     late int appsInDmg;
+    late String origin;
+    late int signatureStatus;
 
     setUp(() async {
       bundle = await makeApp(p.join(temp.path, 'FlClash RS.app'), 'old');
@@ -56,6 +67,8 @@ void main() {
       calls = [];
       bundleIds = {bundle: 'com.follow.clash.rs'};
       appsInDmg = 1;
+      origin = 'xw-Soleil/FlClash';
+      signatureStatus = 0;
     });
 
     Future<ProcessResult> fake(
@@ -76,7 +89,11 @@ void main() {
           await makeApp(arguments.last, markerOf(arguments.first)!);
           bundleIds[arguments.last] = bundleIds[arguments.first]!;
         case ('plutil', _):
-          stdout = '${bundleIds[p.dirname(p.dirname(arguments.last))]}\n';
+          stdout = arguments[1] == 'FlClashGuardRepository'
+              ? origin
+              : '${bundleIds[p.dirname(p.dirname(arguments.last))]}\n';
+        case ('codesign', _):
+          return ProcessResult(0, signatureStatus, '', '');
       }
       return ProcessResult(0, 0, stdout, '');
     }
@@ -115,6 +132,24 @@ void main() {
         update().stage(dmg, directory),
         throwsA(isA<MacosUpdateException>()),
       );
+    });
+
+    test('rejects another product even with the same bundle id', () async {
+      origin = 'another/FlClash';
+      await expectLater(
+        update().stage(dmg, directory),
+        throwsA(isA<MacosUpdateException>()),
+      );
+      expect(calls.map((call) => call.first), isNot(contains('xattr')));
+    });
+
+    test('rejects a damaged Guard signature before installation', () async {
+      signatureStatus = 1;
+      await expectLater(
+        update().stage(dmg, directory),
+        throwsA(isA<MacosUpdateException>()),
+      );
+      expect(calls.last.first, 'codesign');
     });
 
     test('reports a dmg hdiutil cannot attach', () async {

@@ -302,10 +302,10 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get sendFromPhonePermissionDenied =>
-      '휴대폰에서 링크를 받으려면 FlClash가 로컬 네트워크에 접근할 수 있도록 \'근처 기기\' 권한이 필요합니다. 앱 설정에서 켜 주세요.';
+      '휴대폰에서 링크를 받으려면 FlClash Guard가 로컬 네트워크에 접근할 수 있도록 \'근처 기기\' 권한이 필요합니다. 앱 설정에서 켜 주세요.';
 
   @override
-  String get sendFromPhonePageTitle => 'FlClash로 링크 보내기';
+  String get sendFromPhonePageTitle => 'FlClash Guard로 링크 보내기';
 
   @override
   String get sendFromPhonePageHint => '구독 링크 또는 프록시 공유 링크';
@@ -320,7 +320,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get sendFromPhoneConfirmTitle => '휴대폰에서 받은 링크를 가져올까요?';
 
   @override
-  String get shareQrcodeTip => '다른 기기의 FlClash로 스캔하면 이 프로필을 가져올 수 있습니다.';
+  String get shareQrcodeTip => '다른 기기의 FlClash Guard로 스캔하면 이 프로필을 가져올 수 있습니다.';
 
   @override
   String get qrcodeTooLongTip => '이 링크는 너무 길어 QR 코드로 만들 수 없습니다. 링크 복사를 사용하세요.';
@@ -401,8 +401,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get tabAnimation => '탭 애니메이션';
 
   @override
+  String get guardReleases => '릴리스';
+
+  @override
   String get desc =>
-      'ClashMeta 기반의 멀티 플랫폼 프록시 클라이언트로, 간편하게 사용할 수 있으며 오픈 소스이고 광고가 없습니다.';
+      'FlClash 기반의 오픈 소스 프록시 클라이언트입니다. macOS에서 AI 전용 출구를 선택하고 서로 다른 구독의 프록시 두 개를 연결하며 DNS 경로를 확인할 수 있습니다.';
 
   @override
   String get startVpn => 'VPN 시작 중…';
@@ -1157,7 +1160,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get disclaimerDesc =>
-      'FlClash(이하 \"본 소프트웨어\")를 사용하기 전에 본 고지를 주의 깊게 읽고 충분히 이해해 주세요. \"동의\"를 누르면 아래 내용을 읽고 이해했음을 뜻합니다. 계속하지 않으려면 \"종료\"를 누르세요.';
+      'FlClash Guard(이하 \"본 소프트웨어\")를 사용하기 전에 본 고지를 주의 깊게 읽고 충분히 이해해 주세요. \"동의\"를 누르면 아래 내용을 읽고 이해했음을 뜻합니다. 계속하지 않으려면 \"종료\"를 누르세요.';
 
   @override
   String get disclaimerSoftwareTitle => '소프트웨어의 성격';
@@ -2006,14 +2009,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get macMenuBarHint =>
-      '화면 상단의 FlClash 아이콘을 클릭하면 프록시를 켜거나 끄고, 노드를 선택하거나 기본 창을 열 수 있습니다.';
+      '화면 상단의 FlClash Guard 아이콘을 클릭하면 프록시를 켜거나 끄고, 노드를 선택하거나 기본 창을 열 수 있습니다.';
 
   @override
   String get macMenuBarCheck => '아이콘 위치 다시 확인';
 
   @override
   String get macMenuBarOffscreen =>
-      'FlClash 아이콘이 화면 밖에 있습니다. 메뉴 막대에 공간이 충분한지 확인하거나 메뉴 막대 관리 앱에서 아이콘을 표시하세요.';
+      'FlClash Guard 아이콘이 화면 밖에 있습니다. 메뉴 막대에 공간이 충분한지 확인하거나 메뉴 막대 관리 앱에서 아이콘을 표시하세요.';
 
   @override
   String get macMenuBarCompact => '속도 통계를 끄면 공간을 절약할 수 있습니다.';
@@ -2148,7 +2151,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get helperCorruptTip =>
-      '헬퍼 서비스를 사용할 수 없어 TUN 모드를 켤 수 없습니다. FlClash를 다시 설치하여 복구하세요.';
+      '헬퍼 서비스를 사용할 수 없어 TUN 모드를 켤 수 없습니다. FlClash Guard를 다시 설치하여 복구하세요.';
 
   @override
   String get tunAuthorizationFailed => 'TUN 권한을 얻지 못해 끄기로 되돌렸습니다.';
@@ -2158,12 +2161,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String coreBlockedByPolicyTip(Object code) {
-    return 'Windows에서 FlClashCore.exe 실행을 거부했습니다(오류 $code). Smart App Control이나 AppLocker와 같은 앱 제어 정책이 서명되지 않은 프로그램을 차단합니다. 해당 정책에서 FlClash를 허용하거나 정책을 끈 후 다시 시도하세요.';
+    return 'Windows에서 FlClashCore.exe 실행을 거부했습니다(오류 $code). Smart App Control이나 AppLocker와 같은 앱 제어 정책이 서명되지 않은 프로그램을 차단합니다. 해당 정책에서 FlClash Guard를 허용하거나 정책을 끈 후 다시 시도하세요.';
   }
 
   @override
   String get coreBlockedBySmartAppControlTip =>
-      '서명되지 않아 Windows Smart App Control이 FlClashCore.exe를 차단했습니다. Windows 보안 → 앱 및 브라우저 컨트롤 → Smart App Control 설정에서 끔을 선택한 후 FlClash를 다시 시작하세요. Smart App Control은 Windows를 다시 설치하지 않으면 다시 켤 수 없습니다.';
+      '서명되지 않아 Windows Smart App Control이 FlClashCore.exe를 차단했습니다. Windows 보안 → 앱 및 브라우저 컨트롤 → Smart App Control 설정에서 끔을 선택한 후 FlClash Guard를 다시 시작하세요. Smart App Control은 Windows를 다시 설치하지 않으면 다시 켤 수 없습니다.';
 
   @override
   String get hideFromList => '목록에서 숨기기';
@@ -2971,7 +2974,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get initFailedTip =>
-      'FlClash를 시작하는 중 오류가 발생하여 계속할 수 없습니다. 세부 정보를 복사하여 문제를 보고하세요. 문제가 계속되면 데이터를 지우면 대개 앱이 다시 시작됩니다.';
+      'FlClash Guard를 시작하는 중 오류가 발생하여 계속할 수 없습니다. 세부 정보를 복사하여 문제를 보고하세요. 문제가 계속되면 데이터를 지우면 대개 앱이 다시 시작됩니다.';
 
   @override
   String get errorDetails => '오류 세부 정보';
@@ -3573,7 +3576,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get mitmEnableTip =>
-      '켜면 FlClash가 복호화되는 호스트로 보내는 모든 내용을 읽을 수 있습니다(쿠키와 비밀번호 포함). 재작성이 필요한 호스트에만 켜세요.';
+      '켜면 FlClash Guard가 복호화되는 호스트로 보내는 모든 내용을 읽을 수 있습니다(쿠키와 비밀번호 포함). 재작성이 필요한 호스트에만 켜세요.';
 
   @override
   String get generateCertificate => '인증서 생성';
@@ -3583,7 +3586,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get regenerateCertificateTip =>
-      '새 인증서가 현재 인증서를 대체하며, FlClash는 가능한 경우 현재 인증서를 이 기기의 신뢰할 수 있는 루트에서 제거합니다. 현재 인증서를 신뢰하는 다른 모든 기기에는 새 인증서를 설치해야 합니다.';
+      '새 인증서가 현재 인증서를 대체하며, FlClash Guard는 가능한 경우 현재 인증서를 이 기기의 신뢰할 수 있는 루트에서 제거합니다. 현재 인증서를 신뢰하는 다른 모든 기기에는 새 인증서를 설치해야 합니다.';
 
   @override
   String get exportCertificate => '인증서 내보내기';
@@ -3691,7 +3694,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String mitmOldSystemCertificateLeftTip(Object name) {
-    return '이전 인증서 $name이(가) 시스템의 신뢰할 수 있는 인증서에 남아 있습니다. 루트 관리자에서 FlClash의 루트 권한을 허용한 뒤 다시 생성하거나, 그곳에서 \'FlClash MITM CA\' 모듈을 제거하고 다시 시작하세요.';
+    return '이전 인증서 $name이(가) 시스템의 신뢰할 수 있는 인증서에 남아 있습니다. 루트 관리자에서 FlClash Guard의 루트 권한을 허용한 뒤 다시 생성하거나, 그곳에서 \'FlClash MITM CA\' 모듈을 제거하고 다시 시작하세요.';
   }
 
   @override
@@ -3717,14 +3720,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get mitmRemoveSystemCertificateTip =>
-      '인증서는 루트 모듈 \'FlClash MITM CA\'가 시스템에 추가했습니다. 루트 관리자에서 FlClash의 루트 권한을 허용한 뒤 다시 시도하거나, 그곳에서 모듈을 제거하고 다시 시작하세요.';
+      '인증서는 루트 모듈 \'FlClash MITM CA\'가 시스템에 추가했습니다. 루트 관리자에서 FlClash Guard의 루트 권한을 허용한 뒤 다시 시도하거나, 그곳에서 모듈을 제거하고 다시 시작하세요.';
 
   @override
   String get mitmDecryptHost => '이 호스트 복호화';
 
   @override
   String mitmDecryptHostTip(Object host) {
-    return '$host을(를) 호스트 이름 목록에 추가할까요? FlClash가 쿠키와 비밀번호를 포함해 이 호스트로 보내는 내용을 읽을 수 있습니다.';
+    return '$host을(를) 호스트 이름 목록에 추가할까요? FlClash Guard가 쿠키와 비밀번호를 포함해 이 호스트로 보내는 내용을 읽을 수 있습니다.';
   }
 
   @override
@@ -3870,22 +3873,22 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get mitmSkipDeviceRule =>
-      '이 규칙에는 FlClash가 읽을 수 없는 기기 또는 네트워크 정보가 필요합니다';
+      '이 규칙에는 FlClash Guard가 읽을 수 없는 기기 또는 네트워크 정보가 필요합니다';
 
   @override
   String get mitmSkipRequirement => '이 기기는 이 줄의 사용 조건을 충족하지 않습니다';
 
   @override
-  String get mitmSkipManagedCa => 'CA 인증서는 FlClash가 관리하며 모듈이 변경할 수 없습니다';
+  String get mitmSkipManagedCa => 'CA 인증서는 FlClash Guard가 관리하며 모듈이 변경할 수 없습니다';
 
   @override
   String get mitmSkipProxies => '모듈은 프록시와 프록시 그룹을 변경할 수 없습니다';
 
   @override
-  String get mitmSkipAppOnly => '원래 앱에만 있는 기능으로, FlClash에는 대응하는 항목이 없습니다';
+  String get mitmSkipAppOnly => '원래 앱에만 있는 기능으로, FlClash Guard에는 대응하는 항목이 없습니다';
 
   @override
-  String get mitmSkipReflect => 'FlClash는 패킷을 보낸 쪽으로 되돌려 보낼 수 없습니다';
+  String get mitmSkipReflect => 'FlClash Guard는 패킷을 보낸 쪽으로 되돌려 보낼 수 없습니다';
 
   @override
   String get mitmSkipConditional => '조건부 재작성은 지원되지 않습니다';
@@ -4038,7 +4041,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get updateNotVerified => '다운로드한 업데이트를 확인할 수 없습니다.';
 
   @override
-  String get updateRestartTip => '업데이트를 설치하기 위해 FlClash가 종료되며, 완료되면 다시 열립니다.';
+  String get updateRestartTip =>
+      '업데이트를 설치하기 위해 FlClash Guard가 종료되며, 완료되면 다시 열립니다.';
 
   @override
   String get updateDownloadFailed => '업데이트를 다운로드할 수 없습니다.';
@@ -4403,7 +4407,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get macEnvLocalBrowserHint =>
-      '이 일회성 페이지는 브라우저 언어와 시간대를 이 컴퓨터의 FlClash에 전송합니다. 확인 후 닫아도 됩니다.';
+      '이 일회성 페이지는 브라우저 언어와 시간대를 이 컴퓨터의 FlClash Guard에 전송합니다. 확인 후 닫아도 됩니다.';
 
   @override
   String get macEnvSampleFailed => '현재 연결을 읽지 못했습니다';
@@ -4492,7 +4496,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get macEnvNotCaptured =>
-      '시스템 프록시도 꺼져 있어, 프록시를 직접 설정한 앱만 FlClash를 거칩니다';
+      '시스템 프록시도 꺼져 있어, 프록시를 직접 설정한 앱만 FlClash Guard를 거칩니다';
 
   @override
   String get macEnvAdvanced => '고급 옵션';
@@ -4508,11 +4512,11 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get macEnvAdminPrompt =>
-      'FlClash가 시스템 시간대와 DNS 설정을 변경하려면 관리자 암호가 필요합니다.';
+      'FlClash Guard가 시스템 시간대와 DNS 설정을 변경하려면 관리자 암호가 필요합니다.';
 
   @override
   String macEnvAdminPromptTimezone(Object timezone) {
-    return 'FlClash가 시스템 시간대를 $timezone(으)로 변경하려면 관리자 암호가 필요합니다.';
+    return 'FlClash Guard가 시스템 시간대를 $timezone(으)로 변경하려면 관리자 암호가 필요합니다.';
   }
 
   @override
@@ -4612,7 +4616,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get macEnvStopHint =>
-      '프록시를 중지하거나 FlClash를 종료하면 이 앱들이 직접 연결될 수 있습니다. 해당 앱을 종료한 후 다시 확인하세요.';
+      '프록시를 중지하거나 FlClash Guard를 종료하면 이 앱들이 직접 연결될 수 있습니다. 해당 앱을 종료한 후 다시 확인하세요.';
 
   @override
   String get macEnvStopKeep => '프록시 유지';
@@ -4643,7 +4647,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String macEnvConflictsDesc(Object apps) {
-    return '다른 프록시 소프트웨어가 FlClash 포트 또는 TUN과 충돌할 수 있습니다: $apps';
+    return '다른 프록시 소프트웨어가 FlClash Guard 포트 또는 TUN과 충돌할 수 있습니다: $apps';
   }
 
   @override
@@ -4725,7 +4729,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get macEnvAlertsDenied =>
-      '알림을 켤 수 없습니다. 시스템 설정 → 알림에서 FlClash를 허용하세요.';
+      '알림을 켤 수 없습니다. 시스템 설정 → 알림에서 FlClash Guard를 허용하세요.';
 
   @override
   String get macEnvInterrupted =>
@@ -4878,7 +4882,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get macEnvRestartProxy => '프록시 다시 시작';
 
   @override
-  String get macEnvDnsPriority => 'FlClash DNS 우선 사용, 네트워크 DNS 설정 유지';
+  String get macEnvDnsPriority => 'FlClash Guard DNS 우선 사용, 네트워크 DNS 설정 유지';
 
   @override
   String get macEnvDnsProbeSame => '시스템과 TUN의 IPv4 응답이 일치합니다.';
@@ -4956,7 +4960,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get macEnvDaemonPending =>
-      '시스템 설정의 로그인 항목에서 관리자가 FlClash를 승인한 후 다시 확인하세요.';
+      '시스템 설정의 로그인 항목에서 관리자가 FlClash Guard를 승인한 후 다시 확인하세요.';
 
   @override
   String get macEnvDaemonActive => '연결되었습니다. 시스템 시간대와 자동 설정을 변경하고 복원할 수 있습니다.';
@@ -4976,11 +4980,11 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get enterpriseDnsHint =>
-      '쉼표로 항목을 구분하세요. FlClash는 선택한 인터페이스를 통해 이 도메인과 하위 도메인을 조회합니다. 규칙 모드에서는 해당 트래픽이 직접 연결됩니다.';
+      '쉼표로 항목을 구분하세요. FlClash Guard는 선택한 인터페이스를 통해 이 도메인과 하위 도메인을 조회합니다. 규칙 모드에서는 해당 트래픽이 직접 연결됩니다.';
 
   @override
   String get enterpriseDnsScope =>
-      '회사 네트워크나 VPN에 먼저 연결하고 연결 해제 전에 이 설정을 끄세요. 인터페이스 이름은 재사용될 수 있습니다. FlClash가 처리하는 DNS 조회에만 적용됩니다.';
+      '회사 네트워크나 VPN에 먼저 연결하고 연결 해제 전에 이 설정을 끄세요. 인터페이스 이름은 재사용될 수 있습니다. FlClash Guard가 처리하는 DNS 조회에만 적용됩니다.';
 
   @override
   String get enterpriseDnsDomainError =>

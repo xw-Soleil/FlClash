@@ -121,11 +121,11 @@ class AppTray implements TrayPort {
 
   String _toolTip(TrayState state) {
     final labels = currentAppLocalizations;
-    if (state.safeMode) return labels.safeModeAppTitle(appName);
-    if (!isMacOS) return appName;
+    if (state.safeMode) return labels.safeModeAppTitle(appDisplayName);
+    if (!isMacOS) return appDisplayName;
     final status = MacTrayStatus.of(state);
     return [
-      appName,
+      appDisplayName,
       if (state.suspended)
         labels.suspended
       else ...[

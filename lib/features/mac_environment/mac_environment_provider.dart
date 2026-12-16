@@ -49,6 +49,7 @@ final browserLanguageVerifierProvider = Provider((ref) {
   return verifier;
 });
 final guardNotificationsProvider = Provider((_) => const GuardNotifications());
+final guardPlatformSupportedProvider = Provider((_) => system.isMacOS);
 final aiExitObserverProvider = Provider((_) => AiExitObserver());
 final aiStopGuardProvider = Provider<AiStopGuard?>((ref) {
   if (!system.isMacOS) return null;
@@ -927,7 +928,9 @@ class MacEnvironmentNotifier extends Notifier<MacEnvironmentState> {
 
   void _publishActive(EnvironmentGuardPrefs prefs) {
     ref.read(aiGuardActiveProvider.notifier).value =
-        system.isMacOS && prefs.enabled && !ref.read(safeModeProvider);
+        ref.read(guardPlatformSupportedProvider) &&
+        prefs.enabled &&
+        !ref.read(safeModeProvider);
   }
 
   void _showInterruption() {

@@ -769,7 +769,10 @@ void main() {
       ..detectedProfile = london;
     await mount(tester, code: 'GB', running: true);
     expect(find.text('TUN · Disabled'), findsOneWidget);
-    expect(find.textContaining('may conflict with FlClash'), findsOneWidget);
+    expect(
+      find.textContaining('may conflict with FlClash Guard'),
+      findsOneWidget,
+    );
     expect(find.text('Handled by another TUN'), findsOneWidget);
     expect(find.textContaining('to review'), findsOneWidget);
   });

@@ -72,6 +72,31 @@ jobs:
         run: |
           yq -i '.hooks.user_defines.setup.build_assets = false' pubspec.yaml
 
+      # The fork retains the upstream history without publishing its tags.
+      - name: Restore the changelog baseline in the runner only
+        if: github.repository == 'xw-Soleil/FlClash' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))
+        shell: bash
+        run: |
+          while read -r tag commit; do
+            git merge-base --is-ancestor "$commit" HEAD
+            if git show-ref --verify --quiet "refs/tags/$tag"; then
+              test "$(git rev-parse "$tag^{commit}")" = "$commit"
+            else
+              git tag "$tag" "$commit"
+            fi
+          done <<'TAGS'
+          v0.8.96 e2f678909dd9738015a5c032a8e25288ed79d4f1
+          v0.8.97 db0388057962e83958dd355bc41fc22bfa1e901a
+          v0.8.98 7c61c90ac20493b474d19c75ec96262b478b4b88
+          v0.8.99 68c71b8ef9b7486a224972eb371ff153c6b2de0f
+          v0.9.0 03f955382409a4a7ac1f3f92e46d9fcc6d39f106
+          v0.9.1 8d4f9744948751f1273fe871e1d05276fac09b0e
+          v0.9.2 7fd417fb9a9a277c6a9339a8ac87f907df7c25f7
+          v0.9.3 be84736605527034689c95bf27828ff27d912c5e
+          v0.9.4 89791d7c11978bf9b580ba71bffcb00506a17659
+          v0.9.5 deba70d80d2af509171f9c6465de9d14719f0399
+          TAGS
+
       - name: Verify changelog
         if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
         run: dart run tool/changelog.dart verify

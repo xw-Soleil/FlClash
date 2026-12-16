@@ -130,6 +130,7 @@ void main() {
           _link('api.anthropic.com', via: 'DIRECT'),
           _link('claude.ai', closed: true),
           _link('gemini.google.com', process: 'FlClash'),
+          _link('gemini.google.com', process: 'FlClash Guard'),
           _link('example.com', process: 'Firefox'),
           _link('fakechatgpt.com'),
         ],

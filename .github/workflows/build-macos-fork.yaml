@@ -1,4 +1,4 @@
-name: Fork macOS arm64 DMG
+name: FlClash Guard macOS arm64 DMG
 
 on:
   workflow_dispatch:
@@ -66,10 +66,13 @@ jobs:
           FLUTTER_MACOS_ARM64_ONLY: 'true'
         run: |
           test "$(uname -m)" = arm64
-          dart tool/package.dart macos -v
+          dart tool/package.dart macos --arch arm64 --env pre -v
+          app="build/macos/Build/Products/Release/FlClash Guard.app"
+          test "$(plutil -extract FlClashGuardRepository raw -o - "$app/Contents/Info.plist")" = "xw-Soleil/FlClash"
+          codesign --verify --deep --strict "$app"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: flclash-macos-arm64
+          name: flclash-guard-macos-arm64
           path: ./dist
           if-no-files-found: error

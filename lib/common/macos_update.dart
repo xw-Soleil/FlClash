@@ -2,6 +2,7 @@ import 'dart:ffi';
 import 'dart:io';
 
 import 'package:ffi/ffi.dart';
+import 'package:fl_clash/common/constant.dart' show repository;
 import 'package:fl_clash/common/system.dart' show ProcessRunner;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path/path.dart';
@@ -141,9 +142,11 @@ class MacosAppUpdate {
       mount,
     ]);
     try {
-      final apps = Directory(
-        mount,
-      ).listSync().where((entity) => extension(entity.path) == '.app').toList();
+      final apps = Directory(mount)
+          .listSync(followLinks: false)
+          .whereType<Directory>()
+          .where((entity) => extension(entity.path) == '.app')
+          .toList();
       if (apps.length != 1) {
         throw MacosUpdateException(
           '${basename(dmg)} holds ${apps.length} apps, expected 1',
@@ -154,11 +157,15 @@ class MacosAppUpdate {
       await _runProcess('hdiutil', ['detach', mount, '-force']);
     }
     await File(dmg).delete();
-    final want = await _bundleId(bundle);
-    final got = await _bundleId(staged);
-    if (got != want) {
+    final want = await _bundleValue(bundle, 'CFBundleIdentifier');
+    final got = await _bundleValue(staged, 'CFBundleIdentifier');
+    if (want.isEmpty || got != want) {
       throw MacosUpdateException('the update is $got, not $want');
     }
+    if (await _bundleValue(staged, 'FlClashGuardRepository') != repository) {
+      throw const MacosUpdateException('Unexpected update repository');
+    }
+    await _run('codesign', ['--verify', '--deep', '--strict', staged]);
     await _run('xattr', ['-dr', 'com.apple.quarantine', staged]);
     return staged;
   }
@@ -200,10 +207,10 @@ class MacosAppUpdate {
     return true;
   }
 
-  Future<String> _bundleId(String app) async {
+  Future<String> _bundleValue(String app, String key) async {
     final result = await _run('plutil', [
       '-extract',
-      'CFBundleIdentifier',
+      key,
       'raw',
       '-o',
       '-',

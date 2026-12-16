@@ -25,7 +25,7 @@ class _SystemAutostartEntry implements AutostartEntry {
   @override
   Future<bool> setEnabled(bool enabled) => rust_api.setAutostart(
     id: appName,
-    displayName: appName,
+    displayName: appDisplayName,
     executable: Platform.resolvedExecutable,
     enabled: enabled,
   );

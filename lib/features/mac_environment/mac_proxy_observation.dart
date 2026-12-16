@@ -65,7 +65,7 @@ const _apps = {
 };
 
 const _helpers = {'clash-verge-service', 'clash-core-service', 'easyai-helper'};
-const _own = {'flclash', 'flclashcore'};
+final _own = {...guardProcessNames, 'flclashcore'};
 
 List<MacProcess> proxyProcesses(String output) => parseMacProcesses(
   output,

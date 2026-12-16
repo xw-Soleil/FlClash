@@ -10,6 +10,10 @@ import 'package:prism_ui/prism_ui.dart';
 part 'generated/config.freezed.dart';
 part 'generated/config.g.dart';
 
+const defaultUpdateChannel = String.fromEnvironment('APP_ENV') == 'pre'
+    ? UpdateChannel.pre
+    : UpdateChannel.stable;
+
 const defaultBypassDomain = [
   '*zhihu.com',
   '*zhimg.com',
@@ -282,7 +286,7 @@ abstract class AppSettingProps with _$AppSettingProps {
     TabAnimation tabAnimation,
     @Default(true) bool floatingNavigationBar,
     @Default(true) bool autoCheckUpdate,
-    @Default(UpdateChannel.stable) UpdateChannel updateChannel,
+    @Default(defaultUpdateChannel) UpdateChannel updateChannel,
     @Default(true)
     @JsonKey(readValue: _readSidebarExpanded)
     bool sidebarExpanded,

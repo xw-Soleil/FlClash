@@ -36,6 +36,18 @@ String _proxy({
 ''';
 
 void main() {
+  test('recognizes the Guard app as the local proxy owner', () {
+    final observed = parseMacProxyObservation(
+      processes:
+          '10 /Applications/FlClash Guard.app/Contents/MacOS/FlClash Guard',
+      sockets: _listener(10),
+      systemProxy: _proxy(),
+    );
+    expect(observed.available, isTrue);
+    expect(observed.processes, isEmpty);
+    expect(observed.conflicts, isEmpty);
+  });
+
   test(
     'background services alone do not compete with the active FlClash listener',
     () {

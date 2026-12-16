@@ -1,135 +1,58 @@
 <div align="center">
 
-<img src="assets/images/icon.png" alt="FlClash" width="88">
+<img src="assets/images/icon.png" alt="FlClash Guard" width="88">
 
-# FlClash
+# FlClash Guard
 
-基于 ClashMeta 的多平台代理客户端，简单易用，开源无广告。
+在 Mac 上查看 AI 应用走了哪条代理线路，管理专用出口和跨订阅双跳。
 
-[English](README.md) · **简体中文**
-
-[![Release](https://img.shields.io/github/v/release/chen08209/FlClash?style=flat-square&label=release)](https://github.com/chen08209/FlClash/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/chen08209/FlClash/total?style=flat-square&logo=github)](https://github.com/chen08209/FlClash/releases)
-[![License](https://img.shields.io/github/license/chen08209/FlClash?style=flat-square)](LICENSE)
-[![Telegram](https://img.shields.io/badge/Telegram-channel-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/FlClash)
-
-[官网](https://chen08209.github.io/FlClash/zh) · [下载](#下载) · [更新日志](CHANGELOG.md) · [从源码构建](#从源码构建)
+**[下载 Apple 芯片版](https://github.com/xw-Soleil/FlClash/releases)** · [从源码构建](#从源码构建) · [English](README.md)
 
 </div>
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="snapshots/preview-dark.png">
-    <img alt="FlClash 在 MacBook 与手机上的仪表盘" src="snapshots/preview.png" width="92%">
-  </picture>
-</p>
+## 安装与升级
 
-## 功能
+Guard 目前为 **Apple 芯片 Mac** 发布安装包，需要 macOS 12 或更高版本。当前构建未经 Apple 公证。
 
-- **一个应用覆盖 Android、Windows、macOS 和 Linux**，桌面端同时提供 x64 与 ARM64 版本。
-- **mihomo（Clash.Meta）内核**：规则分流、代理组、延迟测试、系统代理与 TUN 模式。
-- **配置管理**：通过订阅链接或文件导入配置，内置编辑器，支持覆写脚本以及自定义规则、代理和代理组。
-- **实时查看**连接、请求、DNS 查询和日志。
-- **Material You 设计，融合 Apple 式交互**：支持动态取色、浅色与深色主题，连续曲率圆角，弹出面板可在几档高度间吸附，布局随屏幕从手机到桌面自适应。
-- **备份与恢复**：通过 WebDAV 或本地文件。
-- **平台细节**：Android 上有快捷设置磁贴、分应用代理和 Android TV 支持；桌面端有托盘菜单和全局快捷键。
-- **开源无广告**，以 GPL-3.0 协议发布。
+1. 打开 [Guard 发布页](https://github.com/xw-Soleil/FlClash/releases)，选择版本，下载以 `-macos-arm64.dmg` 结尾的文件。安装前，将文件的 SHA-256 与同一版本 `SHA256SUMS` 文件中的对应条目核对。
+2. 如果已经安装旧版，先备份订阅配置和设置，关闭正在使用代理的应用，再正常停止代理、退出旧版，并确认接管过的系统设置已还原。
+3. 打开磁盘映像，将 **FlClash Guard.app** 拖入「应用程序」。启动后检查当前配置和 AI 出口。
 
-## 下载
+**从 `0.9.5-guard.20261216.14` 或更早版本升级时，需要手动安装一次。** 这些旧版仍从上游项目检查更新。Guard 沿用原有应用标识 `com.follow.clash` 和数据目录，可以继续使用已有订阅和偏好设置。请勿同时运行两个版本。
 
-从 [GitHub Releases](https://github.com/chen08209/FlClash/releases/latest) 获取最新版本，或打开
-[官网](https://chen08209.github.io/FlClash/zh#download)，它会自动为你的设备选好安装包。
+## 更新设置
 
-| 平台 | 安装包 | 说明 |
-| --- | --- | --- |
-| Android | `arm64`（arm64-v8a）、`armv7`（armeabi-v7a）、`amd64`（x86_64）三种 APK | 绝大多数手机选 `arm64`。也可以通过下方的 F-Droid 仓库安装。 |
-| Windows 10 及以上 | 安装版（`.exe`）或便携版（`.zip`），分 x64 与 ARM64 | 骁龙等 ARM 架构笔记本选 ARM64。 |
-| macOS 12 及以上 | Apple Silicon 与 Intel 两种 DMG | 也可以通过 Homebrew 安装。 |
-| Linux | `.deb`、`.rpm` 和 AppImage，分 x64 与 ARM64 | 托盘依赖见下方说明。 |
+Guard 从 [xw-Soleil/FlClash](https://github.com/xw-Soleil/FlClash/releases) 检查和下载更新。打开「关于 → 更新渠道」选择要接收的版本。
 
-<p>
-  <a href="https://chen08209.github.io/FlClash-fdroid-repo/repo?fingerprint=789D6D32668712EF7672F9E58DEEB15FBD6DCEEC5AE7A4371EA72F2AAE8A12FD"><img alt="Get it on F-Droid" src="snapshots/get-it-on-fdroid.svg" height="56"></a>
-  <a href="https://github.com/chen08209/FlClash/releases/latest"><img alt="Get it on GitHub" src="snapshots/get-it-on-github.svg" height="56"></a>
-</p>
+- **预览版** 可接收预览版和正式版。首次安装预览构建（`APP_ENV=pre`）时默认使用此渠道。
+- **正式版** 只接收正式发布的版本。只有新版预览包时，不会提示升级。
 
-**Homebrew**
+升级会保留之前选择的渠道和自动检查开关。如果曾关闭「关于 → 自动检查更新」，需重新打开开关才能恢复自动检查。也可以随时手动点击「检查更新」。
 
-```bash
-brew tap chen08209/tap
-brew install --cask flclash
-```
+## AI 防护
 
-**macOS 首次打开**
+- 查看应用和域名对应的代理线路，为 AI 专用出口或跨订阅双跳线路测速。
+- 检查 DNS 解析、时区和语言，确认拟应用的更改，还原 Guard 接管的设置。
+- 防护运行时如果主程序异常退出，仍在运行的内核可短暂暂停已接管的流量。其他应用的网络也可能暂时中断。
 
-应用未经 Apple 公证，macOS 第一次会拒绝打开。拖进“应用程序”后运行
-`xattr -dr com.apple.quarantine /Applications/FlClash*.app`，或在“系统设置 > 隐私与安全性”里点“仍要打开”。之后的更新在应用内直接安装。
-
-**Linux 托盘图标**
-
-托盘图标是 StatusNotifierItem。KDE Plasma、XFCE 和多数面板直接显示；GNOME 需要安装 AppIndicator and KStatusNotifierItem Support 扩展。
-
-**无人值守的桌面环境**
-
-FlClash 要在免责声明被接受后才会启动核心。在容器等无人点击的环境里，可在应用的环境变量中设置
-`FLCLASH_ACCEPT_DISCLAIMER=1`，首次启动时即视为接受。
-
-## 使用
-
-**通过链接导入配置。** 打开下面格式的链接，即可把订阅导入 FlClash。`clashmeta://` 和 `flclash://` 开头的链接同样可用。
-
-```text
-clash://install-config?url=<经过 URL 编码的订阅链接>
-```
-
-**Android 自动化。** Tasker、MacroDroid 等应用可以用下面的 Action 启动 Activity，从而启动、停止或切换代理：
-
-```text
-com.follow.clash.action.START
-com.follow.clash.action.STOP
-com.follow.clash.action.TOGGLE
-```
-
-在电脑上也可以通过 adb 触发：
-
-```bash
-adb shell am start -a com.follow.clash.action.TOGGLE
-```
+**系统级断网保护尚未实现。** 绕过内核的流量，或临时保护结束后的请求，仍可能直连。如遇闪退，请先暂停敏感请求，确认代理线路后再继续。
 
 ## 从源码构建
 
-需要 [Flutter](https://docs.flutter.dev/get-started/install) 3.50（正式版构建使用 3.50.1）、[Go](https://go.dev/dl/) 1.27，
-以及通过 rustup 安装的 [Rust](https://rustup.rs/)。桌面端需要在对应系统上构建，Android 在任意系统上都能构建。
+在 Apple 芯片 Mac 上准备 Xcode、Node.js 与 npm、[Flutter](https://docs.flutter.dev/get-started/install) 3.50.3、[Go](https://go.dev/dl/) 1.27 和 [Rust](https://rustup.rs/)。下方命令与 [macOS 构建流程](.github/workflows/build-macos-fork.yaml) 使用相同的 CA 证书包和校验值。
 
 ```bash
-git clone --recursive https://github.com/chen08209/FlClash.git
+git -c 'url.https://github.com/.insteadOf=git@github.com:' clone --recurse-submodules https://github.com/xw-Soleil/FlClash.git
 cd FlClash
 flutter pub get
-dart run tool/package.dart android   # 或 windows、macos、linux
+bundle=core/Clash.Meta/component/ca/ca-certificates.crt
+curl -fsSL --retry 3 https://curl.se/ca/cacert-2026-09-25.pem -o "$bundle" &&
+  echo "a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505  $bundle" | shasum -a 256 -c - &&
+  FLUTTER_MACOS_ARM64_ONLY=true dart tool/package.dart macos --arch arm64 --env pre
 ```
 
-安装包输出到 `dist/`。Go 内核和 Rust 库会在 Flutter 构建过程中一并编译。
+构建时会编译 Go 内核和 Rust 库，缺少 `appdmg` 时会通过 npm 安装。安装包输出到 `dist/`。运行 `dart tool/package.dart --help` 可查看其他选项。
 
-| 平台 | 额外依赖 |
-| --- | --- |
-| Android | 带 NDK 的 Android SDK。加上 `--arch arm64` 可以只构建单个 ABI。 |
-| Windows | 编译内核用的 GCC（MinGW-w64），以及打包安装程序用的 [Inno Setup](https://jrsoftware.org/isinfo.php) 6。 |
-| macOS | Xcode 与 Node.js。脚本会通过 npm 安装 `appdmg`。 |
-| Linux | Debian 或 Ubuntu。脚本会用 apt 安装构建所需的软件包，并下载 `appimagetool`。 |
+## 致谢与许可证
 
-其余选项可以运行 `dart run tool/package.dart --help` 查看，例如用 `--targets` 只构建部分安装包格式，用 `--dry-run` 列出这次会生成的文件。
-
-## 支持
-
-给仓库点一个 Star 是支持项目最简单的方式。问题讨论和更新通知请关注 [Telegram 频道](https://t.me/FlClash)，
-Bug 与功能建议请提交到 [GitHub Issues](https://github.com/chen08209/FlClash/issues)。
-
-<a href="https://star-history.com/#chen08209/FlClash&Date">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=chen08209/FlClash&type=Date&theme=dark">
-    <img alt="Star history" src="https://api.star-history.com/svg?repos=chen08209/FlClash&type=Date" width="640">
-  </picture>
-</a>
-
-## 许可证
-
-FlClash 以 [GPL-3.0 协议](LICENSE)发布。
+FlClash Guard 在 chen08209 与其他贡献者开发的 [FlClash](https://github.com/concord-net/FlClash) 基础上独立维护，采用 [mihomo（Clash.Meta）](https://github.com/MetaCubeX/mihomo) 内核，沿用上游的 [GPL-3.0 许可证](LICENSE)。

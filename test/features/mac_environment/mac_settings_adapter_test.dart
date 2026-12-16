@@ -197,12 +197,13 @@ resolver #1
         '${pid + 1} 0 $started /Library/PrivilegedHelperTools/easyai-helper\n'
         '${pid + 2} 502 $started /Applications/Clash Verge.app/Contents/MacOS/clash-verge\n'
         '${pid + 3} /Applications/ChatGPT.app/Contents/MacOS/ChatGPT\n'
-        '${pid + 4} 501 $started /System/Applications/Safari.app/Contents/MacOS/Safari';
+        '${pid + 4} 501 $started /System/Applications/Safari.app/Contents/MacOS/Safari\n'
+        '${pid + 5} 501 $started /Applications/FlClash Guard.app/Contents/MacOS/ChatGPT';
     final proxy = await mac.observeProxies();
     expect(proxy.processes, hasLength(2));
     expect(proxy.processes.first.helper, isTrue);
     final apps = await mac.detectAiProcesses();
-    expect(apps, hasLength(2));
+    expect(apps, hasLength(3));
     for (final process in [...apps, ...proxy.processes]) {
       expect(process.canQuit, isFalse);
       await expectLater(mac.forceQuitProcess(process), messageError);

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ffi' show Abi;
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -33,7 +34,11 @@ class Request {
     _read = read;
   }
 
-  Request() {
+  final SelfUpdateAsset? _updateTarget;
+
+  Request({@visibleForTesting SelfUpdateAsset? updateTarget})
+    : _updateTarget =
+          updateTarget ?? selfUpdateAssetFor(Abi.current(), replaceable: true) {
     dio = Dio(BaseOptions(headers: {'User-Agent': browserUa}));
     _clashDio = Dio();
     _clashDio.httpClientAdapter = IOHttpClientAdapter(
@@ -109,84 +114,107 @@ class Request {
     }
   }
 
-  /// Null when this build is current; throws when GitHub cannot be asked.
   Future<Map<String, dynamic>?> checkForUpdate(UpdateChannel channel) async {
     final release = await newestRelease(channel);
+    if (release == null) return null;
     final remote = ReleaseVersion.tryParse(release['tag_name'] as String);
     final installed = installedReleaseVersion(globalState.packageInfo.version);
     return remote != null && remote > installed ? release : null;
   }
 
-  Future<Map<String, dynamic>> newestRelease(UpdateChannel channel) {
+  Future<Map<String, dynamic>?> newestRelease(UpdateChannel channel) {
     return switch (channel) {
       UpdateChannel.stable => latestRelease(),
       UpdateChannel.pre => newestOfAllReleases(),
     };
   }
 
-  /// `releases/latest` never names a prerelease, so this reads the list. The
-  /// feed answers without the hourly API quota but carries no release body,
-  /// and holds only GitHub's ten newest entries, so each can be probed.
-  Future<Map<String, dynamic>> newestOfAllReleases() async {
+  static final _guardTag = RegExp(
+    r'^v[0-9]+\.[0-9]+\.[0-9]+-guard\.[0-9]+(?:\.[0-9]+)*(?:\+[0-9]+)?$',
+  );
+
+  bool _eligible(String tag, {required bool preview}) {
+    final version = ReleaseVersion.tryParse(tag);
+    return version != null &&
+        namesReleaseFiles(tag) &&
+        tag.startsWith('v') &&
+        (!version.isPrerelease || (preview && _guardTag.hasMatch(tag)));
+  }
+
+  Iterable<String> _requiredFiles(String tag) sync* {
+    yield updateChecksumsName(tag);
+    if (_updateTarget case final target?) yield updateAssetName(tag, target);
+  }
+
+  bool _complete(Map<String, dynamic> release, String tag) {
+    final assets = release['assets'];
+    if (assets is! List) return false;
+    final uploaded = {
+      for (final asset in assets)
+        if (asset case {'name': final String name, 'state': 'uploaded'}) name,
+    };
+    return _requiredFiles(tag).every(uploaded.contains);
+  }
+
+  Future<Map<String, dynamic>?> newestOfAllReleases() async {
     try {
       for (var page = 1; page <= _releasePages; page++) {
-        final response = await dio.get<List<dynamic>>(
+        final response = await releaseDio.get<List<dynamic>>(
           'https://api.github.com/repos/$repository/releases',
           queryParameters: {'per_page': _releasesPerPage, 'page': page},
-          options: Options(responseType: ResponseType.json),
+          options: Options(
+            responseType: ResponseType.json,
+            followRedirects: false,
+          ),
         );
         final listed = response.data!;
         final releases = {
-          for (final release in listed)
+          for (final release in listed.whereType<Map<String, dynamic>>())
             if (release case {'draft': false, 'tag_name': final String tag})
-              tag: release as Map<String, dynamic>,
+              tag: release,
         };
         for (final tag in _candidates(releases.keys)) {
-          if (releases[tag] case {
-            'assets': final List<dynamic> assets,
-          } when _namesChecksums(assets, tag)) {
-            return releases[tag]!;
-          }
+          final release = releases[tag]!;
+          if (_complete(release, tag)) return release;
         }
-        if (listed.length < _releasesPerPage) {
-          break;
-        }
+        if (listed.length < _releasesPerPage) break;
       }
-      throw FormatException('No ${appReleaseLine.name} release in the list');
+      return null;
     } on DioException catch (error) {
       commonPrint.log(
         'release list API failed: ${compactError(error)}',
         logLevel: LogLevel.warning,
       );
     }
-    final response = await dio.get<String>(
+    final response = await releaseDio.get<String>(
       'https://github.com/$repository/releases.atom',
-      options: Options(responseType: ResponseType.plain),
+      options: Options(
+        responseType: ResponseType.plain,
+        followRedirects: false,
+      ),
     );
     for (final tag in _candidates(releaseTagsOfFeed(response.data ?? ''))) {
-      if (await _hasChecksums(tag)) return {'tag_name': tag};
+      if (await _filesAvailable(tag)) return {'tag_name': tag};
     }
-    throw FormatException('No ${appReleaseLine.name} release in the feed');
+    return null;
   }
 
-  Iterable<String> _candidates(Iterable<String> tags) =>
-      releaseTagsNewestFirst(tags, appReleaseLine).where(namesReleaseFiles);
+  Iterable<String> _candidates(Iterable<String> tags) => releaseTagsNewestFirst(
+    tags,
+    appReleaseLine,
+  ).where((tag) => _eligible(tag, preview: true));
 
-  bool _namesChecksums(List<dynamic> assets, String tag) {
-    final name = updateChecksumsName(tag);
-    return assets.any((asset) => asset is Map && asset['name'] == name);
-  }
-
-  /// The feed lists bare tags too, such as one whose release is still building.
-  Future<bool> _hasChecksums(String tag) async {
+  Future<bool> _filesAvailable(String tag) async {
     try {
-      await dio.headUri<void>(
-        releaseAssetUri(tag, updateChecksumsName(tag)),
-        options: Options(
-          followRedirects: false,
-          validateStatus: (status) => status != null && status < 400,
-        ),
-      );
+      for (final name in _requiredFiles(tag)) {
+        await releaseDio.headUri<void>(
+          releaseAssetUri(tag, name),
+          options: Options(
+            followRedirects: false,
+            validateStatus: (status) => status != null && status < 400,
+          ),
+        );
+      }
       return true;
     } on DioException catch (error) {
       if (error.response?.statusCode == HttpStatus.notFound) return false;
@@ -194,34 +222,48 @@ class Request {
     }
   }
 
-  /// The release page redirect still answers once the hourly API quota is spent.
-  Future<Map<String, dynamic>> latestRelease() async {
+  Future<Map<String, dynamic>?> latestRelease() async {
     try {
-      final response = await dio.get<Map<String, dynamic>>(
+      final response = await releaseDio.get<Map<String, dynamic>>(
         'https://api.github.com/repos/$repository/releases/latest',
-        options: Options(responseType: ResponseType.json),
+        options: Options(
+          responseType: ResponseType.json,
+          followRedirects: false,
+        ),
       );
-      return response.data!;
+      final release = response.data!;
+      if (release case {
+        'tag_name': final String tag,
+        'draft': false,
+        'prerelease': false,
+      } when _eligible(tag, preview: false) && _complete(release, tag)) {
+        return release;
+      }
+      return null;
     } on DioException catch (error) {
+      // GitHub returns 404 while this repository only has preview builds.
+      if (error.response?.statusCode == HttpStatus.notFound) return null;
       commonPrint.log(
         'latest release API failed: ${compactError(error)}',
         logLevel: LogLevel.warning,
       );
     }
-    final response = await dio.get<void>(
+    final response = await releaseDio.get<void>(
       'https://github.com/$repository/releases/latest',
       options: Options(
         followRedirects: false,
         validateStatus: (status) => status != null && status < 400,
       ),
     );
-    final location = response.headers.value(HttpHeaders.locationHeader);
-    final segments = Uri.tryParse(location ?? '')?.pathSegments ?? const [];
-    final tagIndex = segments.indexOf('tag') + 1;
-    if (tagIndex == 0 || tagIndex >= segments.length) {
-      throw FormatException('No release tag in the redirect', location);
+    final tag = _repositoryTag(
+      response.headers.value(HttpHeaders.locationHeader),
+    );
+    if (tag == null ||
+        !_eligible(tag, preview: false) ||
+        !await _filesAvailable(tag)) {
+      return null;
     }
-    return {'tag_name': segments[tagIndex]};
+    return {'tag_name': tag};
   }
 
   Future<String> downloadVerifiedRelease({
@@ -292,14 +334,30 @@ final request = Request();
 
 final _feedLink = RegExp(r'<link\b[^>]*\bhref="([^"]+)"');
 
+String? _repositoryTag(String? location) {
+  final uri = Uri.tryParse(location ?? '');
+  if (uri == null ||
+      uri.scheme != 'https' ||
+      uri.host != 'github.com' ||
+      uri.port != 443) {
+    return null;
+  }
+  if (uri.pathSegments case [
+    final owner,
+    final repo,
+    'releases',
+    'tag',
+    final tag,
+  ] when '$owner/$repo'.toLowerCase() == repository.toLowerCase()) {
+    return tag;
+  }
+  return null;
+}
+
 @visibleForTesting
 Iterable<String> releaseTagsOfFeed(String feed) sync* {
   for (final match in _feedLink.allMatches(feed)) {
-    final segments = Uri.tryParse(match[1]!)?.pathSegments ?? const [];
-    final tagIndex = segments.indexOf('tag') + 1;
-    if (tagIndex > 0 && tagIndex < segments.length) {
-      yield segments[tagIndex];
-    }
+    if (_repositoryTag(match[1]) case final tag?) yield tag;
   }
 }
 

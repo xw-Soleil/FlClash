@@ -309,10 +309,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get sendFromPhonePermissionDenied =>
-      'Pour recevoir un lien depuis le téléphone, FlClash a besoin de l\'autorisation Appareils à proximité, qui lui donne accès au réseau local. Activez-la dans les paramètres de l\'application.';
+      'Pour recevoir un lien depuis le téléphone, FlClash Guard a besoin de l\'autorisation Appareils à proximité, qui lui donne accès au réseau local. Activez-la dans les paramètres de l\'application.';
 
   @override
-  String get sendFromPhonePageTitle => 'Envoyer un lien à FlClash';
+  String get sendFromPhonePageTitle => 'Envoyer un lien à FlClash Guard';
 
   @override
   String get sendFromPhonePageHint =>
@@ -331,7 +331,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get shareQrcodeTip =>
-      'Scannez avec FlClash sur un autre appareil pour importer ce profil.';
+      'Scannez avec FlClash Guard sur un autre appareil pour importer ce profil.';
 
   @override
   String get qrcodeTooLongTip =>
@@ -422,8 +422,11 @@ class AppLocalizationsFr extends AppLocalizations {
   String get tabAnimation => 'Animation des onglets';
 
   @override
+  String get guardReleases => 'Versions';
+
+  @override
   String get desc =>
-      'Un client proxy multiplateforme basé sur ClashMeta, simple d’utilisation, open source et sans publicité.';
+      'Client proxy open source basé sur FlClash. Sur macOS, choisissez une sortie dédiée à l’IA, combinez deux proxys de différents abonnements et vérifiez le routage DNS.';
 
   @override
   String get startVpn => 'Démarrage du VPN…';
@@ -1206,7 +1209,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get disclaimerDesc =>
-      'Avant d\'utiliser FlClash (« le Logiciel »), lisez attentivement cette déclaration et assurez-vous de bien la comprendre. Appuyer sur « Accepter » signifie que vous avez lu et compris ce qui suit. Si vous ne souhaitez pas continuer, appuyez sur « Quitter ».';
+      'Avant d\'utiliser FlClash Guard (« le Logiciel »), lisez attentivement cette déclaration et assurez-vous de bien la comprendre. Appuyer sur « Accepter » signifie que vous avez lu et compris ce qui suit. Si vous ne souhaitez pas continuer, appuyez sur « Quitter ».';
 
   @override
   String get disclaimerSoftwareTitle => 'Nature du logiciel';
@@ -2075,14 +2078,14 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get macMenuBarHint =>
-      'Cliquez sur l’icône FlClash en haut de l’écran pour activer ou désactiver le proxy, choisir un nœud ou ouvrir la fenêtre principale.';
+      'Cliquez sur l’icône FlClash Guard en haut de l’écran pour activer ou désactiver le proxy, choisir un nœud ou ouvrir la fenêtre principale.';
 
   @override
   String get macMenuBarCheck => 'Revérifier la position de l’icône';
 
   @override
   String get macMenuBarOffscreen =>
-      'L’icône FlClash est hors écran. Vérifiez la place disponible dans la barre des menus ou affichez l’icône dans votre gestionnaire de barre des menus.';
+      'L’icône FlClash Guard est hors écran. Vérifiez la place disponible dans la barre des menus ou affichez l’icône dans votre gestionnaire de barre des menus.';
 
   @override
   String get macMenuBarCompact =>
@@ -2223,7 +2226,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get helperCorruptTip =>
-      'Service Helper indisponible ; le mode TUN ne peut pas être activé. Réinstallez FlClash pour le rétablir.';
+      'Service Helper indisponible ; le mode TUN ne peut pas être activé. Réinstallez FlClash Guard pour le rétablir.';
 
   @override
   String get tunAuthorizationFailed =>
@@ -2234,12 +2237,12 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String coreBlockedByPolicyTip(Object code) {
-    return 'Windows a refusé d’exécuter FlClashCore.exe (erreur $code). Une stratégie de contrôle des applications, telle que Smart App Control ou AppLocker, bloque les programmes non signés ; autorisez FlClash dans cette stratégie ou désactivez-la, puis réessayez.';
+    return 'Windows a refusé d’exécuter FlClashCore.exe (erreur $code). Une stratégie de contrôle des applications, telle que Smart App Control ou AppLocker, bloque les programmes non signés ; autorisez FlClash Guard dans cette stratégie ou désactivez-la, puis réessayez.';
   }
 
   @override
   String get coreBlockedBySmartAppControlTip =>
-      'Windows Smart App Control a bloqué FlClashCore.exe car il n’est pas signé. Ouvrez Sécurité Windows → Contrôle des applications et du navigateur → Paramètres de Smart App Control, choisissez Désactivé, puis relancez FlClash. Smart App Control ne peut pas être réactivé sans réinstaller Windows.';
+      'Windows Smart App Control a bloqué FlClashCore.exe car il n’est pas signé. Ouvrez Sécurité Windows → Contrôle des applications et du navigateur → Paramètres de Smart App Control, choisissez Désactivé, puis relancez FlClash Guard. Smart App Control ne peut pas être réactivé sans réinstaller Windows.';
 
   @override
   String get hideFromList => 'Masquer de la liste';
@@ -3088,7 +3091,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get initFailedTip =>
-      'FlClash a rencontré une erreur au démarrage et ne peut pas continuer. Copiez les détails pour signaler le problème. Si cela se reproduit, effacer les données permet généralement de relancer l’app.';
+      'FlClash Guard a rencontré une erreur au démarrage et ne peut pas continuer. Copiez les détails pour signaler le problème. Si cela se reproduit, effacer les données permet généralement de relancer l’app.';
 
   @override
   String get errorDetails => 'Détails de l’erreur';
@@ -3718,7 +3721,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get mitmEnableTip =>
-      'FlClash pourra lire tout ce qui est envoyé aux hôtes déchiffrés, cookies et mots de passe compris. N’activez cette option que pour les hôtes à réécrire.';
+      'FlClash Guard pourra lire tout ce qui est envoyé aux hôtes déchiffrés, cookies et mots de passe compris. N’activez cette option que pour les hôtes à réécrire.';
 
   @override
   String get generateCertificate => 'Générer le certificat';
@@ -3728,7 +3731,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get regenerateCertificateTip =>
-      'Le nouveau certificat remplace l’actuel, que FlClash retire des racines de confiance de cet appareil quand il le peut. Chaque autre appareil qui fait confiance à l’actuel doit installer le nouveau.';
+      'Le nouveau certificat remplace l’actuel, que FlClash Guard retire des racines de confiance de cet appareil quand il le peut. Chaque autre appareil qui fait confiance à l’actuel doit installer le nouveau.';
 
   @override
   String get exportCertificate => 'Exporter le certificat';
@@ -3843,7 +3846,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String mitmOldSystemCertificateLeftTip(Object name) {
-    return 'L’ancien certificat, $name, figure toujours parmi les certificats de confiance du système. Autorisez l’accès root à FlClash dans votre gestionnaire root puis régénérez-le, ou supprimez-y le module « FlClash MITM CA » et redémarrez.';
+    return 'L’ancien certificat, $name, figure toujours parmi les certificats de confiance du système. Autorisez l’accès root à FlClash Guard dans votre gestionnaire root puis régénérez-le, ou supprimez-y le module « FlClash MITM CA » et redémarrez.';
   }
 
   @override
@@ -3869,14 +3872,14 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get mitmRemoveSystemCertificateTip =>
-      'Le module root « FlClash MITM CA » a ajouté le certificat au système. Autorisez l’accès root à FlClash dans votre gestionnaire root puis réessayez, ou supprimez-y le module et redémarrez.';
+      'Le module root « FlClash MITM CA » a ajouté le certificat au système. Autorisez l’accès root à FlClash Guard dans votre gestionnaire root puis réessayez, ou supprimez-y le module et redémarrez.';
 
   @override
   String get mitmDecryptHost => 'Déchiffrer cet hôte';
 
   @override
   String mitmDecryptHostTip(Object host) {
-    return 'Ajouter $host à la liste des noms d’hôte ? FlClash pourra lire ce qui lui est envoyé, cookies et mots de passe compris.';
+    return 'Ajouter $host à la liste des noms d’hôte ? FlClash Guard pourra lire ce qui lui est envoyé, cookies et mots de passe compris.';
   }
 
   @override
@@ -4025,7 +4028,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get mitmSkipDeviceRule =>
-      'Cette règle a besoin d’informations sur l’appareil ou le réseau que FlClash ne peut pas lire';
+      'Cette règle a besoin d’informations sur l’appareil ou le réseau que FlClash Guard ne peut pas lire';
 
   @override
   String get mitmSkipRequirement =>
@@ -4033,7 +4036,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get mitmSkipManagedCa =>
-      'FlClash gère le certificat de l’AC ; un module ne peut pas le modifier';
+      'FlClash Guard gère le certificat de l’AC ; un module ne peut pas le modifier';
 
   @override
   String get mitmSkipProxies =>
@@ -4041,11 +4044,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get mitmSkipAppOnly =>
-      'Fonction propre à l’app d’origine, sans équivalent dans FlClash';
+      'Fonction propre à l’app d’origine, sans équivalent dans FlClash Guard';
 
   @override
   String get mitmSkipReflect =>
-      'FlClash ne peut pas renvoyer les paquets à leur expéditeur';
+      'FlClash Guard ne peut pas renvoyer les paquets à leur expéditeur';
 
   @override
   String get mitmSkipConditional =>
@@ -4210,7 +4213,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get updateRestartTip =>
-      'FlClash se ferme pour installer la mise à jour et se rouvre une fois terminée.';
+      'FlClash Guard se ferme pour installer la mise à jour et se rouvre une fois terminée.';
 
   @override
   String get updateDownloadFailed =>
@@ -4588,7 +4591,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get macEnvLocalBrowserHint =>
-      'Cette page à usage unique transmet la langue et le fuseau horaire du navigateur à FlClash sur cet ordinateur. Vous pouvez la fermer après la vérification.';
+      'Cette page à usage unique transmet la langue et le fuseau horaire du navigateur à FlClash Guard sur cet ordinateur. Vous pouvez la fermer après la vérification.';
 
   @override
   String get macEnvSampleFailed => 'Impossible de lire les connexions en cours';
@@ -4639,7 +4642,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get macEnvFollowProxyDesc =>
-      'Le fuseau horaire et le format régional suivent la sortie IA. La langue préférée de macOS est l’anglais (en-US). Si possible, Chrome utilise en-US puis en pour les pages web. FlClash demande confirmation et rétablit les réglages à l’arrêt du proxy, à la désactivation de cette option ou à la fermeture de l’app. Aucun changement automatique en connexion directe ou avec une sortie en Chine continentale. Activer ou désactiver TUN ou le proxy système ne change pas le fuseau horaire.';
+      'Le fuseau horaire et le format régional suivent la sortie IA. La langue préférée de macOS est l’anglais (en-US). Si possible, Chrome utilise en-US puis en pour les pages web. FlClash Guard demande confirmation et rétablit les réglages à l’arrêt du proxy, à la désactivation de cette option ou à la fermeture de l’app. Aucun changement automatique en connexion directe ou avec une sortie en Chine continentale. Activer ou désactiver TUN ou le proxy système ne change pas le fuseau horaire.';
 
   @override
   String get macEnvStatusOff => 'L’adaptation automatique est désactivée';
@@ -4678,7 +4681,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get macEnvNotCaptured =>
-      'Le proxy système est aussi désactivé ; seules les apps réglées à la main passent par FlClash';
+      'Le proxy système est aussi désactivé ; seules les apps réglées à la main passent par FlClash Guard';
 
   @override
   String get macEnvAdvanced => 'Avancé';
@@ -4694,11 +4697,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get macEnvAdminPrompt =>
-      'FlClash a besoin d’un mot de passe administrateur pour modifier le fuseau horaire et les réglages DNS du système.';
+      'FlClash Guard a besoin d’un mot de passe administrateur pour modifier le fuseau horaire et les réglages DNS du système.';
 
   @override
   String macEnvAdminPromptTimezone(Object timezone) {
-    return 'FlClash va régler le fuseau horaire du système sur $timezone et a besoin d’un mot de passe administrateur.';
+    return 'FlClash Guard va régler le fuseau horaire du système sur $timezone et a besoin d’un mot de passe administrateur.';
   }
 
   @override
@@ -4800,7 +4803,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get macEnvStopHint =>
-      'Si vous arrêtez le proxy ou quittez FlClash, ces applications risquent de se connecter directement. Quittez-les, puis vérifiez à nouveau.';
+      'Si vous arrêtez le proxy ou quittez FlClash Guard, ces applications risquent de se connecter directement. Quittez-les, puis vérifiez à nouveau.';
 
   @override
   String get macEnvStopKeep => 'Garder le proxy actif';
@@ -4831,7 +4834,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String macEnvConflictsDesc(Object apps) {
-    return 'D\'autres proxys peuvent entrer en conflit avec FlClash : $apps';
+    return 'D\'autres proxys peuvent entrer en conflit avec FlClash Guard : $apps';
   }
 
   @override
@@ -4918,7 +4921,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get macEnvAlertsDenied =>
-      'Notifications indisponibles. Autorisez FlClash dans Réglages Système → Notifications.';
+      'Notifications indisponibles. Autorisez FlClash Guard dans Réglages Système → Notifications.';
 
   @override
   String get macEnvInterrupted =>
@@ -5087,7 +5090,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get macEnvDnsPriority =>
-      'Le DNS de FlClash est prioritaire. Le DNS du réseau reste configuré.';
+      'Le DNS de FlClash Guard est prioritaire. Le DNS du réseau reste configuré.';
 
   @override
   String get macEnvDnsProbeSame =>
@@ -5157,7 +5160,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get macEnvDaemonOff =>
-      'Avec l’accord d’un administrateur, FlClash peut modifier et rétablir le fuseau horaire du système et son réglage automatique sans redemander le mot de passe. Ce service ne modifie ni le DNS ni le navigateur.';
+      'Avec l’accord d’un administrateur, FlClash Guard peut modifier et rétablir le fuseau horaire du système et son réglage automatique sans redemander le mot de passe. Ce service ne modifie ni le DNS ni le navigateur.';
 
   @override
   String get macEnvDaemonSigned =>
@@ -5172,7 +5175,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get macEnvDaemonPending =>
-      'Un administrateur doit autoriser FlClash dans Réglages Système › Ouverture. Vérifiez à nouveau après autorisation.';
+      'Un administrateur doit autoriser FlClash Guard dans Réglages Système › Ouverture. Vérifiez à nouveau après autorisation.';
 
   @override
   String get macEnvDaemonActive =>
@@ -5193,11 +5196,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get enterpriseDnsHint =>
-      'Séparez les entrées par des virgules. FlClash résout ces domaines et leurs sous-domaines via l’interface choisie. En mode règles, leur trafic passe en direct.';
+      'Séparez les entrées par des virgules. FlClash Guard résout ces domaines et leurs sous-domaines via l’interface choisie. En mode règles, leur trafic passe en direct.';
 
   @override
   String get enterpriseDnsScope =>
-      'Connectez-vous d’abord au réseau d’entreprise ou au VPN. Désactivez cette option avant de vous déconnecter. Les noms d’interface peuvent être réutilisés. Seules les requêtes DNS gérées par FlClash sont concernées.';
+      'Connectez-vous d’abord au réseau d’entreprise ou au VPN. Désactivez cette option avant de vous déconnecter. Les noms d’interface peuvent être réutilisés. Seules les requêtes DNS gérées par FlClash Guard sont concernées.';
 
   @override
   String get enterpriseDnsDomainError =>

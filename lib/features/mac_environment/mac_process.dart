@@ -1,9 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:fl_clash/common/constant.dart';
 import 'package:path/path.dart' as p;
 
 const processColumns = 'pid=,uid=,lstart=,comm=';
+final guardProcessNames = {appName.toLowerCase(), appDisplayName.toLowerCase()};
 
 typedef MacProcess = ({
   String label,
@@ -23,7 +25,8 @@ extension MacProcessDetails on MacProcess {
       path.startsWith('/') &&
       !path.startsWith('/System/') &&
       !path.startsWith('/Library/PrivilegedHelperTools/') &&
-      !path.contains('/FlClash.app/');
+      !path.contains('/$appName.app/') &&
+      !path.contains('/$appDisplayName.app/');
 
   String? get bundle {
     final index = path.indexOf('.app/Contents/');

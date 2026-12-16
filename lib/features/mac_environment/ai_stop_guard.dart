@@ -48,7 +48,7 @@ class AiStopGuard {
     final hosts = <String>{
       for (final item in [...sample.items, ...sample.otherAppItems])
         if (item.kind != AiRouteKind.rejected &&
-            item.process.toLowerCase() != 'flclash' &&
+            !guardProcessNames.contains(item.process.toLowerCase()) &&
             item.host.isNotEmpty)
           item.host,
     };
